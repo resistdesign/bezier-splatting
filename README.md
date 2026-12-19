@@ -1,0 +1,53 @@
+# Benzier Splatting
+
+An experimental rendering pipeline for bicubic Bézier heightfield patches, rendered with GPU-generated oriented surface splats at runtime instead of storing a triangulated terrain mesh or baked point cloud.
+
+![Software-rendered prototype](docs/preview.png)
+
+## Try it
+
+Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with WebGL 2 hardware acceleration enabled. No packages, build step, or server are required. Orbit the camera, zoom, change sampling density and splat radius, compare the splat/triangle modes, and toggle shadows and planar reflections.
+
+## Prototype architecture
+
+- 36 bicubic Bézier heightfield patches, derived from a shared Catmull–Rom grid (C1 continuity).
+- 16 single-precision height coefficients per patch (576 coefficients; 2.25 KiB for the coefficient values alone).
+- The vertex shader evaluates parametric positions and derivatives and creates oriented elliptical splats using instanced quad carriers; the fragment shader masks their footprints and evaluates surface normals, material texture, and lighting.
+- The hardware depth buffer resolves overlapping splats and other scene geometry.
+- Per-patch distance-based sampling and adjustable footprint size.
+- Planar water reflection and cached terrain shadow map; both render the same mathematical geometry.
+- Independent 13 × 13 collision heightfield data (not a physics simulation).
+- A procedurally generated triangle baseline for comparison; neither method stores a high-resolution terrain mesh.
+
+## Initial benchmark
+
+December 19, 2026. Mesa LLVMpipe software rendering (OpenGL ES 3.2), AMD EPYC 9V74 host, 9 logical CPUs exposed. No physical GPU was available. Native EGL harness, 900 × 650 main framebuffer, 630 × 455 reflection framebuffer. Fixed sample count per patch; terrain shadow map cached. Six timed frames per mode after warmup, median elapsed frame time including GPU/renderer completion.
+
+| Samples per patch axis | Splats (main only) | Triangles (main only) | Splats (with reflection and water) | Triangles (with reflection and water) |
+| --- | ---: | ---: | ---: | ---: |
+| 16 | 10.80 ms | 7.12 ms | 14.09 ms (~71 FPS) | 8.31 ms (~120 FPS) |
+| 32 | 23.52 ms | 17.31 ms | 32.69 ms (~31 FPS) | 22.46 ms (~45 FPS) |
+| 64 | 54.75 ms | 35.15 ms | 105.51 ms (~9.5 FPS) | 74.00 ms (~13.5 FPS) |
+
+Splatting was slower than the triangle baseline in this small software test. These numbers are not hardware GPU measurements or evidence of a general performance advantage. The current method uses two carrier triangles per splat, trading persistent geometry storage for procedural evaluation and overlapping fragment coverage.
+
+## Headless experiments
+
+From this repository's root, on Linux with EGL/GLESv2 (Mesa), Python 3, NumPy and Pillow installed:
+
+```sh
+python3 experiments/egl_test.py
+python3 experiments/egl_bench.py
+```
+
+The native harness compiles and links the four GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The benchmark compares both renderers. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
+
+## Next experiments
+
+- Benchmark with a physical GPU, profiling vertex work, fragment overdraw and shadow/reflection passes.
+- Improved screen-space coverage, splat depth accuracy and elimination of tangent-plane artifacts.
+- Adaptive sampling by projected footprint and curvature rather than distance alone.
+- Procedural volumetric gradient ellipsoid splats.
+- Approximate curved reflections with normal-directed sampling or clustered reflection planes.
+
+This is a research prototype, not a production renderer or a claim of novelty.
