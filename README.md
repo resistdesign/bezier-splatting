@@ -14,6 +14,12 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 - [Optimized v1](Bezier-Splat-Lab-Optimized.html) — tiled tangent-plane splats, interpolated analytical normals, front-to-back submission, reflection reuse, and asynchronous GPU timing. Preserved as a separate milestone.
 - [Adaptive v2](Bezier-Splat-Lab-Adaptive.html) — adds curvature-aware projected sampling, conservative patch frustum culling, Horner-form Bézier evaluation, and optional water-first depth rejection. V1 and the original baselines remain selectable. The projected error target is a heuristic; tangent splats do not guarantee watertight coverage.
 
+- [Caustics v3](Bezier-Splat-Lab-Caustics.html) — adaptive v2 plus transparent water, a cached submerged terrain color/depth pass, depth reconstruction, animated wave-driven light concentration, depth-dependent absorption and caustic intensity control. The effect approximates refracted sunlight with a small-slope wave Jacobian rather than tracing light paths. Reflection and underwater passes refresh when the view or scene changes, while the water and caustics animate every frame. Both use 70% resolution per axis. Previous prototypes remain separate.
+
+### Caustics v3 verification
+
+All twelve shader programs compiled and linked in a Mesa LLVMpipe EGL context. Native renders with caustics on/off and at different animation times confirmed the underwater effect; a mock WebGL/DOM test verified all five representations, water-pass cache invalidation, inverse view-projection math, and independent timer scheduling. The native experiment uses a cached reflection and submerged-depth pass; its elapsed times are software-renderer measurements, not an Intel UHD 610 GPU benchmark. Physical hardware testing is still needed.
+
 ### Adaptive v2 physical GPU observation
 
 December 19, 2026 — Intel UHD Graphics 610 (Comet Lake-S integrated graphics, i915), Ubuntu, Chrome/WebGL 2, full render resolution (100% quality setting).
@@ -73,9 +79,11 @@ From this repository's root, on Linux with EGL/GLESv2 (Mesa), Python 3, NumPy an
 python3 experiments/egl_test.py
 python3 experiments/egl_bench.py
 python3 experiments/egl_adaptive_bench.py
+python3 experiments/egl_caustics_bench.py
+node experiments/test-lab-caustics.cjs
 ```
 
-The native harness compiles and links the four GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The initial benchmark compares both baseline renderers; the adaptive benchmark compares the tiled splat generations. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
+The native harnesses compile and link GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The initial benchmark compares both baseline renderers; the adaptive benchmark compares the tiled splat generations. The caustics benchmark renders opaque, transparent, and animated underwater lighting variants and writes PNG previews to the system temporary directory. The Node script mocks WebGL and the DOM to test scheduling and cache transitions. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
 
 ## Next experiments
 
