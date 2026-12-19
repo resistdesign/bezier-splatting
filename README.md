@@ -1,4 +1,4 @@
-# Benzier Splatting
+# Bézier Splatting
 
 An experimental rendering pipeline for bicubic Bézier heightfield patches, rendered with GPU-generated oriented surface splats at runtime instead of storing a triangulated terrain mesh or baked point cloud.
 
