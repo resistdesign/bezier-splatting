@@ -16,6 +16,14 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 
 - [Caustics v3](Bezier-Splat-Lab-Caustics.html) — adaptive v2 plus transparent water, a cached submerged terrain color/depth pass, depth reconstruction, animated wave-driven light concentration, depth-dependent absorption and caustic intensity control. The effect approximates refracted sunlight with a small-slope wave Jacobian rather than tracing light paths. Reflection and underwater passes refresh when the view or scene changes, while the water and caustics animate every frame. Both use 70% resolution per axis. Previous prototypes remain separate.
 
+- [Projected light v4](Bezier-Splat-Lab-Projected-Light.html) — physically motivated forward projection of refracted sunlight into a 384 × 384 world-space irradiance texture. A shared procedural wave surface refracts discrete light samples via Snell's law. The light rays intersect a 256 × 256 packed-height texture sampled from the Bézier patches, rejecting dry entry points and applying terrain shadow visibility. Additively accumulated ray splats create concentrated bright light and light-depleted regions. The cached submerged color/depth buffer stores a direct-light fraction so both effects modulate terrain illumination without regenerating the receiver geometry each frame. Independent caustics/depletion controls, light-ray sampling density, and a dry-ground inspection mode are provided.
+
+### Projected light v4 verification
+
+All thirteen shader programs compiled and linked on Mesa LLVMpipe, and a native EGL render with the water hidden confirmed that both brightening and darkening affect the actual ground. At 900 × 650, comparing identical camera views with independent light toggles and the default 192² ray grid, 29,267 receiver pixels brightened by more than five RGB intensity levels on average, 68,274 darkened by more than five, and 89,884 changed by more than five (mean absolute RGB difference) between two animation times. These are software-rendering validation measurements, not hardware performance results. The Node mock test verifies the new controls, cache independence, and scheduling.
+
+The projection approximates single-bounce sunlight using a discretized heightfield and finite ray-marching steps; wave light depletion is refractive redistribution, not geometric self-shadowing of opaque waves. The water silhouette remains planar. The texture is normalized and clamped, and does not model exact optical energy conservation or fully correct refracted viewing rays. All earlier prototypes are retained for comparison.
+
 ### Caustics v3 verification
 
 All twelve shader programs compiled and linked in a Mesa LLVMpipe EGL context. Native renders with caustics on/off and at different animation times confirmed the underwater effect; a mock WebGL/DOM test verified all five representations, water-pass cache invalidation, inverse view-projection math, and independent timer scheduling. The native experiment uses a cached reflection and submerged-depth pass; its elapsed times are software-renderer measurements, not an Intel UHD 610 GPU benchmark. Physical hardware testing is still needed.
@@ -81,6 +89,8 @@ python3 experiments/egl_bench.py
 python3 experiments/egl_adaptive_bench.py
 python3 experiments/egl_caustics_bench.py
 node experiments/test-lab-caustics.cjs
+python3 experiments/egl_projected_light.py
+node experiments/test-lab-projected.cjs
 ```
 
 The native harnesses compile and link GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The initial benchmark compares both baseline renderers; the adaptive benchmark compares the tiled splat generations. The caustics benchmark renders opaque, transparent, and animated underwater lighting variants and writes PNG previews to the system temporary directory. The Node script mocks WebGL and the DOM to test scheduling and cache transitions. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
