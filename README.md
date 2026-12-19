@@ -8,6 +8,23 @@ An experimental rendering pipeline for bicubic Bézier heightfield patches, rend
 
 Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with WebGL 2 hardware acceleration enabled. No packages, build step, or server are required. Orbit the camera, zoom, change sampling density and splat radius, compare the splat/triangle modes, and toggle shadows and planar reflections.
 
+## Prototype generations
+
+- [Original lab](Bezier-Splat-Lab.html) — baseline circular splats, procedural triangles, and isolated samples.
+- [Optimized v1](Bezier-Splat-Lab-Optimized.html) — tiled tangent-plane splats, interpolated analytical normals, front-to-back submission, reflection reuse, and asynchronous GPU timing. Preserved as a separate milestone.
+- [Adaptive v2](Bezier-Splat-Lab-Adaptive.html) — adds curvature-aware projected sampling, conservative patch frustum culling, Horner-form Bézier evaluation, and optional water-first depth rejection. V1 and the original baselines remain selectable. The projected error target is a heuristic; tangent splats do not guarantee watertight coverage.
+
+### Adaptive v2 native software test
+
+December 19, 2026. Same 900 × 650 camera view, maximum sample resolution 64, tile half-width 0.80, 630 × 455 continuously refreshed planar reflection and cached terrain shadow map. Mesa LLVMpipe (OpenGL ES 3.2); median of three timed frames following warmup. The harness does not cull patches or cache the reflection, so these numbers isolate the new sampling, polynomial evaluation, and water-first ordering in a limited software test.
+
+| Mode | Main-pass splats | Median frame time |
+| --- | ---: | ---: |
+| Optimized v1 | 63,808 | 71.99 ms |
+| Adaptive v2 (0.35 px target) | 33,488 | 47.59 ms |
+
+The v2 test submitted approximately 48% fewer splats and used 34% less frame time in this configuration. This is not a physical-GPU benchmark or a guaranteed quality/performance advantage.
+
 ## Prototype architecture
 
 - 36 bicubic Bézier heightfield patches, derived from a shared Catmull–Rom grid (C1 continuity).
@@ -38,9 +55,10 @@ From this repository's root, on Linux with EGL/GLESv2 (Mesa), Python 3, NumPy an
 ```sh
 python3 experiments/egl_test.py
 python3 experiments/egl_bench.py
+python3 experiments/egl_adaptive_bench.py
 ```
 
-The native harness compiles and links the four GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The benchmark compares both renderers. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
+The native harness compiles and links the four GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The initial benchmark compares both baseline renderers; the adaptive benchmark compares the tiled splat generations. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
 
 ## Next experiments
 
