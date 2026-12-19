@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bézier Splat Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#101613;--panel:#19221e;--fg:#edf3e9;--muted:#a6b5a9;--line:#35413a;--accent:#c3e29b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:23px;letter-spacing:-.04em;margin:0}header p{margin:2px 0 0;color:var(--muted);font-size:12px}.state{color:var(--accent);font:12px ui-monospace,monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 290px;min-height:calc(100vh - 76px)}.viewport{position:relative;min-height:420px;background:#b3c8ce;overflow:hidden}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.overlay{position:absolute;left:16px;bottom:16px;background:#121a17dd;color:#edeee4;padding:9px 12px;font-size:12px;pointer-events:none}.hud{position:absolute;top:15px;left:15px;display:flex;gap:1px;pointer-events:none}.stat{background:#121a17e0;padding:9px 12px;min-width:88px}.stat strong{font:600 19px ui-monospace,monospace;display:block}.stat span{font-size:10px;color:#b5c0b5}.panel{padding:20px;border-left:1px solid var(--line);background:var(--panel);overflow:auto}h2{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin:0 0 12px}.section{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}label{display:block;margin:12px 0 5px}.value{float:right;color:var(--accent);font:12px ui-monospace,monospace}input[type=range]{width:100%;accent-color:var(--accent);margin:0}input[type=checkbox]{accent-color:var(--accent)}select,button{font:inherit;background:#111913;color:var(--fg);border:1px solid var(--line);padding:8px 10px;width:100%;border-radius:0}button{cursor:pointer; margin-top:6px}button:hover{border-color:var(--accent)}.toggle{display:flex;align-items:center;gap:9px;margin:10px 0}small,p.note{color:var(--muted);font-size:12px}#error{display:none;position:absolute;inset:0;background:#291d1b;color:#ffe5d9;padding:30px;white-space:pre-wrap;overflow:auto;z-index:3}details{font-size:12px;color:var(--muted)}summary{cursor:pointer;color:var(--fg)}@media(max-width:760px){main{grid-template-columns:1fr;min-height:0}.viewport{height:65vh;min-height:340px}.panel{border-left:0;border-top:1px solid var(--line)}header{padding:12px 16px}.stat{min-width:70px;padding:7px 9px}.stat strong{font-size:15px}}
+</style></head>
+<body><header><div><h1>Bézier Splat Lab</h1><p>Procedural surfaces · forward projection · GPU rasterization</p></div><div class="state" id="state">Initializing WebGL 2</div></header>
+<main><div class="viewport"><canvas id="view"></canvas><div class="hud"><div class="stat"><strong id="fps">—</strong><span>FPS</span></div><div class="stat"><strong id="count">—</strong><span id="unit">SURFACE SPLATS</span></div><div class="stat"><strong>576</strong><span>HEIGHT COEFFICIENTS</span></div></div><div class="overlay">Drag to orbit · Scroll / pinch to zoom</div><div id="error"></div></div>
+<aside class="panel"><div class="section"><h2>Rendering</h2><label for="mode">Representation</label><select id="mode"><option value="splat">Procedural splats</option><option value="mesh">Procedural triangles (baseline)</option><option value="points">Isolated surface samples</option></select><label for="density">Sample resolution <span class="value" id="densityVal">32</span></label><input type="range" id="density" min="8" max="64" step="4" value="32"><label for="footprint">Splat radius <span class="value" id="footVal">0.95</span></label><input id="footprint" type="range" min=".22" max="1.4" step=".01" value=".95"><label class="toggle"><input type="checkbox" id="adaptive" checked> Distance-based sampling</label><label class="toggle"><input id="wire" type="checkbox"> Show sample / cell boundaries</label></div>
+<div class="section"><h2>Scene</h2><label class="toggle"><input id="shadows" type="checkbox" checked> Terrain shadow map</label><label class="toggle"><input id="reflection" type="checkbox" checked> Live planar reflection</label><label class="toggle"><input id="water" type="checkbox" checked> Lake</label><label for="waterline">Water level <span class="value" id="waterVal">0.15</span></label><input id="waterline" type="range" min="-1.8" max="1.5" step=".05" value=".15"><label for="quality">Render resolution <span class="value" id="qualityVal">85%</span></label><input id="quality" type="range" min=".35" max="1" step=".05" value=".85"><button id="reset">Reset camera</button></div>
+<details><summary>Implementation notes</summary><p>36 bicubic patches, each with 16 height coefficients. Vertex shader evaluates positions and tangents analytically. Instanced quad carriers draw elliptical splats using fixed-function depth. Reflection and shadow passes rerender the same procedural data. The comparison mode emits triangles from the same function without stored mesh data. Counts are main-pass submissions, not total fragments.</p><p>Experimental: overlapping splats lie in tangent planes, so depth and normals approximate the curved surface. This demo uses distance-based LOD, not a screen-error guarantee. A coarse collision heightfield is generated and exposed through the JS API; no physics simulation or curved reflections yet.</p></details><p class="note">Self-contained · WebGL 2 · No dependencies</p></aside></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), canvas=$("view");
+const fail=e=>{ $("error").style.display="block"; $("error").textContent=String(e.stack||e); $("state").textContent="Renderer unavailable"; console.error(e); };
+try {
+const gl=canvas.getContext("webgl2",{antialias:true,alpha:false,preserveDrawingBuffer:true});
+if(!gl)throw Error("WebGL 2 is required. Enable hardware acceleration in your browser.");
+const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), scale=(a,s)=>a.map(x=>x*s), dot=(a,b)=>a.reduce((t,x,i)=>t+x*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm=a=>scale(a,1/Math.max(1e-9,Math.hypot(...a)));
+const mul=(a,b)=>{let c=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)c[j*4+i]+=a[k*4+i]*b[j*4+k];return c};
+const look=(eye,target,up=[0,1,0])=>{const z=norm(sub(eye,target)),x=norm(cross(up,z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1])};
+const persp=(fov,asp,n,f)=>{let t=1/Math.tan(fov/2);return new Float32Array([t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])};
+const ortho=(l,r,b,t,n,f)=>new Float32Array([2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1]);
+const mirror=y=>new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,2*y,0,1]);
+const head="#version 300 es\nprecision highp float;\nprecision highp int;\n";
+function shader(kind,src){let s=gl.createShader(kind);gl.shaderSource(s,head+src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+function program(v,f){let p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p)); return {p,u:new Map()}}
+const loc=(p,k)=>{if(!p.u.has(k))p.u.set(k,gl.getUniformLocation(p.p,k));return p.u.get(k)};
+const M=(p,k,v)=>gl.uniformMatrix4fv(loc(p,k),false,v), F=(p,k,v)=>gl.uniform1f(loc(p,k),v), I=(p,k,v)=>gl.uniform1i(loc(p,k),v), V2=(p,k,v)=>gl.uniform2fv(loc(p,k),v), V3=(p,k,v)=>gl.uniform3fv(loc(p,k),v);
+const terrainVS=`
+uniform mat4 vp;uniform vec4 heights[4];uniform vec2 origin;uniform float patchSize;uniform int n,mode;uniform float radius;
+out vec3 world,normal;out vec2 localUV,foot;out vec2 dbg;
+vec4 B(float t){float s=1.-t;return vec4(s*s*s,3.*t*s*s,3.*t*t*s,t*t*t);}
+vec4 D(float t){float s=1.-t;return vec4(-3.*s*s,3.*s*s-6.*s*t,6.*s*t-3.*t*t,3.*t*t);}
+void surface(vec2 uv,out vec3 p,out vec3 du,out vec3 dv) {
+ vec4 u=B(uv.x),v=B(uv.y),ud=D(uv.x),vd=D(uv.y);
+ vec4 row=vec4(dot(heights[0],u),dot(heights[1],u),dot(heights[2],u),dot(heights[3],u));
+ vec4 rowd=vec4(dot(heights[0],ud),dot(heights[1],ud),dot(heights[2],ud),dot(heights[3],ud));
+ p=vec3(origin.x+uv.x*patchSize,dot(row,v),origin.y+uv.y*patchSize);
+ du=vec3(patchSize,dot(rowd,v),0.);dv=vec3(0.,dot(row,vd),patchSize);
+}
+void main(){
+ vec2 uv;vec3 p,du,dv;foot=vec2(0.);dbg=vec2(0.);
+ if(mode==1){
+  int cell=gl_VertexID/6,i=gl_VertexID%6;
+  vec2 corners[6]=vec2[6](vec2(0,0),vec2(1,0),vec2(0,1),vec2(0,1),vec2(1,0),vec2(1,1));
+  uv=(vec2(cell%n,cell/n)+corners[i])/float(n);surface(uv,p,du,dv);dbg=uv*float(n);
+ }else{
+  vec2 center=(vec2(gl_InstanceID%n,gl_InstanceID/n)+.5)/float(n);
+  vec2 corners[4]=vec2[4](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(1,1));
+  foot=corners[gl_VertexID]; vec2 delta=foot*radius/float(n);uv=center+delta;
+  surface(center,p,du,dv);p+=du*delta.x+dv*delta.y;dbg=foot;
+ }
+ world=p;normal=normalize(cross(dv,du));localUV=uv;gl_Position=vp*vec4(p,1);
+}`;
+const surfaceHeader=`
+in vec3 world,normal;in vec2 localUV,foot,dbg;uniform int mode,clipWater;uniform float waterline;
+void mask(){if(mode!=1&&dot(foot,foot)>1.)discard;if(any(lessThan(localUV,vec2(0.)))||any(greaterThan(localUV,vec2(1.))))discard;if(clipWater==1&&world.y<waterline)discard;}
+`;
+const terrainFS=surfaceHeader+`
+uniform vec4 heights[4];uniform float patchSize;
+uniform mat4 lightVP;uniform sampler2D shadowMap,groundMap;uniform int shadows,wire;uniform vec3 sun,eye;out vec4 color;
+vec4 basis(float t){float s=1.-t;return vec4(s*s*s,3.*t*s*s,3.*t*t*s,t*t*t);}
+vec4 deriv(float t){float s=1.-t;return vec4(-3.*s*s,3.*s*s-6.*s*t,6.*s*t-3.*t*t,3.*t*t);}
+vec3 exactNormal(vec2 uv){
+ vec4 u=basis(uv.x),v=basis(uv.y),ud=deriv(uv.x),vd=deriv(uv.y);
+ vec4 row=vec4(dot(heights[0],u),dot(heights[1],u),dot(heights[2],u),dot(heights[3],u));
+ vec4 rowd=vec4(dot(heights[0],ud),dot(heights[1],ud),dot(heights[2],ud),dot(heights[3],ud));
+ return normalize(vec3(-dot(rowd,v)/patchSize,1.,-dot(row,vd)/patchSize));
+}
+float visibility(vec3 N){
+ if(shadows==0)return 1.;
+ vec4 q=lightVP*vec4(world,1.);vec3 nd=q.xyz/q.w*.5+.5;if(any(lessThan(nd,vec3(0.)))||any(greaterThan(nd,vec3(1.))))return 1.;
+ float bias=max(.0025,.005*(1.-dot(N,sun)));float vis=0.;vec2 tex=1./vec2(textureSize(shadowMap,0));
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)vis+=nd.z-bias<=texture(shadowMap,nd.xy+vec2(i,j)*tex).r?1.:0.;
+ return vis/9.;
+}
+void main(){mask();vec3 N=exactNormal(localUV);
+ float grain=texture(groundMap,world.xz*.32).r;
+ float grass=clamp(1.-smoothstep(.20,.68,1.-N.y),0.,1.);
+ vec3 moss=mix(vec3(.18,.30,.13),vec3(.52,.66,.28),grain);
+ vec3 dirt=mix(vec3(.24,.20,.12),vec3(.48,.39,.22),grain);
+ vec3 albedo=mix(dirt,moss,grass);
+ float beach=1.-smoothstep(.06,.65,abs(world.y-waterline));albedo=mix(albedo,vec3(.62,.50,.30)*(.75+.35*grain),beach*.85);
+ float light=max(0.,dot(N,sun));vec3 c=albedo*(.48+.78*light*visibility(N));
+ if(wire==1){float e=mode==1?1.-smoothstep(.03,.09,min(min(fract(dbg.x),1.-fract(dbg.x)),min(fract(dbg.y),1.-fract(dbg.y)))):smoothstep(.67,.90,length(foot));c=mix(c,vec3(.025,.055,.035),e*.65);}
+ float fog=1.-exp(-length(eye-world)*.011);c=mix(c,vec3(.67,.76,.77),fog*.52);
+ color=vec4(c,1.);}
+`;
+const shadowFS=surfaceHeader+`void main(){mask();}`;
+const fullscreenVS=`out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const skyFS=`in vec2 uv;out vec4 color;void main(){float h=clamp(uv.y,0.,1.);vec3 c=mix(vec3(.86,.82,.65),vec3(.35,.60,.73),smoothstep(0.,1.,h));color=vec4(c,1.);}`;
+const waterVS=`uniform mat4 vp;uniform float waterline;out vec3 world;void main(){vec2 p[6]=vec2[6](vec2(-12,-12),vec2(12,-12),vec2(-12,12),vec2(-12,12),vec2(12,-12),vec2(12,12));world=vec3(p[gl_VertexID].x,waterline,p[gl_VertexID].y);gl_Position=vp*vec4(world,1.);}`;
+const waterFS=`in vec3 world;uniform sampler2D reflectionTex;uniform vec2 viewport;uniform vec3 eye,sun;uniform int reflection;uniform float time;out vec4 color;
+void main(){vec3 v=normalize(eye-world);float a=sin(world.x*2.1+world.z*.9+time*1.2);float b=sin(world.z*3.4-world.x*1.4-time*.8);vec3 n=normalize(vec3(a*.020,1.,b*.025));float fres=.13+.70*pow(1.-max(0.,dot(v,n)),3.);vec2 uv=gl_FragCoord.xy/viewport+vec2(a,b)*.0028;vec3 r=reflection==1?texture(reflectionTex,clamp(uv,vec2(.002),vec2(.998))).rgb:vec3(.59,.75,.79);vec3 c=mix(vec3(.12,.36,.40),r,fres);c+=vec3(1.,.88,.59)*pow(max(dot(reflect(-sun,n),v),0.),100.)*.16;color=vec4(c,1.);}`;
+const terrain=program(terrainVS,terrainFS), depth=program(terrainVS,shadowFS), sky=program(fullscreenVS,skyFS), water=program(waterVS,waterFS);
+gl.bindVertexArray(gl.createVertexArray());
+gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+function makeTexture(w,h,internal,format,type,data,filter){let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,type,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+function target(w,h,withColor){const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);const d=makeTexture(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null,gl.NEAREST);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,d,0);let c=null;if(withColor){c=makeTexture(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,null,gl.LINEAR);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,c,0);}else{gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)}if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Framebuffer incomplete");gl.bindFramebuffer(gl.FRAMEBUFFER,null);return {f,d,c,w,h}}
+const shadow=target(768,768,false);let reflected=null;
+const groundData=new Uint8Array(128*128*4);
+let seed=312;function rand(){seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296}
+for(let y=0;y<128;y++)for(let x=0;x<128;x++){let i=(y*128+x)*4;let v=112+40*Math.sin(x/128*Math.PI*6)*Math.cos(y/128*Math.PI*8)+90*(rand()-.5)+25*Math.sin((x+y)*Math.PI/8);groundData[i]=groundData[i+1]=groundData[i+2]=Math.max(0,Math.min(255,v));groundData[i+3]=255}
+const groundMap=makeTexture(128,128,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,groundData,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+const N=6,S=4,R=N*S/2;
+function h(x,z){let g=(cx,cz,sx,sz,a)=>a*Math.exp(-((x-cx)**2/sx+(z-cz)**2/sz));return -1.3+g(-8,-6,20,22,5.5)+g(7,-8,20,35,6.4)+g(-9,7,25,17,4.2)+g(8,7,19,32,4.9)+g(0,-12,33,12,2.6)+.48*Math.sin(x*.58+z*.23)*Math.cos(z*.6)-g(0,0,28,28,.35)}
+// Catmull-Rom bicubic grid sampling converted exactly to per-patch Bézier coefficients.
+// Shared endpoint heights and derivatives across patches yield C1-continuous terrain.
+function convert(a,b,c,d){return [b,b+(c-a)/6,c-(d-b)/6,c]}
+const patches=[];
+for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+ const x=-R+i*S,z=-R+j*S;let rows=[];
+ for(let k=-1;k<=2;k++)rows.push(convert(...[-1,0,1,2].map(l=>h(x+l*S,z+k*S))));
+ let out=new Float32Array(16);
+ for(let col=0;col<4;col++){let co=convert(...rows.map(row=>row[col]));for(let k=0;k<4;k++)out[k*4+col]=co[k]}
+ patches.push({origin:[x,z],heights:out,center:[x+S/2,h(x+S/2,z+S/2),z+S/2]})
+}
+// Collision data is an independently sampled 13×13 grid, not a visual mesh.
+function basisJS(t){let a=1-t;return [a*a*a,3*t*a*a,3*t*t*a,t*t*t]}
+function sampleHeight(x,z){
+ let px=Math.min(N-1,Math.max(0,Math.floor((x+R)/S))),pz=Math.min(N-1,Math.max(0,Math.floor((z+R)/S)));
+ let tx=Math.min(1,Math.max(0,(x+R)/S-px)),tz=Math.min(1,Math.max(0,(z+R)/S-pz));
+ let u=basisJS(tx),v=basisJS(tz),coeff=patches[pz*N+px].heights,total=0;
+ for(let j=0;j<4;j++)for(let i=0;i<4;i++)total+=coeff[j*4+i]*u[i]*v[j];
+ return total;
+}
+const collisionGrid=Array.from({length:13},(_,j)=>Array.from({length:13},(_,i)=>sampleHeight(-R+i*2,-R+j*2)));
+window.labTerrain={sampleHeight,collisionGrid,patches,collisionSpacing:2};
+const sun=norm([-0.65,0.75,-.42]), lightVP=mul(ortho(-20,20,-20,20,1,65),look(scale(sun,32),[0,0,0]));
+let az=.8,el=.57,dist=37,drag=null,dirtyShadow=true,lastConfig="",frameCount=0,lastFps=performance.now(),lastMs=0;
+const config=()=>({mode:$("mode").value==="mesh"?1:$("mode").value==="points"?2:0,n:+$("density").value,radius:+$("footprint").value,adaptive:$("adaptive").checked,wire:$("wire").checked,shadow:$("shadows").checked,reflection:$("reflection").checked,water:$("water").checked,y:+$("waterline").value,quality:+$("quality").value});
+function size(){let c=config(),w=Math.max(2,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5)*c.quality)),h=Math.max(2,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)*c.quality));if(canvas.width!==w||canvas.height!==h||!reflected){canvas.width=w;canvas.height=h;if(reflected){gl.deleteFramebuffer(reflected.f);gl.deleteTexture(reflected.c);gl.deleteTexture(reflected.d)}reflected=target(Math.max(1,Math.round(w*.7)),Math.max(1,Math.round(h*.7)),true)}return [w,h]}
+function bindTex(p,k,tex,unit){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);I(p,k,unit)}
+function background(w,h){gl.disable(gl.DEPTH_TEST);gl.useProgram(sky.p);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST)}
+function renderTerrain(p,vp,c,eye,clip,shadowPass){
+ gl.useProgram(p.p);M(p,"vp",vp);I(p,"mode",c.mode);I(p,"clipWater",clip?1:0);F(p,"waterline",c.y);F(p,"patchSize",S);F(p,"radius",c.mode===2?.25:c.radius);
+ if(!shadowPass){M(p,"lightVP",lightVP);I(p,"shadows",c.shadow?1:0);I(p,"wire",c.wire?1:0);V3(p,"sun",sun);V3(p,"eye",eye);bindTex(p,"shadowMap",shadow.d,0);bindTex(p,"groundMap",groundMap,1)}
+ let count=0;
+ for(const patch of patches){
+  let n=c.n;
+  if(c.adaptive&&!shadowPass){let d=Math.hypot(...sub(eye,patch.center));n=Math.max(8,Math.min(c.n,Math.round(c.n*24/Math.max(d,1)/4)*4))}
+  if(shadowPass)n=Math.max(n,24);
+  I(p,"n",n);V2(p,"origin",patch.origin);gl.uniform4fv(loc(p,"heights[0]"),patch.heights);
+  if(c.mode===1){gl.drawArrays(gl.TRIANGLES,0,n*n*6);count+=n*n*2}else{gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n*n);count+=n*n}
+ }
+ return count
+}
+function pass(f,w,h,clearSky){gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.clearColor(.63,.74,.76,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(clearSky)background(w,h)}
+function frame(t){
+ let c=config(),[w,hh]=size();let eye=[Math.sin(az)*Math.cos(el)*dist,Math.sin(el)*dist+1,Math.cos(az)*Math.cos(el)*dist],vp=mul(persp(.87,w/hh,.12,130),look(eye,[0,.1,0]));
+ let key=[c.n,c.mode,c.radius].join(":");if(key!==lastConfig){dirtyShadow=true;lastConfig=key}
+ if(c.shadow&&dirtyShadow){pass(shadow.f,shadow.w,shadow.h,false);renderTerrain(depth,lightVP,{...c,mode:c.mode===2?0:c.mode},eye,false,true);dirtyShadow=false}
+ if(c.water&&c.reflection){pass(reflected.f,reflected.w,reflected.h,true);renderTerrain(terrain,mul(vp,mirror(c.y)),c,[eye[0],2*c.y-eye[1],eye[2]],true,false)}
+ pass(null,w,hh,true);let count=renderTerrain(terrain,vp,c,eye,false,false);
+ if(c.water){gl.useProgram(water.p);M(water,"vp",vp);F(water,"waterline",c.y);V2(water,"viewport",[w,hh]);V3(water,"eye",eye);V3(water,"sun",sun);I(water,"reflection",c.reflection?1:0);F(water,"time",t/1000);bindTex(water,"reflectionTex",reflected.c,2);gl.drawArrays(gl.TRIANGLES,0,6)}
+ frameCount++;if(t-lastFps>650){$("fps").textContent=(frameCount*1000/(t-lastFps)).toFixed(0);$("count").textContent=count.toLocaleString();$("unit").textContent=c.mode===1?"TERRAIN TRIANGLES":"SURFACE SPLATS";lastFps=t;frameCount=0;}
+ window.labStats={count,mode:c.mode,width:w,height:hh,glError:gl.getError()};
+ requestAnimationFrame(frame)
+}
+function labels(){let c=config();$("densityVal").textContent=c.n;$("footVal").textContent=c.radius.toFixed(2);$("waterVal").textContent=c.y.toFixed(2);$("qualityVal").textContent=Math.round(c.quality*100)+"%";}
+for(let id of ["density","footprint","waterline","quality"])$(id).addEventListener("input",labels);labels();
+const pointers=new Map();
+const pinch=()=>{let a=[...pointers.values()];return a.length===2?Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]):0};
+canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])});
+canvas.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;let prev=pointers.get(e.pointerId),before=pinch();pointers.set(e.pointerId,[e.clientX,e.clientY]);let after=pinch();if(before&&after){dist=Math.min(70,Math.max(4.5,dist*before/after));}else if(pointers.size===1){az-=(e.clientX-prev[0])*.007;el=Math.min(1.48,Math.max(.075,el+(e.clientY-prev[1])*.006));}});
+for(let ev of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(ev,e=>pointers.delete(e.pointerId));
+canvas.addEventListener("wheel",e=>{e.preventDefault();dist=Math.min(70,Math.max(4.5,dist*Math.exp(e.deltaY*.001)))},{passive:false});
+$("reset").onclick=()=>{az=.8;el=.57;dist=37};
+$("state").textContent="GPU renderer ready";
+requestAnimationFrame(frame);
+}catch(e){fail(e)}
+</script></body></html>
