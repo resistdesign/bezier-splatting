@@ -22,6 +22,19 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 
 - [Splatted water v6](Bezier-Splat-Lab-Splatted-Water.html) — adds moving water geometry made of independently generated tangent-plane tile splats, evaluated from the same analytical wave height and slope field as the refracted light samples. The water surface uses its own adaptive curvature/error sampling, conservative dry-patch and frustum rejection, and hardware depth testing between splats plus depth-aware terrain occlusion. Wave amplitude, water sample resolution and error target can be adjusted. Water splats are counted separately from terrain splats. The flat two-triangle surface remains a selectable comparison mode.
 
+- [Resolved water v7](Bezier-Splat-Lab-Resolved-Water.html) — separates transparent displaced-water visibility from optical shading. A depth-only splat pass resolves the nearest water surface, followed by a full-resolution composite that reconstructs the visible water position and evaluates reflection, refraction, and attenuation once per visible water pixel. Direct splat shading and the flat plane remain selectable. Terrain lighting and wave geometry are unchanged.
+
+### Resolved water v7 verification
+
+All 15 GLSL programs compiled and linked with native Mesa EGL. The Node mock tests verify both water rendering paths, unchanged sample counts, cache behavior, and independent GPU timing. Fixed 900 × 650 view, cached planar reflection, 57,168 terrain splats, identical water geometry and animation phase, median of seven interleaved timed frames per method:
+
+| Wave amplitude | Water splats | Direct shading | Resolved shading | Frame-time reduction |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 26,960 | 65.87 ms | 48.71 ms | 26% |
+| 3 | 51,200 | 80.57 ms | 65.02 ms | 19% |
+
+Mean absolute RGB error between the paired images was below 0.003 on a 0–255 scale. These are software-renderer measurements (LLVMpipe), not physical Intel GPU results. The new full-resolution depth target adds memory and rasterization overhead; the net benefit depends on coverage, overlap, and hardware. Experimental more aggressive dry-tile culling is not included.
+
 ### Splatted water v6 verification
 
 All thirteen production shader programs compile and link in Mesa EGL. Native rendering confirms the animated water and submerged lighting. A constant-color geometry-only test with identical patch coverage and fixed sampling changed 1,401 silhouette pixels when wave amplitude changed from zero to three, and 2,758 silhouette pixels between two animation times. Thus the water geometry actually displaces independently of reflection or normal shading. The mock WebGL/DOM test verifies the new sampling controls, flat baseline, inspection and reflection-cache behavior. Software-rendered water geometry increases the workload compared with a flat plane; real UHD 610 testing is needed. Planar reflection is still approximated at the mean water level, even when the wave geometry is displaced, and the error target is a sampling heuristic, not a watertightness guarantee.
@@ -107,6 +120,8 @@ python3 experiments/egl_grounded_light.py
 node experiments/test-lab-grounded.cjs
 python3 experiments/egl_splatted_water.py
 node experiments/test-lab-water-splats.cjs
+python3 experiments/egl_resolved_water.py
+node experiments/test-lab-resolved-water.cjs
 ```
 
 The native harnesses compile and link GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The initial benchmark compares both baseline renderers; the adaptive benchmark compares the tiled splat generations. The caustics benchmark renders opaque, transparent, and animated underwater lighting variants and writes PNG previews to the system temporary directory. The Node script mocks WebGL and the DOM to test scheduling and cache transitions. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
