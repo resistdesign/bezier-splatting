@@ -20,6 +20,12 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 
 - [Grounded light v5](Bezier-Splat-Lab-Grounded-Light.html) — moves all underwater receiver lighting into the main terrain material, including projected caustics, wave light depletion, landscape shadow visibility, and wavelength-dependent sunlight attenuation. Both normal and inspection views shade the same terrain. Transparent water reads the already-lit full-resolution scene color and depth, rejects occluded water fragments, and composites mild depth-aware refraction, viewing-path attenuation and planar reflection. The reflection cache stays in place; the former cached unlit underwater buffer is replaced by the full-resolution scene target. Water-first depth rejection works only with opaque water. Water tint and refraction distortion have independent controls.
 
+- [Splatted water v6](Bezier-Splat-Lab-Splatted-Water.html) — adds moving water geometry made of independently generated tangent-plane tile splats, evaluated from the same analytical wave height and slope field as the refracted light samples. The water surface uses its own adaptive curvature/error sampling, conservative dry-patch and frustum rejection, and hardware depth testing between splats plus depth-aware terrain occlusion. Wave amplitude, water sample resolution and error target can be adjusted. Water splats are counted separately from terrain splats. The flat two-triangle surface remains a selectable comparison mode.
+
+### Splatted water v6 verification
+
+All thirteen production shader programs compile and link in Mesa EGL. Native rendering confirms the animated water and submerged lighting. A constant-color geometry-only test with identical patch coverage and fixed sampling changed 1,401 silhouette pixels when wave amplitude changed from zero to three, and 2,758 silhouette pixels between two animation times. Thus the water geometry actually displaces independently of reflection or normal shading. The mock WebGL/DOM test verifies the new sampling controls, flat baseline, inspection and reflection-cache behavior. Software-rendered water geometry increases the workload compared with a flat plane; real UHD 610 testing is needed. Planar reflection is still approximated at the mean water level, even when the wave geometry is displaced, and the error target is a sampling heuristic, not a watertightness guarantee.
+
 ### Grounded light v5 verification
 
 All twelve GLSL programs compile and link in native Mesa EGL. A fixed-view 900 × 650 software render confirms brightened, darkened, animated and tinted terrain receiver pixels in the dry inspection view, and lighting changes that remain visible through transparent water. The mock WebGL/DOM test confirms the receiver is lit in both visual modes, the opaque-water path remains selectable, and reflection caching is independent of the light controls. The extra work of shading the submerged terrain at full resolution and compositing the scene may increase GPU time; physical UHD 610 measurements have not yet been made for this revision. The wave shadows are refractive light depletion rather than geometric wave occlusion; attenuation and refraction are approximate.
@@ -99,6 +105,8 @@ python3 experiments/egl_projected_light.py
 node experiments/test-lab-projected.cjs
 python3 experiments/egl_grounded_light.py
 node experiments/test-lab-grounded.cjs
+python3 experiments/egl_splatted_water.py
+node experiments/test-lab-water-splats.cjs
 ```
 
 The native harnesses compile and link GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The initial benchmark compares both baseline renderers; the adaptive benchmark compares the tiled splat generations. The caustics benchmark renders opaque, transparent, and animated underwater lighting variants and writes PNG previews to the system temporary directory. The Node script mocks WebGL and the DOM to test scheduling and cache transitions. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
