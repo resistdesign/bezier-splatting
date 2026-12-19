@@ -5,6 +5,22 @@
 <title>Bézier Splat Lab — Caustics</title>
 <style>
 :root{color-scheme:dark;--bg:#101613;--panel:#19221e;--fg:#edf3e9;--muted:#a6b5a9;--line:#35413a;--accent:#c3e29b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:23px;letter-spacing:-.04em;margin:0}header p{margin:2px 0 0;color:var(--muted);font-size:12px}.state{color:var(--accent);font:12px ui-monospace,monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 290px;min-height:calc(100vh - 76px)}.viewport{position:relative;min-height:420px;background:#b3c8ce;overflow:hidden}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.overlay{position:absolute;left:16px;bottom:16px;background:#121a17dd;color:#edeee4;padding:9px 12px;font-size:12px;pointer-events:none}.hud{position:absolute;top:15px;left:15px;right:15px;display:flex;flex-wrap:wrap;gap:1px;pointer-events:none}.stat{background:#121a17e0;padding:9px 12px;min-width:88px}.stat strong{font:600 19px ui-monospace,monospace;display:block}.stat span{font-size:10px;color:#b5c0b5}.panel{padding:20px;border-left:1px solid var(--line);background:var(--panel);overflow:auto}h2{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin:0 0 12px}.section{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}label{display:block;margin:12px 0 5px}.value{float:right;color:var(--accent);font:12px ui-monospace,monospace}input[type=range]{width:100%;accent-color:var(--accent);margin:0}input[type=checkbox]{accent-color:var(--accent)}select,button{font:inherit;background:#111913;color:var(--fg);border:1px solid var(--line);padding:8px 10px;width:100%;border-radius:0}button{cursor:pointer; margin-top:6px}button:hover{border-color:var(--accent)}.toggle{display:flex;align-items:center;gap:9px;margin:10px 0}small,p.note{color:var(--muted);font-size:12px}#error{display:none;position:absolute;inset:0;background:#291d1b;color:#ffe5d9;padding:30px;white-space:pre-wrap;overflow:auto;z-index:3}details{font-size:12px;color:var(--muted)}summary{cursor:pointer;color:var(--fg)}@media(max-width:760px){main{grid-template-columns:1fr;min-height:0}.viewport{height:65vh;min-height:340px}.panel{border-left:0;border-top:1px solid var(--line)}header{padding:12px 16px}.stat{min-width:70px;padding:7px 9px}.stat strong{font-size:15px}}
+
+/* Keep the render target independent of the controls' content and status changes. */
+html{height:100%;overflow-anchor:none}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{flex:0 0 auto}
+main{flex:1 1 0;min-height:0;min-width:0;grid-template-rows:minmax(0,1fr);overflow:hidden}
+.viewport{min-width:0;min-height:0}
+canvas{inset:0}
+.panel{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior-y:contain}
+#reflectionStatus,#refractionStatus{display:block;min-height:2.9em}
+@media(max-width:760px){
+ body{height:auto;min-height:100vh;display:block;overflow:visible}
+ main{display:grid;grid-template-rows:auto auto;overflow:visible}
+ .viewport{height:65vh;height:65dvh;min-height:340px}
+ .panel{overflow:visible;scrollbar-gutter:auto}
+}
 </style></head>
 <body><header><div><h1>Bézier Splat Lab · Caustics</h1><p>Procedural surfaces · forward projection · GPU rasterization</p></div><div class="state" id="state">Initializing WebGL 2</div></header>
 <main><div class="viewport"><canvas id="view"></canvas><div class="hud"><div class="stat"><strong id="fps">—</strong><span>DISPLAY FPS</span></div><div class="stat"><strong id="count">—</strong><span id="unit">SURFACE SPLATS</span></div><div class="stat"><strong>576</strong><span>HEIGHT COEFFICIENTS</span></div><div class="stat"><strong id="gpuFps">—</strong><span>GPU FPS (EST.)</span></div><div class="stat"><strong id="gpuMs">—</strong><span>GPU MS / FRAME</span></div></div><div class="overlay">Drag to orbit · Scroll / pinch to zoom</div><div id="error"></div></div>
@@ -407,7 +423,7 @@ function frame(t){
    reflectionKey=nextReflectionKey;reflectionRendered=true;
   }
  }else reflectionKey="";
- const reflectionStatus=!(c.water&&c.reflection)?"Reflection: off":reflectionRendered?"Reflection: refreshed":"Reflection: cached · water animated";
+ const reflectionStatus=!(c.water&&c.reflection)?"Reflection: off":reflectionRendered?"Reflection: refreshed":"Reflection: cached";
  if($("reflectionStatus").textContent!==reflectionStatus)$("reflectionStatus").textContent=reflectionStatus;
  if(c.water&&c.underwater&&refracted){
   if(!c.cacheReflection||refractionKey!==sceneViewKey){
@@ -416,7 +432,7 @@ function frame(t){
    refractionKey=sceneViewKey;refractionRendered=true;
   }
  }else refractionKey="";
- const floorStatus=!(c.water&&c.underwater)?"Underwater surface: off":refractionRendered?"Underwater surface: refreshed":c.caustics?"Underwater surface: cached · caustics animated":"Underwater surface: cached";
+ const floorStatus=!(c.water&&c.underwater)?"Underwater: off":refractionRendered?"Underwater: refreshed":c.caustics?"Underwater: cached · animated":"Underwater: cached";
  if($("refractionStatus").textContent!==floorStatus)$("refractionStatus").textContent=floorStatus;
  function drawWater(){
   gl.useProgram(water.p);M(water,"vp",vp);M(water,"inverseVP",inverse(vp));M(water,"lightVP",lightVP);
