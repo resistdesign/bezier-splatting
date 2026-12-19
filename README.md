@@ -18,6 +18,12 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 
 - [Projected light v4](Bezier-Splat-Lab-Projected-Light.html) — physically motivated forward projection of refracted sunlight into a 384 × 384 world-space irradiance texture. A shared procedural wave surface refracts discrete light samples via Snell's law. The light rays intersect a 256 × 256 packed-height texture sampled from the Bézier patches, rejecting dry entry points and applying terrain shadow visibility. Additively accumulated ray splats create concentrated bright light and light-depleted regions. The cached submerged color/depth buffer stores a direct-light fraction so both effects modulate terrain illumination without regenerating the receiver geometry each frame. Independent caustics/depletion controls, light-ray sampling density, and a dry-ground inspection mode are provided.
 
+- [Grounded light v5](Bezier-Splat-Lab-Grounded-Light.html) — moves all underwater receiver lighting into the main terrain material, including projected caustics, wave light depletion, landscape shadow visibility, and wavelength-dependent sunlight attenuation. Both normal and inspection views shade the same terrain. Transparent water reads the already-lit full-resolution scene color and depth, rejects occluded water fragments, and composites mild depth-aware refraction, viewing-path attenuation and planar reflection. The reflection cache stays in place; the former cached unlit underwater buffer is replaced by the full-resolution scene target. Water-first depth rejection works only with opaque water. Water tint and refraction distortion have independent controls.
+
+### Grounded light v5 verification
+
+All twelve GLSL programs compile and link in native Mesa EGL. A fixed-view 900 × 650 software render confirms brightened, darkened, animated and tinted terrain receiver pixels in the dry inspection view, and lighting changes that remain visible through transparent water. The mock WebGL/DOM test confirms the receiver is lit in both visual modes, the opaque-water path remains selectable, and reflection caching is independent of the light controls. The extra work of shading the submerged terrain at full resolution and compositing the scene may increase GPU time; physical UHD 610 measurements have not yet been made for this revision. The wave shadows are refractive light depletion rather than geometric wave occlusion; attenuation and refraction are approximate.
+
 ### Projected light v4 verification
 
 All thirteen shader programs compiled and linked on Mesa LLVMpipe, and a native EGL render with the water hidden confirmed that both brightening and darkening affect the actual ground. At 900 × 650, comparing identical camera views with independent light toggles and the default 192² ray grid, 29,267 receiver pixels brightened by more than five RGB intensity levels on average, 68,274 darkened by more than five, and 89,884 changed by more than five (mean absolute RGB difference) between two animation times. These are software-rendering validation measurements, not hardware performance results. The Node mock test verifies the new controls, cache independence, and scheduling.
@@ -91,6 +97,8 @@ python3 experiments/egl_caustics_bench.py
 node experiments/test-lab-caustics.cjs
 python3 experiments/egl_projected_light.py
 node experiments/test-lab-projected.cjs
+python3 experiments/egl_grounded_light.py
+node experiments/test-lab-grounded.cjs
 ```
 
 The native harnesses compile and link GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The initial benchmark compares both baseline renderers; the adaptive benchmark compares the tiled splat generations. The caustics benchmark renders opaque, transparent, and animated underwater lighting variants and writes PNG previews to the system temporary directory. The Node script mocks WebGL and the DOM to test scheduling and cache transitions. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
