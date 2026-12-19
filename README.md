@@ -14,6 +14,23 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 - [Optimized v1](Bezier-Splat-Lab-Optimized.html) — tiled tangent-plane splats, interpolated analytical normals, front-to-back submission, reflection reuse, and asynchronous GPU timing. Preserved as a separate milestone.
 - [Adaptive v2](Bezier-Splat-Lab-Adaptive.html) — adds curvature-aware projected sampling, conservative patch frustum culling, Horner-form Bézier evaluation, and optional water-first depth rejection. V1 and the original baselines remain selectable. The projected error target is a heuristic; tangent splats do not guarantee watertight coverage.
 
+### Adaptive v2 physical GPU observation
+
+December 19, 2026 — Intel UHD Graphics 610 (Comet Lake-S integrated graphics, i915), Ubuntu, Chrome/WebGL 2, full render resolution (100% quality setting).
+
+| Metric | Observed value |
+| --- | ---: |
+| Display FPS | **60** |
+| GPU time per frame | **12.38 ms** |
+| GPU-only throughput estimate | **81 FPS** |
+| Main-pass splats | **105,488** |
+| Visible patches | 35 / 36 |
+| Height coefficients | 576 (2.25 KiB of coefficient data) |
+
+Settings: max sample resolution 64, tile half-width 0.80, projected height-error target 0.35 px, interpolated analytical normals, adaptive sampling, offscreen patch culling, water-first depth rejection, terrain shadow mapping, and planar water reflections all enabled. Reflection reuse was enabled; the observation was taken with the reflection texture cached and water animated.
+
+This is a real-hardware screenshot observation reported by the tester, not a controlled timed benchmark. The GPU-only FPS estimate excludes CPU and presentation overhead. Full resolution refers to the canvas's 100% render-quality setting, not a verified framebuffer dimension. Moving the camera or changing the scene forces the planar reflection to update.
+
 ### Adaptive v2 native software test
 
 December 19, 2026. Same 900 × 650 camera view, maximum sample resolution 64, tile half-width 0.80, 630 × 455 continuously refreshed planar reflection and cached terrain shadow map. Mesa LLVMpipe (OpenGL ES 3.2); median of three timed frames following warmup. The harness does not cull patches or cache the reflection, so these numbers isolate the new sampling, polynomial evaluation, and water-first ordering in a limited software test.
@@ -62,7 +79,7 @@ The native harness compiles and links the four GLSL programs extracted from the 
 
 ## Next experiments
 
-- Benchmark with a physical GPU, profiling vertex work, fragment overdraw and shadow/reflection passes.
+- Run controlled physical-GPU benchmarks with fixed camera views and quality settings, profiling vertex work, fragment overdraw and shadow/reflection passes separately.
 - Improved screen-space coverage, splat depth accuracy and elimination of tangent-plane artifacts.
 - Adaptive sampling by projected footprint and curvature rather than distance alone.
 - Procedural volumetric gradient ellipsoid splats.
