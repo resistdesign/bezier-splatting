@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bézier Splat Lab — Terrain Generator</title>
+<style>
+:root{color-scheme:dark;--bg:#101613;--panel:#19221e;--fg:#edf3e9;--muted:#a6b5a9;--line:#35413a;--accent:#c3e29b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:23px;letter-spacing:-.04em;margin:0}header p{margin:2px 0 0;color:var(--muted);font-size:12px}.state{color:var(--accent);font:12px ui-monospace,monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 290px;min-height:calc(100vh - 76px)}.viewport{position:relative;min-height:420px;background:#b3c8ce;overflow:hidden}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.overlay{position:absolute;left:16px;bottom:16px;background:#121a17dd;color:#edeee4;padding:9px 12px;font-size:12px;pointer-events:none}.hud{position:absolute;top:15px;left:15px;right:15px;display:flex;flex-wrap:wrap;gap:1px;pointer-events:none}.stat{background:#121a17e0;padding:9px 12px;min-width:88px}.stat strong{font:600 19px ui-monospace,monospace;display:block}.stat span{font-size:10px;color:#b5c0b5}.panel{padding:20px;border-left:1px solid var(--line);background:var(--panel);overflow:auto}h2{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin:0 0 12px}.section{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}label{display:block;margin:12px 0 5px}.value{float:right;color:var(--accent);font:12px ui-monospace,monospace}input[type=range]{width:100%;accent-color:var(--accent);margin:0}input[type=checkbox]{accent-color:var(--accent)}select,button,input[type=number]{font:inherit;background:#111913;color:var(--fg);border:1px solid var(--line);padding:8px 10px;width:100%;border-radius:0}button{cursor:pointer; margin-top:6px}button:hover{border-color:var(--accent)}.toggle{display:flex;align-items:center;gap:9px;margin:10px 0}small,p.note{color:var(--muted);font-size:12px}#error{display:none;position:absolute;inset:0;background:#291d1b;color:#ffe5d9;padding:30px;white-space:pre-wrap;overflow:auto;z-index:3}details{font-size:12px;color:var(--muted)}summary{cursor:pointer;color:var(--fg)}@media(max-width:760px){main{grid-template-columns:1fr;min-height:0}.viewport{height:65vh;min-height:340px}.panel{border-left:0;border-top:1px solid var(--line)}header{padding:12px 16px}.stat{min-width:70px;padding:7px 9px}.stat strong{font-size:15px}}
+
+/* Keep the render target independent of the controls' content and status changes. */
+html{height:100%;overflow-anchor:none}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{flex:0 0 auto}
+main{flex:1 1 0;min-height:0;min-width:0;grid-template-rows:minmax(0,1fr);overflow:hidden}
+.viewport{min-width:0;min-height:0}
+canvas{inset:0}
+.panel{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior-y:contain}
+#reflectionStatus,#refractionStatus,#waterSplatStatus{display:block;min-height:2.9em}
+@media(max-width:760px){
+ body{height:auto;min-height:100vh;display:block;overflow:visible}
+ main{display:grid;grid-template-rows:auto auto;overflow:visible}
+ .viewport{height:65vh;height:65dvh;min-height:340px}
+ .panel{overflow:visible;scrollbar-gutter:auto}
+}
+.generator-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#generate{background:var(--accent);color:#172216;font-weight:650;border-color:var(--accent)}
+#terrainStatus{display:block;margin-top:10px;min-height:3.4em;white-space:pre-line;font-variant-numeric:tabular-nums}
+#terrainPending{color:var(--accent);margin:7px 0 0;min-height:1.4em}
+#terrainControls label:first-child{margin-top:0}
+</style></head>
+<body><header><div><h1>Bézier Splat Lab · Terrain Generator</h1><p>Procedural surfaces · forward projection · GPU rasterization</p></div><div class="state" id="state">Initializing WebGL 2</div></header>
+<main><div class="viewport"><canvas id="view"></canvas><div class="hud"><div class="stat"><strong id="fps">—</strong><span>DISPLAY FPS</span></div><div class="stat"><strong id="count">—</strong><span id="unit">SURFACE SPLATS</span></div><div class="stat"><strong id="coeffCount">—</strong><span>HEIGHT COEFFICIENTS</span></div><div class="stat"><strong id="gpuFps">—</strong><span>GPU FPS (EST.)</span></div><div class="stat"><strong id="gpuMs">—</strong><span>GPU MS / FRAME</span></div></div><div class="overlay">Drag to orbit · Scroll / pinch to zoom</div><div id="error"></div></div>
+<aside class="panel">
+<div class="section" id="terrainControls"><h2>Terrain generator</h2>
+<label for="terrainPreset">Landscape</label>
+<select id="terrainPreset"><option value="lake" selected>Lake basin</option><option value="hills">Rolling hills</option><option value="river">Winding river valley</option><option value="islands">Archipelago</option><option value="ridges">Mountain ridges</option><option value="original">Original test hills</option></select>
+<label for="terrainSeed">Seed</label><input type="number" id="terrainSeed" min="0" max="4294967295" step="1" value="312">
+<label for="terrainRelief">Relief <span class="value" id="reliefVal">1.00×</span></label><input id="terrainRelief" type="range" min=".30" max="2" step=".05" value="1">
+<label for="terrainScale">Feature size <span class="value" id="scaleVal">1.00×</span></label><input id="terrainScale" type="range" min=".55" max="1.65" step=".05" value="1">
+<label for="terrainDetail">Detail <span class="value" id="detailVal">0.40</span></label><input id="terrainDetail" type="range" min="0" max="1" step=".05" value=".4">
+<label for="terrainGrid">Bézier patches / axis</label><select id="terrainGrid"><option value="6">6 × 6 · 576 coefficients</option><option value="12" selected>12 × 12 · 2,304 coefficients</option><option value="18">18 × 18 · 5,184 coefficients</option><option value="24">24 × 24 · 9,216 coefficients</option></select>
+<div class="generator-actions"><button id="generate">Generate</button><button id="randomize">New seed</button></div>
+<small id="terrainPending"></small><small id="terrainStatus" aria-live="polite">Building terrain…</small>
+<button id="exportTerrain">Export terrain JSON</button>
+</div>
+<div class="section"><h2>Rendering</h2><label for="mode">Representation</label><select id="mode"><option value="adaptive" selected>Adaptive tiled splats (v2)</option><option value="optimized">Optimized tiled splats (v1)</option><option value="splat">Circular splats (original)</option><option value="mesh">Procedural triangles (baseline)</option><option value="points">Isolated surface samples</option></select><label for="density">Sample resolution <span class="value" id="densityVal">32</span></label><input type="range" id="density" min="8" max="64" step="4" value="32"><label for="footprint">Splat radius <span class="value" id="footVal">0.95</span></label><input id="footprint" type="range" min=".22" max="1.4" step=".01" value=".95"><div id="tileControls"><label for="tileRadius">Tile half-width / spacing <span class="value" id="tileVal">0.80</span></label><input id="tileRadius" type="range" min=".50" max=".80" step=".01" value=".80"><label class="toggle"><input id="fastNormals" type="checkbox" checked> Interpolate analytical normals</label><small>Small guard band minimizes overlap; increase if gaps appear.</small></div><label class="toggle"><input type="checkbox" id="adaptive" checked> Adaptive sampling</label><div id="v2Controls"><label for="pixelError">Projected height error <span id="pixelVal" class="value">0.35 px</span></label><input type="range" id="pixelError" min=".10" max="1.50" value=".35" step=".05"><label class="toggle"><input type="checkbox" id="cull" checked> Cull offscreen patches</label><label class="toggle"><input type="checkbox" id="waterFirst" checked> Water-first depth rejection (opaque only)</label><small id="patchStatus">Visible patches: —</small></div><label class="toggle"><input id="wire" type="checkbox"> Show sample / cell boundaries</label></div>
+<div class="section"><h2>Scene</h2><label class="toggle"><input id="shadows" type="checkbox" checked> Terrain shadow map</label><label class="toggle"><input id="reflection" type="checkbox" checked> Live planar reflection</label><label class="toggle"><input id="cacheReflection" type="checkbox" checked> Reuse unchanged reflection</label><small id="reflectionStatus">Reflection: waiting</small><label class="toggle"><input id="water" type="checkbox" checked> Lake</label><label class="toggle"><input id="waterSplats" type="checkbox" checked> Animated water splats</label><div id="waterSplatControls"><label class="toggle"><input id="waterResolve" type="checkbox" checked> Resolve water depth before shading</label><small>Shade the nearest water surface once per pixel.</small><label for="waterDensity">Water samples / patch <span class="value" id="waterDensityVal">40</span></label><input id="waterDensity" type="range" min="8" max="64" step="4" value="40"><label for="waterError">Water projected error <span class="value" id="waterErrorVal">1.25 px</span></label><input id="waterError" type="range" min=".25" max="2.5" step=".25" value="1.25"></div><small id="waterSplatStatus">Water: waiting</small><label for="waveAmplitude">Wave amplitude <span class="value" id="waveAmplitudeVal">1.00</span></label><input id="waveAmplitude" type="range" min="0" max="3" step=".05" value="1"><label class="toggle"><input id="underwater" type="checkbox" checked> Transparent water</label><label class="toggle"><input id="caustics" type="checkbox" checked> Projected terrain caustics</label><label class="toggle"><input id="waveShadows" type="checkbox" checked> Wave shadows (light depletion)</label><label class="toggle"><input id="inspectLight" type="checkbox"> Inspect illuminated ground (hide water)</label><label for="lightRays">Light rays / axis <span class="value" id="lightRaysVal">192</span></label><input id="lightRays" type="range" min="96" max="320" step="32" value="192"><small id="lightStatus">Projected light: waiting</small><label class="toggle"><input id="waterTint" type="checkbox" checked> Water-filtered terrain lighting</label><label for="causticStrength">Caustic strength <span class="value" id="causticVal">0.85</span></label><input id="causticStrength" type="range" min="0" max="2.5" step=".05" value=".85"><small id="refractionStatus">Underwater: waiting</small><label for="refractionAmount">Refraction distortion <span class="value" id="refractionVal">0.20</span></label><input id="refractionAmount" type="range" min="0" max="1" step=".05" value=".20"><label for="waterline">Water level <span class="value" id="waterVal">0.15</span></label><input id="waterline" type="range" min="-1.8" max="1.5" step=".05" value=".15"><label for="quality">Render resolution <span class="value" id="qualityVal">85%</span></label><input id="quality" type="range" min=".35" max="1" step=".05" value=".85"><button id="reset">Reset camera</button></div>
+<div class="section"><h2>GPU benchmark</h2><p class="note">Display FPS remains refresh-synchronized. GPU FPS is an uncapped throughput estimate calculated from GPU execution time (1,000 ÷ GPU milliseconds). It excludes CPU, presentation, and other overhead.</p><small id="timerStatus">Checking GPU timer support…</small></div>
+<details><summary>Implementation notes</summary><p>A configurable grid of bicubic patches, each with 16 height coefficients. Generation samples a deterministic seeded landscape function at shared grid knots, converting Catmull–Rom interpolation to Bézier control heights with continuous first derivatives. The terrain domain remains 24 × 24 world units, while patch count varies independently of rendering samples. The water retains its own 6 × 6 spatial grid. Regeneration rebuilds the collision heightfield, the caustic receiver texture and patch bounds, and invalidates cached shadows and reflections. Vertex shader evaluates positions and tangents analytically. Instanced quad carriers draw elliptical splats using fixed-function depth. Optimized mode uses square tangent-plane splats with a small guard band, clamps footprints to patch bounds, orders patches front-to-back, and optionally interpolates analytical normals evaluated at their corners. In the main pass, the optimized fragment shader has no discard instruction, allowing the GPU to reject hidden fragments before shading. Reflection and shadow passes render the same procedural data. The reflection texture is refreshed when camera, settings, or resolution change; water animation still runs every frame. A separate world-space light pass launches sun rays through a shared analytical wave surface using Snell refraction. Rays intersect a sampled Bézier heightfield and forward-splat their energy onto a 384 × 384 ground irradiance texture. Bright clusters and light-depleted regions modulate the actual direct lighting of the submerged terrain. Inspect illuminated ground hides the water so the projected light is visible on the receiver itself. The full-resolution main terrain pass applies the projected irradiance and water-filtered sunlight directly to the terrain material, both with and without the water. A color/depth scene target carries the same already-lit scene into the separate water compositor, which uses depth-aware refraction, viewing-path attenuation and planar reflection. Transparent water no longer skips submerged terrain shading; water-first depth rejection is only used for opaque water. The water geometry can be rendered as independent tangent-plane splats evaluated from the same animated wave field as the light rays. Adaptive water sampling uses a curvature bound and a projected-error heuristic, with a maximum sample count per patch and conservative dry-patch and frustum rejection. A depth-only splat pass can resolve the closest displaced water surface before a fullscreen optical composite, so overlapping tiles do not redundantly execute the costly reflection/refraction shader. The previous direct-shading path and flat two-triangle water plane remain available for comparison. This is approximate single-bounce light transport; the splatted water surface has a dynamically displaced silhouette, and depletion is not an opaque wave-shadow map. Reflection is still approximated by a planar pass at the mean water level, distorted by the wave normals. Disable reflection reuse for continuously refreshed reflection benchmarks. The comparison mode emits triangles from the same function without stored mesh data. Counts are main-pass submissions, not total fragments. GPU FPS is an estimate derived from asynchronous GPU timer queries and has no 60 FPS display cap. Rendering stays refresh-synchronized without blocking for GPU completion. Normal frames reuse the cached shadow map.</p><p>Experimental: tiled and circular splats lie in tangent planes, so depth approximates the curved surface. A small guard band is not a proof of watertightness at silhouettes or differing LODs. V2 evaluates the same patches using a polynomial (Horner) basis, picks sample counts using conservative height-curvature bounds and an approximate projected error target, rejects offscreen patch bounding boxes, and draws opaque water before terrain to enable early depth rejection of submerged geometry. The pixel target is a heuristic, not a strict screen-space guarantee. Interpolated normals are optional; exact per-fragment normals remain available. This demo uses distance-based LOD, not a screen-error guarantee. A coarse collision heightfield is generated and exposed through the JS API; no physics simulation or curved reflections yet.</p></details><p class="note">Self-contained · WebGL 2 · No dependencies</p></aside></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), canvas=$("view");
+const fail=e=>{ $("error").style.display="block"; $("error").textContent=String(e.stack||e); $("state").textContent="Renderer unavailable"; console.error(e); };
+try {
+const gl=canvas.getContext("webgl2",{antialias:true,alpha:false,preserveDrawingBuffer:true});
+if(!gl)throw Error("WebGL 2 is required. Enable hardware acceleration in your browser.");
+const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), scale=(a,s)=>a.map(x=>x*s), dot=(a,b)=>a.reduce((t,x,i)=>t+x*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm=a=>scale(a,1/Math.max(1e-9,Math.hypot(...a)));
+const mul=(a,b)=>{let c=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)c[j*4+i]+=a[k*4+i]*b[j*4+k];return c};
+const look=(eye,target,up=[0,1,0])=>{const z=norm(sub(eye,target)),x=norm(cross(up,z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1])};
+const persp=(fov,asp,n,f)=>{let t=1/Math.tan(fov/2);return new Float32Array([t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])};
+const ortho=(l,r,b,t,n,f)=>new Float32Array([2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1]);
+const mirror=y=>new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,2*y,0,1]);
+function inverse(m){
+ const a=Array.from({length:4},(_,r)=>Array.from({length:8},(_,c)=>c<4?m[c*4+r]:+(c-4===r)));
+ for(let k=0;k<4;k++){
+  let pivot=k;for(let r=k+1;r<4;r++)if(Math.abs(a[r][k])>Math.abs(a[pivot][k]))pivot=r;
+  [a[k],a[pivot]]=[a[pivot],a[k]];
+  const d=a[k][k];if(Math.abs(d)<1e-12)throw Error("Singular view projection");
+  for(let c=0;c<8;c++)a[k][c]/=d;
+  for(let r=0;r<4;r++)if(r!==k){const f=a[r][k];for(let c=0;c<8;c++)a[r][c]-=f*a[k][c]}
+ }
+ return new Float32Array(Array.from({length:16},(_,i)=>a[i%4][4+Math.floor(i/4)]));
+}
+const head="#version 300 es\nprecision highp float;\nprecision highp int;\n";
+function shader(kind,src){let s=gl.createShader(kind);gl.shaderSource(s,head+src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+function program(v,f){let p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p)); return {p,u:new Map()}}
+const loc=(p,k)=>{if(!p.u.has(k))p.u.set(k,gl.getUniformLocation(p.p,k));return p.u.get(k)};
+const M=(p,k,v)=>gl.uniformMatrix4fv(loc(p,k),false,v), F=(p,k,v)=>gl.uniform1f(loc(p,k),v), I=(p,k,v)=>gl.uniform1i(loc(p,k),v), V2=(p,k,v)=>gl.uniform2fv(loc(p,k),v), V3=(p,k,v)=>gl.uniform3fv(loc(p,k),v);
+const terrainVS=`
+uniform mat4 vp;uniform vec4 heights[4];uniform vec2 origin;uniform float patchSize;uniform int n,mode;uniform float radius;uniform int fastNormals;
+out vec3 world,normal;out vec2 localUV,foot;out vec2 dbg;
+vec4 B(float t){float s=1.-t;return vec4(s*s*s,3.*t*s*s,3.*t*t*s,t*t*t);}
+vec4 D(float t){float s=1.-t;return vec4(-3.*s*s,3.*s*s-6.*s*t,6.*s*t-3.*t*t,3.*t*t);}
+void surface(vec2 uv,out vec3 p,out vec3 du,out vec3 dv) {
+ vec4 u=B(uv.x),v=B(uv.y),ud=D(uv.x),vd=D(uv.y);
+ vec4 row=vec4(dot(heights[0],u),dot(heights[1],u),dot(heights[2],u),dot(heights[3],u));
+ vec4 rowd=vec4(dot(heights[0],ud),dot(heights[1],ud),dot(heights[2],ud),dot(heights[3],ud));
+ p=vec3(origin.x+uv.x*patchSize,dot(row,v),origin.y+uv.y*patchSize);
+ du=vec3(patchSize,dot(rowd,v),0.);dv=vec3(0.,dot(row,vd),patchSize);
+}
+void main(){
+ vec2 uv;vec3 p,du,dv;foot=vec2(0.);dbg=vec2(0.);normal=vec3(0.,1.,0.);
+ if(mode==1){
+  int cell=gl_VertexID/6,i=gl_VertexID%6;
+  vec2 corners[6]=vec2[6](vec2(0,0),vec2(1,0),vec2(0,1),vec2(0,1),vec2(1,0),vec2(1,1));
+  uv=(vec2(cell%n,cell/n)+corners[i])/float(n);surface(uv,p,du,dv);dbg=uv*float(n);
+ }else{
+  vec2 center=(vec2(gl_InstanceID%n,gl_InstanceID/n)+.5)/float(n);
+  vec2 corners[4]=vec2[4](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(1,1));
+  foot=corners[gl_VertexID]; vec2 delta=foot*radius/float(n);uv=center+delta;
+  if(mode==3){uv=clamp(uv,vec2(0.),vec2(1.));delta=uv-center;}
+  surface(center,p,du,dv);p+=du*delta.x+dv*delta.y;dbg=foot;
+  if(mode==3){
+   // Match the exact surface along patch borders. Interior tiles stay tangent-plane splats.
+   bool edge=uv.x<=0.||uv.x>=1.||uv.y<=0.||uv.y>=1.;
+   if(fastNormals==1||edge){
+    vec3 ep,eu,ev;surface(uv,ep,eu,ev);
+    if(edge)p=ep;
+    if(fastNormals==1)normal=vec3(-eu.y,patchSize,-ev.y);
+   }
+  }
+ }
+ world=p;if(mode!=3||fastNormals==0)normal=vec3(-du.y,patchSize,-dv.y);localUV=uv;gl_Position=vp*vec4(p,1);
+}`;
+const fastSurface=`
+uniform vec4 powerRows[4];
+float poly(vec4 a,float t){return ((a.w*t+a.z)*t+a.y)*t+a.x;}
+float derivPoly(vec4 a,float t){return (3.*a.w*t+2.*a.z)*t+a.y;}
+void surface(vec2 uv,out vec3 p,out vec3 du,out vec3 dv){
+ float u=uv.x,v=uv.y;
+ vec4 row=((powerRows[3]*v+powerRows[2])*v+powerRows[1])*v+powerRows[0];
+ vec4 dvRow=(3.*powerRows[3]*v+2.*powerRows[2])*v+powerRows[1];
+ p=vec3(origin.x+u*patchSize,poly(row,u),origin.y+v*patchSize);
+ du=vec3(patchSize,derivPoly(row,u),0.);
+ dv=vec3(0.,poly(dvRow,u),patchSize);
+}
+`;
+const adaptiveVS=terrainVS.replace(/void surface\(vec2 uv,out vec3 p,out vec3 du,out vec3 dv\) \{[\s\S]*?\n\}/,fastSurface);
+const surfaceHeader=`
+in vec3 world,normal;in vec2 localUV,foot,dbg;uniform int mode,clipWater;uniform float waterline;
+void mask(){if((mode==0||mode==2)&&dot(foot,foot)>1.)discard;if(any(lessThan(localUV,vec2(0.)))||any(greaterThan(localUV,vec2(1.))))discard;if(clipWater==1&&world.y<waterline)discard;}
+`;
+const waveField=`
+uniform float waveAmplitude;
+void wave(vec2 q,float t,out float height,out vec2 slope){
+ height=0.;slope=vec2(0.);
+ vec2 k[4]=vec2[4](vec2(5.6,2.5),vec2(-3.7,7.4),vec2(9.8,-4.3),vec2(4.2,10.9));
+ float amp[4]=float[4](.027,.019,.010,.008);
+ float omega[4]=float[4](1.9,-1.45,2.35,-2.0);
+ for(int i=0;i<4;i++){
+  float phase=dot(k[i],q)+omega[i]*t+float(i)*1.73;
+  height-=waveAmplitude*amp[i]*cos(phase);
+  slope+=waveAmplitude*amp[i]*sin(phase)*k[i];
+ }
+}
+`;
+const projectedLighting=`
+uniform sampler2D causticMap;
+uniform int caustics,waveShadows;
+uniform float causticStrength;
+float projectedFlux(vec2 xz){
+ vec2 uv=(xz+12.)/24.;
+ if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 1.;
+ return clamp(texture(causticMap,uv).r/.20,0.,5.);
+}
+float projectedDirect(vec2 xz,float ordinary){
+ float flux=projectedFlux(xz);
+ float gain=caustics==1?max(0.,flux-1.)*causticStrength:0.;
+ float loss=waveShadows==1?max(0.,1.-flux)*min(1.,causticStrength):0.;
+ // With both enabled, redistribute the direct illumination, rather than add a glow.
+ // With one enabled, retain ordinary terrain occlusion as the baseline.
+ float base=waveShadows==1&&caustics==1?1.:ordinary;
+ return clamp(base+gain-loss,0.,5.);
+}
+`;
+const terrainFS=surfaceHeader+waveField+projectedLighting+`
+uniform vec4 heights[4];uniform float patchSize;
+uniform mat4 lightVP;uniform highp sampler2D shadowMap;uniform sampler2D groundMap;uniform int shadows,wire,fastNormals,receiveWaterLight,waterTint,curvedWater;uniform float waterTime;uniform vec3 sun,eye;out vec4 color;
+vec4 basis(float t){float s=1.-t;return vec4(s*s*s,3.*t*s*s,3.*t*t*s,t*t*t);}
+vec4 deriv(float t){float s=1.-t;return vec4(-3.*s*s,3.*s*s-6.*s*t,6.*s*t-3.*t*t,3.*t*t);}
+vec3 exactNormal(vec2 uv){
+ vec4 u=basis(uv.x),v=basis(uv.y),ud=deriv(uv.x),vd=deriv(uv.y);
+ vec4 row=vec4(dot(heights[0],u),dot(heights[1],u),dot(heights[2],u),dot(heights[3],u));
+ vec4 rowd=vec4(dot(heights[0],ud),dot(heights[1],ud),dot(heights[2],ud),dot(heights[3],ud));
+ return normalize(vec3(-dot(rowd,v)/patchSize,1.,-dot(row,vd)/patchSize));
+}
+float visibility(vec3 N){
+ if(shadows==0)return 1.;
+ vec4 q=lightVP*vec4(world,1.);vec3 nd=q.xyz/q.w*.5+.5;if(any(lessThan(nd,vec3(0.)))||any(greaterThan(nd,vec3(1.))))return 1.;
+ float bias=max(.0025,.005*(1.-dot(N,sun)));float vis=0.;vec2 tex=1./vec2(textureSize(shadowMap,0));
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)vis+=nd.z-bias<=texture(shadowMap,nd.xy+vec2(i,j)*tex).r?1.:0.;
+ return vis/9.;
+}
+void main(){mask();vec3 N=exactNormal(localUV);
+ float grain=texture(groundMap,world.xz*.32).r;
+ float grass=clamp(1.-smoothstep(.20,.68,1.-N.y),0.,1.);
+ vec3 moss=mix(vec3(.18,.30,.13),vec3(.52,.66,.28),grain);
+ vec3 dirt=mix(vec3(.24,.20,.12),vec3(.48,.39,.22),grain);
+ vec3 albedo=mix(dirt,moss,grass);
+ float beach=1.-smoothstep(.06,.65,abs(world.y-waterline));albedo=mix(albedo,vec3(.62,.50,.30)*(.75+.35*grain),beach*.85);
+ float light=max(0.,dot(N,sun));float direct=.78*light;
+ // The light field always shades the actual receiver geometry, not the water surface.
+ float vis=visibility(N);
+ vec3 ambient=vec3(.48),directColor=vec3(direct);
+ float surfaceY=waterline;
+ if(receiveWaterLight==1&&curvedWater==1&&abs(world.y-waterline)<.064*waveAmplitude){
+  float waveY;vec2 slope;wave(world.xz,waterTime,waveY,slope);surfaceY+=waveY;
+ }
+ if(receiveWaterLight==1&&world.y<surfaceY){
+  if(caustics==1||waveShadows==1)vis=projectedDirect(world.xz,vis);
+  if(waterTint==1){
+   float depth=surfaceY-world.y;
+   // Sunlight loses red faster than blue/green while passing through water.
+   // This is downward light attenuation; viewing-path attenuation occurs separately.
+   directColor*=exp(-depth*vec3(.40,.15,.09));
+   ambient*=mix(vec3(1.),vec3(.58,.84,.90),1.-exp(-depth*.5));
+  }
+ }
+ vec3 c=albedo*(ambient+directColor*vis);
+ if(wire==1){float e=mode==1?1.-smoothstep(.03,.09,min(min(fract(dbg.x),1.-fract(dbg.x)),min(fract(dbg.y),1.-fract(dbg.y)))):smoothstep(.67,.90,length(foot));c=mix(c,vec3(.025,.055,.035),e*.65);}
+ float fog=1.-exp(-length(eye-world)*.011);c=mix(c,vec3(.67,.76,.77),fog*.52);
+ color=vec4(c,1.);}
+`;
+const shadowFS=surfaceHeader+`void main(){mask();}`;
+const tileFS=terrainFS.replace("void main(){mask();vec3 N=exactNormal(localUV);","void main(){vec3 N=fastNormals==1?normalize(normal):exactNormal(localUV);").replace("smoothstep(.67,.90,length(foot))","smoothstep(.80,.98,max(abs(foot.x),abs(foot.y)))");
+const tileReflectFS=tileFS.replace("void main(){vec3 N=","void main(){if(world.y<waterline)discard;vec3 N=");
+const tileDepthFS=surfaceHeader+`void main(){}`;
+const fullscreenVS=`out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const skyFS=`in vec2 uv;out vec4 color;void main(){float h=clamp(uv.y,0.,1.);vec3 c=mix(vec3(.86,.82,.65),vec3(.35,.60,.73),smoothstep(0.,1.,h));color=vec4(c,1.);}`;
+const waterVS=`uniform mat4 vp;uniform float waterline;out vec3 world;void main(){vec2 p[6]=vec2[6](vec2(-12,-12),vec2(12,-12),vec2(-12,12),vec2(-12,12),vec2(12,-12),vec2(12,12));world=vec3(p[gl_VertexID].x,waterline,p[gl_VertexID].y);gl_Position=vp*vec4(world,1.);}`;
+const waterSplatVS=waveField+`
+uniform mat4 vp;
+uniform vec2 origin;
+uniform int n;
+uniform float waterline,time,patchSize,radius;
+out vec3 world;
+void main(){
+ vec2 center=(vec2(gl_InstanceID%n,gl_InstanceID/n)+.5)/float(n);
+ vec2 corners[4]=vec2[4](vec2(-1.,-1.),vec2(1.,-1.),vec2(-1.,1.),vec2(1.,1.));
+ vec2 uv=clamp(center+corners[gl_VertexID]*radius/float(n),vec2(0.),vec2(1.));
+ vec2 q=origin+center*patchSize, xz=origin+uv*patchSize;
+ float h;vec2 slope;wave(q,time,h,slope);
+ h+=dot(slope,xz-q);
+ // Independent tangent tiles meet exact wave heights on the shared patch edge.
+ if(uv.x<=0.||uv.x>=1.||uv.y<=0.||uv.y>=1.)wave(xz,time,h,slope);
+ world=vec3(xz.x,waterline+h,xz.y);
+ gl_Position=vp*vec4(world,1.);
+}`;
+// Sunlight enters a sampled wave surface, refracts, and intersects the terrain height field.
+// Forward-rasterize its first hit into a world-space irradiance texture.
+const lightVS=waveField+`
+uniform highp sampler2D terrainHeight,shadowMap;
+uniform mat4 lightVP;
+uniform vec3 sun;
+uniform vec2 heightRange;
+uniform float waterline,time,pointSize,energy;
+uniform int rays,shadows,curvedWater;
+out float weight;
+bool inBounds(vec2 q){return all(greaterThanEqual(q,vec2(-12.)))&&all(lessThanEqual(q,vec2(12.)));}
+float floorHeight(vec2 q){
+ vec2 size=vec2(textureSize(terrainHeight,0));
+ vec2 uv=((q+12.)/24.*(size-1.)+.5)/size;
+ vec2 bytes=texture(terrainHeight,uv).rg;
+ float t=dot(bytes,vec2(65280./65535.,255./65535.));
+ return mix(heightRange.x,heightRange.y,t);
+}
+float entryVisibility(vec3 entry){
+ if(shadows==0)return 1.;
+ vec4 p=lightVP*vec4(entry,1.);
+ vec3 q=p.xyz/p.w*.5+.5;
+ if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 1.;
+ return q.z-.0025<=texture(shadowMap,q.xy).r?1.:0.;
+}
+void main(){
+ // Rejected rays are clipped, not stretched across the image.
+ gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=pointSize;weight=0.;
+ vec2 ij=vec2(gl_VertexID%rays,gl_VertexID/rays);
+ vec2 q=(ij+.5)/float(rays)*24.-12.;
+ float entryFloor=floorHeight(q);
+ if(entryFloor>=waterline+(curvedWater==1?.064*waveAmplitude:0.))return;
+ float waveY;vec2 slope;wave(q,time,waveY,slope);
+ vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
+ vec3 entry=vec3(q.x,waterline+waveY,q.y);
+ float incidence=dot(normal,sun);
+ if(incidence<=0.||entry.y<=entryFloor)return;
+ float vis=entryVisibility(entry);if(vis<=0.)return;
+ vec3 ray=refract(-sun,normal,.75019);
+ if(ray.y>=-.05)return;
+ float farT=max(.001,(entry.y-heightRange.x+.02)/(-ray.y));
+ float lo=0.,hi=0.;bool hit=false;
+ // Find the first bracketed surface intersection, then refine.
+ for(int i=1;i<=10;i++){
+  float t=farT*float(i)/10.;
+  vec3 p=entry+ray*t;
+  if(!inBounds(p.xz))break;
+  if(p.y<=floorHeight(p.xz)){hi=t;hit=true;break;}
+  lo=t;
+ }
+ if(!hit)return;
+ for(int i=0;i<5;i++){
+  float t=(lo+hi)*.5;vec3 p=entry+ray*t;
+  if(p.y>floorHeight(p.xz))lo=t;else hi=t;
+ }
+ vec3 receiver=entry+ray*((lo+hi)*.5);
+ float receiverY=floorHeight(receiver.xz);
+ float surfaceY=waterline;
+ if(curvedWater==1&&abs(receiverY-waterline)<.064*waveAmplitude+.025){
+  float wh;vec2 ws;wave(receiver.xz,time,wh,ws);surfaceY+=wh;
+ }
+ if(receiverY>surfaceY+.025)return;
+ gl_Position=vec4(receiver.xz/12.,0.,1.);
+ // Horizontal-area flux normalization, Fresnel transmission relative to flat water.
+ float fresnel=.02+.98*pow(1.-incidence,5.);
+ weight=energy*vis*clamp(incidence/(normal.y*sun.y),0.,2.)*(1.-fresnel)/.98;
+}
+`;
+const lightFS=`
+in float weight;out vec4 color;
+void main(){
+ vec2 q=gl_PointCoord*2.-1.;
+ float k=max(0.,1.-dot(q,q));
+ // Finite compact kernel; normalized by projected area on the CPU.
+ color=vec4(weight*k*k,0.,0.,0.);
+}
+`;
+const copyFS=`
+in vec2 uv;uniform sampler2D sceneColor;out vec4 color;
+void main(){color=texture(sceneColor,uv);}
+`;
+const waterOptics=`
+uniform sampler2D reflectionTex,sceneColor;
+uniform highp sampler2D sceneDepth;
+uniform vec2 viewport;
+uniform vec3 eye,sun;
+uniform mat4 inverseVP;
+uniform int reflection,underwater,waterTint,curvedWater;
+uniform float time,waterline,refractionAmount;
+vec3 reconstruct(vec2 uv,float d){
+ vec4 p=inverseVP*vec4(uv*2.-1.,d*2.-1.,1.);
+ return p.xyz/p.w;
+}
+bool sampleFloor(vec2 uv,bool checkSurface,out vec3 p,out vec3 lit){
+ vec2 sz=vec2(textureSize(sceneDepth,0));
+ uv=clamp(uv,vec2(.5)/sz,vec2(1.)-vec2(.5)/sz);
+ ivec2 pixel=ivec2(floor(uv*sz));
+ vec2 center=(vec2(pixel)+.5)/sz;
+ float d=texelFetch(sceneDepth,pixel,0).r;
+ p=vec3(0.);lit=vec3(0.);
+ if(d>=.999999)return false;
+ p=reconstruct(center,d);
+ float surfaceY=waterline;
+ if(checkSurface&&curvedWater==1&&abs(p.y-waterline)<.064*waveAmplitude+.025){
+  float wh;vec2 ws;wave(p.xz,time,wh,ws);surfaceY+=wh;
+ }
+ if(checkSurface&&p.y>surfaceY+.025)return false;
+ lit=checkSurface?texture(sceneColor,uv).rgb:texelFetch(sceneColor,pixel,0).rgb;
+ return true;
+}
+vec3 shadeWater(vec3 world,vec2 screenUV){
+ vec3 v=normalize(eye-world);
+ float waveY;vec2 grad;
+ wave(world.xz,time,waveY,grad);
+ vec3 n=normalize(vec3(-grad.x,1.,-grad.y));
+ // Dielectric-style Fresnel with a small stylized reflectance floor.
+ float fres=.06+.90*pow(1.-max(0.,dot(v,n)),5.);
+ vec2 uv=screenUV+grad*.008;
+ vec3 r=reflection==1?texture(reflectionTex,clamp(uv,vec2(.002),vec2(.998))).rgb:vec3(.59,.75,.79);
+ vec3 deep=vec3(.12,.36,.40),transmitted=deep;
+ if(underwater==1){
+  vec3 p,lit;
+  bool visible=sampleFloor(screenUV,false,p,lit);
+  if(visible){
+   float depth=max(0.,world.y-p.y);
+   // Refract the already-lit scene only. A mild, depth-aware screen approximation
+   // avoids turning the world-space caustics into a noisy water-surface overlay.
+   if(refractionAmount>0.){
+    vec2 shift=grad*.012*refractionAmount*smoothstep(.03,.7,depth);
+    vec3 rp,rl;
+    if(sampleFloor(screenUV+shift,true,rp,rl)){p=rp;lit=rl;}
+   }
+   float path=clamp(length(p-world),0.,12.);
+   // Separate eye-to-floor attenuation, after the sunlight's downward attenuation.
+   vec3 transmission=waterTint==1?exp(-path*vec3(.20,.07,.045)):vec3(1.);
+   transmitted=mix(deep,lit,transmission*(waterTint==1?.94:1.));
+  }
+ }
+ vec3 c=mix(transmitted,r,fres);
+ c+=vec3(1.,.88,.59)*pow(max(dot(reflect(-sun,n),v),0.),100.)*.12;
+ return c;
+}
+`;
+const waterFS=waveField+waterOptics+`
+in vec3 world;out vec4 color;
+void main(){
+ vec2 uv=gl_FragCoord.xy/viewport;
+ if(underwater==1&&texelFetch(sceneDepth,ivec2(gl_FragCoord.xy),0).r<gl_FragCoord.z-.000002)discard;
+ color=vec4(shadeWater(world,uv),1.);
+}
+`;
+const waterDepthFS=`void main(){}`;
+const waterResolveFS=waveField+waterOptics+`
+uniform highp sampler2D waterDepth;
+out vec4 color;
+void main(){
+ ivec2 pixel=ivec2(gl_FragCoord.xy);
+ float wd=texelFetch(waterDepth,pixel,0).r;
+ // Most land and sky pixels never evaluate expensive water optics.
+ if(wd>=1.||texelFetch(sceneDepth,pixel,0).r<wd-.000002){
+  color=texelFetch(sceneColor,pixel,0);return;
+ }
+ vec2 uv=gl_FragCoord.xy/viewport;
+ vec3 world=reconstruct(uv,wd);
+ color=vec4(shadeWater(world,uv),1.);
+}
+`;
+const terrain=program(terrainVS,terrainFS), depth=program(terrainVS,shadowFS), sky=program(fullscreenVS,skyFS), water=program(waterVS,waterFS);
+const tileTerrain=program(terrainVS,tileFS),tileReflect=program(terrainVS,tileReflectFS),tileDepth=program(terrainVS,tileDepthFS);
+const adaptiveTerrain=program(adaptiveVS,tileFS),adaptiveReflect=program(adaptiveVS,tileReflectFS),adaptiveDepth=program(adaptiveVS,tileDepthFS);
+const projectedLight=program(lightVS,lightFS),copyScene=program(fullscreenVS,copyFS),waterSplat=program(waterSplatVS,waterFS),waterDepthOnly=program(waterSplatVS,waterDepthFS),waterResolveProgram=program(fullscreenVS,waterResolveFS);
+gl.bindVertexArray(gl.createVertexArray());
+gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+function makeTexture(w,h,internal,format,type,data,filter){let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,type,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+function target(w,h,withColor){const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);const d=makeTexture(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null,gl.NEAREST);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,d,0);let c=null;if(withColor){c=makeTexture(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,null,gl.LINEAR);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,c,0);}else{gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)}if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Framebuffer incomplete");gl.bindFramebuffer(gl.FRAMEBUFFER,null);return {f,d,c,w,h}}
+const shadow=target(768,768,false);let reflected=null,sceneTarget=null,waterDepthTarget=null,reflectionKey="";
+const groundData=new Uint8Array(128*128*4);
+let seed=312;function rand(){seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296}
+for(let y=0;y<128;y++)for(let x=0;x<128;x++){let i=(y*128+x)*4;let v=112+40*Math.sin(x/128*Math.PI*6)*Math.cos(y/128*Math.PI*8)+90*(rand()-.5)+25*Math.sin((x+y)*Math.PI/8);groundData[i]=groundData[i+1]=groundData[i+2]=Math.max(0,Math.min(255,v));groundData[i+3]=255}
+const groundMap=makeTexture(128,128,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,groundData,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+const R=12,WATER_N=6,WATER_S=2*R/WATER_N;
+let N=12,S=2*R/N;
+function originalHeight(x,z){let g=(cx,cz,sx,sz,a)=>a*Math.exp(-((x-cx)**2/sx+(z-cz)**2/sz));return -1.3+g(-8,-6,20,22,5.5)+g(7,-8,20,35,6.4)+g(-9,7,25,17,4.2)+g(8,7,19,32,4.9)+g(0,-12,33,12,2.6)+.48*Math.sin(x*.58+z*.23)*Math.cos(z*.6)-g(0,0,28,28,.35)}
+// A deterministic hash/value-noise field; no mutable random sequence during sampling.
+function hash2(ix,iz,seed){
+ let v=(Math.imul(ix,0x9e3779b1)^Math.imul(iz,0x85ebca77)^seed)|0;
+ v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);
+ return ((v^(v>>>16))>>>0)/4294967295;
+}
+function smooth(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+function terrainNoise(x,z,seed){
+ const ix=Math.floor(x),iz=Math.floor(z),fx=smooth(0,1,x-ix),fz=smooth(0,1,z-iz);
+ const a=hash2(ix,iz,seed),b=hash2(ix+1,iz,seed),c=hash2(ix,iz+1,seed),d=hash2(ix+1,iz+1,seed);
+ return 2*((a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz)-1;
+}
+function landscape(o){
+ if(o.preset==="original")return originalHeight;
+ const noise=(x,z,s=0)=>terrainNoise(x,z,(o.seed+Math.imul(s,0x9e3779b1))|0);
+ const phase=hash2(0,0,o.seed)*Math.PI*2;
+ const gauss=(x,z,cx,cz,sx,sz)=>Math.exp(-((x-cx)**2/sx+(z-cz)**2/sz));
+ // Island centers and sizes are generated once rather than per sample.
+ const islands=Array.from({length:7},(_,i)=>({
+  x:(hash2(i,1,o.seed)-.5)*20,z:(hash2(i,2,o.seed)-.5)*20,
+  sx:(9+hash2(i,3,o.seed)*15)*o.scale**2,sz:(9+hash2(i,4,o.seed)*15)*o.scale**2,
+  height:3+2.9*hash2(i,5,o.seed)
+ }));
+ return (x,z)=>{
+  const f=1/(5.4*o.scale);
+  const broad=noise(x*f,z*f,1),medium=noise(x*f*2,z*f*2,2),fine=noise(x*f*4,z*f*4,3);
+  const relief=1.25*broad+o.detail*(.75*medium+.27*fine);
+  let h=0;
+  if(o.preset==="lake"){
+   // An irregular enclosed basin with an asymmetric, undulating rim.
+   const dx=x-1.3*Math.cos(phase),dz=z-1.3*Math.sin(phase);
+   const warp=.13*noise(x*.16,z*.16,4);
+   const r=Math.hypot(dx/10.5,dz/9)+warp;
+   const angle=Math.atan2(dz,dx);
+   const rim=smooth(.36,.95,r);
+   h=-1.55+rim*(4.10+1.25*Math.sin(angle*3+phase)+.55*Math.cos(angle*5-phase))
+     +relief*(.35+.65*rim);
+  }else if(o.preset==="hills"){
+   h=1.05+3.1*broad+1.3*medium*o.detail+.55*fine*o.detail;
+  }else if(o.preset==="river"){
+   // A meandering channel and gentle floodplain; water stays level in this test.
+   const center=3.7*Math.sin(z/(5.1*o.scale)+phase)+1.15*Math.sin(z*.43-phase);
+   const d=Math.abs(x-center);
+   const bank=smooth(1.05,3.4*o.scale,d);
+   const outer=smooth(3,8,d);
+   h=-1.25+bank*(1.6+outer*(2.8+relief))+
+     relief*.23*bank;
+  }else if(o.preset==="islands"){
+   let peak=0;
+   for(const i of islands)peak=Math.max(peak,i.height*gauss(x,z,i.x,i.z,i.sx,i.sz));
+   const edge=1-smooth(8.8,14,Math.max(Math.abs(x),Math.abs(z)));
+   h=-1.45+peak*edge+relief*.75*edge;
+  }else if(o.preset==="ridges"){
+   const ridge=1-Math.abs(noise(x*f*.75,z*f*1.3,5));
+   const crest=Math.pow(Math.max(0,ridge),2.4);
+   h=-1.35+crest*5.6+2.0*broad+o.detail*medium;
+  }
+  return h*o.relief;
+ };
+}
+function generatorSettings(){
+ const preset=$("terrainPreset").value;
+ const seed=Math.trunc(Number($("terrainSeed").value))>>>0;
+ return {preset,seed,relief:+$("terrainRelief").value,scale:+$("terrainScale").value,detail:+$("terrainDetail").value,
+  grid:+$("terrainGrid").value};
+}
+// Catmull-Rom bicubic grid sampling converted exactly to per-patch Bézier coefficients.
+// Shared endpoint heights and derivatives across patches yield C1-continuous terrain.
+function convert(a,b,c,d){return [b,b+(c-a)/6,c-(d-b)/6,c]}
+function toPower(a,b,c,d){return [a,3*(b-a),3*(a-2*b+c),-a+3*b-3*c+d]}
+function patchPower(h){
+ const rows=Array.from({length:4},(_,j)=>toPower(...h.slice(j*4,j*4+4)));
+ const p=new Float32Array(16);
+ for(let col=0;col<4;col++){
+  const v=toPower(...rows.map(row=>row[col]));
+  for(let j=0;j<4;j++)p[j*4+col]=v[j];
+ }return p;
+}
+// Bézier derivative control nets bound each second derivative over the unit patch.
+function curvatureBound(h){
+ let uu=0,vv=0,uv=0;
+ for(let j=0;j<4;j++)for(let i=0;i<2;i++)uu=Math.max(uu,6*Math.abs(h[j*4+i+2]-2*h[j*4+i+1]+h[j*4+i]));
+ for(let j=0;j<2;j++)for(let i=0;i<4;i++)vv=Math.max(vv,6*Math.abs(h[(j+2)*4+i]-2*h[(j+1)*4+i]+h[j*4+i]));
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++)uv=Math.max(uv,9*Math.abs(h[(j+1)*4+i+1]-h[(j+1)*4+i]-h[j*4+i+1]+h[j*4+i]));
+ return .5*(uu+2*uv+vv);
+}
+const patches=[],waterPatchesGrid=[];
+const HEIGHT_DIM=256,LIGHT_DIM=384;
+const heightData=new Uint8Array(HEIGHT_DIM*HEIGHT_DIM*4);
+const heightTex=makeTexture(HEIGHT_DIM,HEIGHT_DIM,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,null,gl.LINEAR);
+let heightRange=[-2,6],collisionGrid=[],terrainRevision=0,activeTerrain=null;
+const collisionSpacing=.5;
+function basisJS(t){let a=1-t;return [a*a*a,3*t*a*a,3*t*t*a,t*t*t]}
+function derivJS(t){let a=1-t;return [-3*a*a,3*a*a-6*a*t,6*a*t-3*t*t,3*t*t]}
+function getSample(x,z){
+ let px=Math.min(N-1,Math.max(0,Math.floor((x+R)/S))),pz=Math.min(N-1,Math.max(0,Math.floor((z+R)/S)));
+ let tx=Math.min(1,Math.max(0,(x+R)/S-px)),tz=Math.min(1,Math.max(0,(z+R)/S-pz));
+ return {tx,tz,coeff:patches[pz*N+px].heights};
+}
+function sampleHeight(x,z){
+ const {tx,tz,coeff}=getSample(x,z),u=basisJS(tx),v=basisJS(tz);let total=0;
+ for(let j=0;j<4;j++)for(let i=0;i<4;i++)total+=coeff[j*4+i]*u[i]*v[j];
+ return total;
+}
+function sampleNormal(x,z){
+ const {tx,tz,coeff}=getSample(x,z),u=basisJS(tx),v=basisJS(tz),ud=derivJS(tx),vd=derivJS(tz);
+ let dx=0,dz=0;
+ for(let j=0;j<4;j++)for(let i=0;i<4;i++){dx+=coeff[j*4+i]*ud[i]*v[j];dz+=coeff[j*4+i]*u[i]*vd[j]}
+ return norm([-dx/S,1,-dz/S]);
+}
+function buildTerrain(o){
+ const begin=performance.now();
+ N=o.grid;S=2*R/N;const h=landscape(o);
+ patches.length=0;waterPatchesGrid.length=0;
+ // One extra knot either side provides central differences at shared boundaries.
+ const knots=Array.from({length:N+3},(_,j)=>Array.from({length:N+3},(_,i)=>h(-R+(i-1)*S,-R+(j-1)*S)));
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  const x=-R+i*S,z=-R+j*S;
+  const rows=knots.slice(j,j+4).map(row=>convert(...row.slice(i,i+4)));
+  const out=new Float32Array(16);
+  for(let col=0;col<4;col++){const co=convert(...rows.map(row=>row[col]));for(let k=0;k<4;k++)out[k*4+col]=co[k]}
+  const ymin=Math.min(...out),ymax=Math.max(...out);
+  const mid=basisJS(.5);let cy=0;
+  for(let k=0;k<4;k++)for(let l=0;l<4;l++)cy+=out[k*4+l]*mid[k]*mid[l];
+  patches.push({origin:[x,z],heights:out,power:patchPower(out),curvature:curvatureBound(out),
+   ymin,ymax,center:[x+S/2,cy,z+S/2]});
+ }
+ // Keep water costs independent of land patch density. Bound each water cell by the
+ // minimum Bézier coefficient of all of its underlying land patches.
+ const stride=N/WATER_N;
+ for(let j=0;j<WATER_N;j++)for(let i=0;i<WATER_N;i++){
+  let ymin=Infinity;
+  for(let z=j*stride;z<(j+1)*stride;z++)for(let x=i*stride;x<(i+1)*stride;x++)ymin=Math.min(ymin,patches[z*N+x].ymin);
+  waterPatchesGrid.push({origin:[-R+i*WATER_S,-R+j*WATER_S],ymin});
+ }
+ const samples=Math.round(2*R/collisionSpacing)+1;
+ collisionGrid=Array.from({length:samples},(_,j)=>Array.from({length:samples},(_,i)=>sampleHeight(-R+i*collisionSpacing,-R+j*collisionSpacing)));
+ heightRange=[Math.min(...patches.map(p=>p.ymin))-.05,Math.max(...patches.map(p=>p.ymax))+.05];
+ let min=Infinity,max=-Infinity;
+ for(let z=0;z<HEIGHT_DIM;z++)for(let x=0;x<HEIGHT_DIM;x++){
+  const h=sampleHeight(-R+2*R*x/(HEIGHT_DIM-1),-R+2*R*z/(HEIGHT_DIM-1));
+  min=Math.min(min,h);max=Math.max(max,h);
+  const enc=Math.max(0,Math.min(65535,Math.round((h-heightRange[0])/(heightRange[1]-heightRange[0])*65535)));
+  const i=(z*HEIGHT_DIM+x)*4;heightData[i]=enc>>8;heightData[i+1]=enc&255;heightData[i+3]=255;
+ }
+ gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,heightTex);
+ gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,HEIGHT_DIM,HEIGHT_DIM,gl.RGBA,gl.UNSIGNED_BYTE,heightData);
+ terrainRevision++;activeTerrain={...o};
+ dirtyShadow=true;reflectionKey="";measurementKey="";
+ const buildMs=performance.now()-begin;
+ window.labTerrain={sampleHeight,sampleNormal,collisionGrid,patches,collisionSpacing,origin:[-R,-R],size:2*R,patchSize:S,
+  settings:{...o},revision:terrainRevision,buildMs,heightRange:[min,max]};
+ $("coeffCount").textContent=(patches.length*16).toLocaleString();
+ $("terrainStatus").textContent=patches.length+" patches · "+(patches.length*16).toLocaleString()+" coefficients\nElevation "+min.toFixed(2)+" to "+max.toFixed(2)+" · "+buildMs.toFixed(1)+" ms build";
+ $("terrainPending").textContent="";
+}
+const lightTarget=target(LIGHT_DIM,LIGHT_DIM,true);
+const pointLimits=gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+const pointLimit=pointLimits&&pointLimits.length===2?pointLimits[1]:32;
+
+const sun=norm([-0.65,0.75,-.42]), lightVP=mul(ortho(-20,20,-20,20,1,65),look(scale(sun,32),[0,0,0]));
+let az=.8,el=.57,dist=37,dirtyShadow=true,lastConfig="";
+const timerExt=gl.getExtension("EXT_disjoint_timer_query_webgl2");
+let pendingTimers=[],gpuSamples=[],measurementKey="",frameCount=0,lastFps=0,reportedFps=null;
+let failed=false;
+$("timerStatus").textContent=timerExt?"GPU timer available. Includes whichever passes actually run; turn off reflection reuse to measure continuously refreshed reflection.":"GPU timer unavailable on this browser/driver; display FPS is still available.";
+function clearGpuTimers(){
+ for(const q of pendingTimers)gl.deleteQuery(q);
+ pendingTimers=[];gpuSamples=[];
+}
+function resetMeasurement(){
+ clearGpuTimers();frameCount=0;lastFps=0;reportedFps=null;
+ $("fps").textContent="—";$("gpuMs").textContent="—";$("gpuFps").textContent="—";
+}
+function collectGpuTimers(){
+ if(!timerExt)return;
+ if(gl.getParameter(timerExt.GPU_DISJOINT_EXT)){
+  clearGpuTimers();$("gpuMs").textContent="—";$("gpuFps").textContent="—";return;
+ }
+ while(pendingTimers.length&&gl.getQueryParameter(pendingTimers[0],gl.QUERY_RESULT_AVAILABLE)){
+  const q=pendingTimers.shift(),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;
+  gl.deleteQuery(q);
+  if(Number.isFinite(ms)&&ms>0){gpuSamples.push(ms);if(gpuSamples.length>48)gpuSamples.shift()}
+ }
+}
+function beginGpuTimer(){
+ let q=null;
+ if(timerExt&&pendingTimers.length<8){q=gl.createQuery();if(q)gl.beginQuery(timerExt.TIME_ELAPSED_EXT,q)}
+ return q;
+}
+function endGpuTimer(q){if(q){gl.endQuery(timerExt.TIME_ELAPSED_EXT);pendingTimers.push(q)}}
+function schedule(){
+ if(!failed)requestAnimationFrame(t=>{try{frame(t);schedule()}catch(e){failed=true;fail(e)}});
+}
+document.addEventListener("visibilitychange",()=>{measurementKey=""});
+const config=()=>({mode:$("mode").value==="adaptive"?4:$("mode").value==="optimized"?3:$("mode").value==="mesh"?1:$("mode").value==="points"?2:0,n:+$("density").value,radius:["optimized","adaptive"].includes($("mode").value)?+$("tileRadius").value:+$("footprint").value,fastNormals:["optimized","adaptive"].includes($("mode").value)&&$("fastNormals").checked,pixelError:+$("pixelError").value,cull:$("cull").checked,waterFirst:$("waterFirst").checked,cacheReflection:$("cacheReflection").checked,adaptive:$("adaptive").checked,wire:$("wire").checked,shadow:$("shadows").checked,reflection:$("reflection").checked,water:$("water").checked,waterSplats:$("waterSplats").checked,waterResolve:$("waterResolve").checked,waterDensity:+$("waterDensity").value,waterError:+$("waterError").value,waveAmplitude:+$("waveAmplitude").value,underwater:$("underwater").checked,caustics:$("caustics").checked,waveShadows:$("waveShadows").checked,inspectLight:$("inspectLight").checked,lightRays:+$("lightRays").value,waterTint:$("waterTint").checked,refractionAmount:+$("refractionAmount").value,causticStrength:+$("causticStrength").value,y:+$("waterline").value,quality:+$("quality").value});
+function destroyTarget(t){if(t){gl.deleteFramebuffer(t.f);gl.deleteTexture(t.c);gl.deleteTexture(t.d)}}
+function size(){
+ let c=config(),w=Math.max(2,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5)*c.quality)),h=Math.max(2,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)*c.quality));
+ if(canvas.width!==w||canvas.height!==h||!reflected){
+  canvas.width=w;canvas.height=h;reflectionKey="";
+  destroyTarget(reflected);destroyTarget(sceneTarget);destroyTarget(waterDepthTarget);sceneTarget=null;waterDepthTarget=null;
+  reflected=target(Math.max(1,Math.round(w*.7)),Math.max(1,Math.round(h*.7)),true);
+ }
+ if(c.water&&c.underwater&&!c.inspectLight&&!sceneTarget)sceneTarget=target(w,h,true);
+ if(c.water&&c.underwater&&!c.inspectLight&&c.waterSplats&&c.waterResolve&&!waterDepthTarget)waterDepthTarget=target(w,h,false);
+ return [w,h];
+}
+function bindTex(p,k,tex,unit){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);I(p,k,unit)}
+function background(w,h){gl.disable(gl.DEPTH_TEST);gl.useProgram(sky.p);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST)}
+function viewPatch(patch,eye,viewportH,c,shadowPass){
+ let dx=patch.center[0]-eye[0],dy=patch.center[1]-eye[1],dz=patch.center[2]-eye[2];
+ const d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(d2);
+ let n=c.n;
+ if(c.adaptive&&!shadowPass){
+  if(c.mode===4){
+   // Near side of the patch's bounding volume rather than center distance.
+   const halfY=Math.max(patch.ymax-patch.center[1],patch.center[1]-patch.ymin);
+   const near=Math.max(1,d-Math.hypot(S/2,halfY,S/2));
+   const focal=viewportH/(2*Math.tan(.87/2));
+   // Minimum tessellation for the tangent-plane height error to stay near target.
+   const want=Math.sqrt(Math.max(0,patch.curvature)*c.radius*c.radius*focal*1.5/(near*c.pixelError));
+   n=Math.max(8,Math.min(c.n,Math.ceil(want/4)*4));
+  }else n=Math.max(8,Math.min(c.n,Math.round(c.n*24/Math.max(d,1)/4)*4));
+ }
+ if(shadowPass)n=Math.max(n,24);
+ return {patch,n,d2};
+}
+function outsideFrustum(patch,n,radius,vp,clip,waterline,patchSize=S){
+ // The tangent approximation can extend in height beyond the convex hull;
+ // bound that Taylor remainder rather than culling against the exact surface alone.
+ const margin=patch.curvature*(radius/n)**2+.001;
+ const ymin=patch.ymin-margin,ymax=patch.ymax+margin;
+ if(clip===1&&ymax<waterline)return true;
+ let mask=63;
+ for(const x of [patch.origin[0],patch.origin[0]+patchSize])
+ for(const y of [ymin,ymax])
+ for(const z of [patch.origin[1],patch.origin[1]+patchSize]){
+  const cx=vp[0]*x+vp[4]*y+vp[8]*z+vp[12],cy=vp[1]*x+vp[5]*y+vp[9]*z+vp[13],
+   cz=vp[2]*x+vp[6]*y+vp[10]*z+vp[14],cw=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];
+  let bits=0;
+  if(cx< -cw)bits|=1;if(cx>cw)bits|=2;if(cy< -cw)bits|=4;if(cy>cw)bits|=8;if(cz< -cw)bits|=16;if(cz>cw)bits|=32;
+  mask&=bits;if(!mask)return false;
+ }return !!mask;
+}
+let mainVisible=36;
+function renderTerrain(p,vp,c,eye,clip,shadowPass){
+ if(c.mode===4)p=shadowPass?adaptiveDepth:clip===1?adaptiveReflect:adaptiveTerrain;
+ else if(c.mode===3)p=shadowPass?tileDepth:clip===1?tileReflect:tileTerrain;
+ gl.useProgram(p.p);M(p,"vp",vp);I(p,"mode",c.mode===4?3:c.mode);I(p,"fastNormals",c.fastNormals&&!shadowPass?1:0);I(p,"clipWater",Number(clip));F(p,"waterline",c.y);F(p,"patchSize",S);F(p,"radius",c.mode===2?.25:c.radius);
+ if(!shadowPass){M(p,"lightVP",lightVP);I(p,"shadows",c.shadow?1:0);I(p,"wire",c.wire?1:0);V3(p,"sun",sun);V3(p,"eye",eye);bindTex(p,"shadowMap",shadow.d,0);bindTex(p,"groundMap",groundMap,1);
+ I(p,"receiveWaterLight",!clip&&(c.inspectLight||(c.water&&c.underwater))?1:0);I(p,"waterTint",c.waterTint?1:0);I(p,"curvedWater",c.waterSplats?1:0);F(p,"waterTime",c.time||0);F(p,"waveAmplitude",c.waveAmplitude);
+ I(p,"caustics",c.caustics?1:0);I(p,"waveShadows",c.waveShadows?1:0);F(p,"causticStrength",c.causticStrength);
+ bindTex(p,"causticMap",lightTarget.c,5)}
+ let count=0,visible=0;
+ const viewportH=shadowPass?shadow.h:clip===1?reflected.h:canvas.height;
+ const ordered=patches.map(patch=>viewPatch(patch,eye,viewportH,c,shadowPass));
+ if(c.mode>=3&&!shadowPass)ordered.sort((a,b)=>a.d2-b.d2);
+ for(const {patch,n} of ordered){
+  if(c.mode===4&&c.cull&&!shadowPass&&outsideFrustum(patch,n,c.radius,vp,clip,c.y))continue;
+  visible++;
+  I(p,"n",n);V2(p,"origin",patch.origin);gl.uniform4fv(loc(p,"heights[0]"),patch.heights);
+  if(c.mode===4)gl.uniform4fv(loc(p,"powerRows[0]"),patch.power);
+  if(c.mode===1){gl.drawArrays(gl.TRIANGLES,0,n*n*6);count+=n*n*2}else{gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n*n);count+=n*n}
+ }
+ if(!clip&&!shadowPass)mainVisible=visible;
+ return count
+}
+function pass(f,w,h,clearSky){gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.clearColor(.63,.74,.76,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(clearSky)background(w,h)}
+
+function drawProjectedLight(c,time){
+ gl.bindFramebuffer(gl.FRAMEBUFFER,lightTarget.f);gl.viewport(0,0,LIGHT_DIM,LIGHT_DIM);
+ gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFunc(gl.ONE,gl.ONE);
+ const p=projectedLight,spacing=LIGHT_DIM/c.lightRays,diameter=Math.min(pointLimit,Math.max(3.5,2.8*spacing));
+ const energy=.20*spacing*spacing/(Math.PI*diameter*diameter/12);
+ gl.useProgram(p.p);M(p,"lightVP",lightVP);V3(p,"sun",sun);V2(p,"heightRange",heightRange);
+ F(p,"waterline",c.y);F(p,"time",time);F(p,"waveAmplitude",c.waveAmplitude);I(p,"curvedWater",c.waterSplats?1:0);F(p,"pointSize",diameter);F(p,"energy",energy);
+ I(p,"rays",c.lightRays);I(p,"shadows",c.shadow?1:0);
+ bindTex(p,"terrainHeight",heightTex,6);bindTex(p,"shadowMap",shadow.d,0);
+ gl.drawArrays(gl.POINTS,0,c.lightRays*c.lightRays);
+ gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);
+}
+
+const WATER_RADIUS=.62,WAVE_CURVATURE=.027*(5.6**2+2.5**2)+.019*(3.7**2+7.4**2)+.010*(9.8**2+4.3**2)+.008*(4.2**2+10.9**2);
+function drawWaterTiles(p,c,eye,vp,viewportH){
+ let count=0,visible=0;
+ const amplitude=.064*c.waveAmplitude,curvature=WAVE_CURVATURE*c.waveAmplitude*WATER_S*WATER_S;
+ const focal=viewportH/(2*Math.tan(.87/2));
+ const order=waterPatchesGrid.map(patch=>{
+  const center=[patch.origin[0]+WATER_S/2,c.y,patch.origin[1]+WATER_S/2];
+  const d=Math.hypot(center[0]-eye[0],center[1]-eye[1],center[2]-eye[2]);
+  return {patch,d};
+ }).sort((a,b)=>a.d-b.d);
+ F(p,"patchSize",WATER_S);F(p,"radius",WATER_RADIUS);
+ for(const {patch,d} of order){
+  // Entire dry patches cannot contain water; conservative convex-hull test.
+  if(patch.ymin>c.y+amplitude+.06)continue;
+  const near=Math.max(1,d-Math.hypot(WATER_S/2,amplitude,WATER_S/2));
+  const n=Math.max(8,Math.min(c.waterDensity,Math.ceil(Math.sqrt(curvature*WATER_RADIUS**2*focal/(near*c.waterError))/4)*4));
+  const waterPatch={origin:patch.origin,ymin:c.y-amplitude,ymax:c.y+amplitude,curvature};
+  if(c.cull&&outsideFrustum(waterPatch,n,WATER_RADIUS,vp,0,c.y,WATER_S))continue;
+  I(p,"n",n);V2(p,"origin",patch.origin);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n*n);
+  count+=n*n;visible++;
+ }
+ return {count,visible};
+}
+function frame(t){
+ let c=config(),[w,hh]=size();let eye=[Math.sin(az)*Math.cos(el)*dist,Math.sin(el)*dist+1,Math.cos(az)*Math.cos(el)*dist],vp=mul(persp(.87,w/hh,.12,130),look(eye,[0,.1,0]));
+ let key=[c.n,c.mode,c.radius].join(":");if(key!==lastConfig){dirtyShadow=true;lastConfig=key}
+ const nextMeasurementKey=JSON.stringify([c,w,hh,terrainRevision]);
+ const changed=nextMeasurementKey!==measurementKey;
+ c.time=t/1000;
+ if(changed){measurementKey=nextMeasurementKey;resetMeasurement()}
+ collectGpuTimers();
+ const query=changed?null:beginGpuTimer();
+ if(c.shadow&&dirtyShadow){pass(shadow.f,shadow.w,shadow.h,false);renderTerrain(depth,lightVP,{...c,mode:c.mode===2?0:c.mode},eye,false,true);dirtyShadow=false}
+ const waterVisible=c.water&&!c.inspectLight;
+ const lightActive=(c.caustics||c.waveShadows)&&(c.inspectLight||(waterVisible&&c.underwater));
+ if(lightActive)drawProjectedLight(c,t/1000);
+ const lightStatus=lightActive?"Projected light: "+(c.lightRays*c.lightRays).toLocaleString()+" rays":"Projected light: off";
+ if($("lightStatus").textContent!==lightStatus)$("lightStatus").textContent=lightStatus;
+ let reflectionRendered=false;
+ const sceneViewKey=JSON.stringify([terrainRevision,c.mode,c.n,c.radius,c.fastNormals,c.adaptive,c.pixelError,c.cull,c.wire,c.shadow,c.y,w,hh,az,el,dist]);
+ if(waterVisible&&c.reflection){
+  const nextReflectionKey=sceneViewKey;
+  if(!c.cacheReflection||nextReflectionKey!==reflectionKey){
+   pass(reflected.f,reflected.w,reflected.h,true);
+   renderTerrain(terrain,mul(vp,mirror(c.y)),c,[eye[0],2*c.y-eye[1],eye[2]],1,false);
+   reflectionKey=nextReflectionKey;reflectionRendered=true;
+  }
+ }else reflectionKey="";
+ const reflectionStatus=!(waterVisible&&c.reflection)?"Reflection: off":reflectionRendered?"Reflection: refreshed":"Reflection: cached";
+ if($("reflectionStatus").textContent!==reflectionStatus)$("reflectionStatus").textContent=reflectionStatus;
+ const transparent=waterVisible&&c.underwater;
+ const floorStatus=transparent?"Underwater: directly lit":c.inspectLight?"Ground lighting inspection":"Underwater: off";
+ if($("refractionStatus").textContent!==floorStatus)$("refractionStatus").textContent=floorStatus;
+ let waterCount=0,waterPatches=0;
+ function waterUniforms(p,transparent){
+  gl.useProgram(p.p);M(p,"vp",vp);M(p,"inverseVP",inverse(vp));
+  F(p,"waterline",c.y);V2(p,"viewport",[w,hh]);V3(p,"eye",eye);V3(p,"sun",sun);
+  I(p,"reflection",c.reflection?1:0);I(p,"underwater",transparent?1:0);I(p,"waterTint",c.waterTint?1:0);
+  I(p,"curvedWater",c.waterSplats?1:0);F(p,"waveAmplitude",c.waveAmplitude);
+  F(p,"time",c.time);F(p,"refractionAmount",c.refractionAmount);
+  bindTex(p,"reflectionTex",reflected.c,2);
+  bindTex(p,"sceneColor",transparent?sceneTarget.c:reflected.c,3);
+  bindTex(p,"sceneDepth",transparent?sceneTarget.d:reflected.d,4);
+ }
+ function drawWater(transparent){
+  const p=c.waterSplats?waterSplat:water;
+  waterUniforms(p,transparent);
+  if(c.waterSplats){
+   const result=drawWaterTiles(p,c,eye,vp,hh);waterCount=result.count;waterPatches=result.visible;
+  }else gl.drawArrays(gl.TRIANGLES,0,6);
+ }
+ const resolved=transparent&&c.waterSplats&&c.waterResolve;
+ function resolveWater(){
+  // Depth-only water splats: no expensive fragment program, no texture feedback.
+  gl.bindFramebuffer(gl.FRAMEBUFFER,waterDepthTarget.f);
+  gl.viewport(0,0,w,hh);gl.clear(gl.DEPTH_BUFFER_BIT);
+  const p=waterDepthOnly;
+  gl.useProgram(p.p);M(p,"vp",vp);F(p,"waterline",c.y);F(p,"time",c.time);F(p,"waveAmplitude",c.waveAmplitude);
+  const result=drawWaterTiles(p,c,eye,vp,hh);waterCount=result.count;waterPatches=result.visible;
+  // One fullscreen resolve: nearest water vs opaque terrain; shade only visible water.
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,hh);
+  gl.disable(gl.DEPTH_TEST);
+  waterUniforms(waterResolveProgram,true);bindTex(waterResolveProgram,"waterDepth",waterDepthTarget.d,7);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.enable(gl.DEPTH_TEST);
+ }
+ let count;
+ if(transparent){
+  // Draw the ground with the same illumination as inspection mode, once at full resolution.
+  pass(sceneTarget.f,w,hh,true);
+  count=renderTerrain(terrain,vp,c,eye,false,false);
+  if(resolved)resolveWater();
+  else{
+  // Original direct water shading for comparison.
+  pass(null,w,hh,false);
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(copyScene.p);bindTex(copyScene,"sceneColor",sceneTarget.c,3);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.enable(gl.DEPTH_TEST);
+  drawWater(true);
+  }
+ }else{
+  pass(null,w,hh,true);
+  const waterFirst=c.mode===4&&c.waterFirst&&waterVisible;
+  if(waterFirst)drawWater(false);
+  count=renderTerrain(terrain,vp,c,eye,false,false);
+  if(waterVisible&&!waterFirst)drawWater(false);
+ }
+ endGpuTimer(query);
+ const done=performance.now();
+ if(!lastFps)lastFps=done;else frameCount++;
+ if(changed||done-lastFps>650){
+  $("count").textContent=count.toLocaleString();
+  $("unit").textContent=c.mode===1?"TERRAIN TRIANGLES":"SURFACE SPLATS";
+  $("patchStatus").textContent="Visible patches: "+mainVisible+" / "+patches.length;
+  $("waterSplatStatus").textContent=!waterVisible?"Water: hidden":c.waterSplats?"Water: "+waterCount.toLocaleString()+" splats · "+waterPatches+" patches":"Water: 2 triangles";
+ }
+ if(done-lastFps>650){
+  reportedFps=frameCount*1000/(done-lastFps);$("fps").textContent=reportedFps.toFixed(0);
+  const gpuMs=gpuSamples.length?gpuSamples.reduce((a,b)=>a+b,0)/gpuSamples.length:null;
+  $("gpuMs").textContent=gpuMs===null?"—":gpuMs.toFixed(2);
+  $("gpuFps").textContent=gpuMs===null?"—":(1000/gpuMs).toFixed(0);
+  lastFps=done;frameCount=0;
+ }
+ const gpuMs=gpuSamples.length?gpuSamples.reduce((a,b)=>a+b,0)/gpuSamples.length:null;
+ window.labStats={terrainRevision,patchCount:patches.length,coefficientCount:patches.length*16,count,mode:c.mode,width:w,height:hh,visiblePatches:mainVisible,reflectionRendered,groundLit:c.inspectLight||(waterVisible&&c.underwater),sceneComposited:transparent,waterSplats:c.waterSplats,resolvedWater:resolved,waterCount,waterPatches,waterTriangles:waterVisible&&!c.waterSplats?2:0,caustics:c.caustics,waveShadows:c.waveShadows,inspectLight:c.inspectLight,lightRays:lightActive?c.lightRays*c.lightRays:0,cacheReflection:c.cacheReflection,glError:gl.getError(),fps:reportedFps,gpuTimerSupported:!!timerExt,gpuMs,gpuFps:gpuMs===null?null:1000/gpuMs};
+}
+function labels(){let c=config(),tile=c.mode>=3;
+ $("densityVal").textContent=c.n;$("footVal").textContent=(+$("footprint").value).toFixed(2);
+ $("tileVal").textContent=(+$("tileRadius").value).toFixed(2);
+ $("tileControls").hidden=!tile;$("v2Controls").hidden=c.mode!==4;$("footprint").disabled=c.mode!==0;
+ $("pixelVal").textContent=c.pixelError.toFixed(2)+" px";$("pixelError").disabled=!c.adaptive;
+ $("causticVal").textContent=c.causticStrength.toFixed(2);
+ $("lightRaysVal").textContent=c.lightRays;
+ $("waterDensityVal").textContent=c.waterDensity;
+ $("waterErrorVal").textContent=c.waterError.toFixed(2)+" px";
+ $("waveAmplitudeVal").textContent=c.waveAmplitude.toFixed(2);
+ $("waterSplats").disabled=!c.water;
+ $("waterSplatControls").hidden=!c.waterSplats;
+ $("waterResolve").disabled=!c.water||!c.underwater||c.inspectLight||!c.waterSplats;
+ $("waterDensity").disabled=!c.water||c.inspectLight;
+ $("waterError").disabled=!c.water||c.inspectLight;
+ $("waveAmplitude").disabled=!c.water&&!c.inspectLight;
+ $("refractionVal").textContent=c.refractionAmount.toFixed(2);
+ $("refractionAmount").disabled=!c.water||!c.underwater||c.inspectLight;
+ $("waterFirst").disabled=c.water&&c.underwater&&!c.inspectLight;
+ $("waterTint").disabled=!c.inspectLight&&(!c.water||!c.underwater);
+ $("underwater").disabled=!c.water||c.inspectLight;
+ const lightingControls=c.inspectLight||(c.water&&c.underwater);
+ $("caustics").disabled=!lightingControls;$("waveShadows").disabled=!lightingControls;
+ $("causticStrength").disabled=!lightingControls||(!c.caustics&&!c.waveShadows);
+ $("lightRays").disabled=$("causticStrength").disabled;
+ $("waterVal").textContent=c.y.toFixed(2);$("qualityVal").textContent=Math.round(c.quality*100)+"%";
+}
+for(let id of ["density","footprint","tileRadius","pixelError","adaptive","waterline","quality","mode","water","underwater","caustics","waveShadows","inspectLight","lightRays","causticStrength","waterTint","refractionAmount","waterSplats","waterResolve","waterDensity","waterError","waveAmplitude"])$(id).addEventListener("input",labels);labels();
+const pointers=new Map();
+const pinch=()=>{let a=[...pointers.values()];return a.length===2?Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]):0};
+canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])});
+canvas.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;let prev=pointers.get(e.pointerId),before=pinch();pointers.set(e.pointerId,[e.clientX,e.clientY]);let after=pinch();if(before&&after){dist=Math.min(70,Math.max(4.5,dist*before/after));}else if(pointers.size===1){az-=(e.clientX-prev[0])*.007;el=Math.min(1.48,Math.max(.075,el+(e.clientY-prev[1])*.006));}});
+for(let ev of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(ev,e=>pointers.delete(e.pointerId));
+canvas.addEventListener("wheel",e=>{e.preventDefault();dist=Math.min(70,Math.max(4.5,dist*Math.exp(e.deltaY*.001)))},{passive:false});
+$("reset").onclick=()=>{az=.8;el=.57;dist=37};
+const generationInputs=["terrainPreset","terrainSeed","terrainRelief","terrainScale","terrainDetail","terrainGrid"];
+function terrainLabels(){
+ const o=generatorSettings(),original=o.preset==="original";
+ $("reliefVal").textContent=o.relief.toFixed(2)+"×";
+ $("scaleVal").textContent=o.scale.toFixed(2)+"×";
+ $("detailVal").textContent=o.detail.toFixed(2);
+ for(const id of ["terrainSeed","terrainRelief","terrainScale","terrainDetail"])$(id).disabled=original;
+ $("randomize").disabled=original;
+ $("terrainPending").textContent=activeTerrain&&JSON.stringify(o)!==JSON.stringify(activeTerrain)?"Changes ready to generate.":"";
+}
+function generate(){
+ const input=$("terrainSeed");
+ const raw=Number(input.value);
+ input.value=String(Number.isFinite(raw)?Math.min(4294967295,Math.max(0,Math.trunc(raw))):0);
+ buildTerrain(generatorSettings());terrainLabels();
+}
+for(const id of generationInputs)$(id).addEventListener("input",terrainLabels);
+$("terrainPreset").addEventListener("change",()=>{
+ if($("terrainPreset").value==="original")$("terrainGrid").value="6";
+ terrainLabels();
+});
+$("generate").onclick=generate;
+$("randomize").onclick=()=>{
+ const values=new Uint32Array(1);crypto.getRandomValues(values);
+ $("terrainSeed").value=String(values[0]);generate();
+};
+$("exportTerrain").onclick=()=>{
+ const payload={format:"bezier-terrain-v1",settings:activeTerrain,origin:[-R,-R],worldSize:2*R,patchSize:S,
+  coefficientOrder:"row-major: z rows, x columns; 16 Bernstein control heights per patch",
+  waterLevel:+$("waterline").value,patches:patches.map(p=>({origin:p.origin,heights:Array.from(p.heights)})),
+  collision:{spacing:collisionSpacing,origin:[-R,-R],heightRows:collisionGrid}};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:"application/json"}));
+ const a=document.createElement("a");a.href=url;a.download="terrain-"+activeTerrain.preset+"-"+activeTerrain.seed+".json";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+generate();
+$("state").textContent="GPU renderer ready";
+schedule();
+}catch(e){fail(e)}
+</script></body></html>
