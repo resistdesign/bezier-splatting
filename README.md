@@ -11,6 +11,7 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 ## Prototype generations
 
 - [Original lab](Bezier-Splat-Lab.html) — baseline circular splats, procedural triangles, and isolated samples.
+- [Uncapped timing lab](Bezier-Splat-Lab-Uncapped.html) — preserves the original rendering modes with asynchronous GPU timer instrumentation and an estimated GPU-only throughput metric.
 - [Optimized v1](Bezier-Splat-Lab-Optimized.html) — tiled tangent-plane splats, interpolated analytical normals, front-to-back submission, reflection reuse, and asynchronous GPU timing. Preserved as a separate milestone.
 - [Adaptive v2](Bezier-Splat-Lab-Adaptive.html) — adds curvature-aware projected sampling, conservative patch frustum culling, Horner-form Bézier evaluation, and optional water-first depth rejection. V1 and the original baselines remain selectable. The projected error target is a heuristic; tangent splats do not guarantee watertight coverage.
 
@@ -23,6 +24,14 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 - [Splatted water v6](Bezier-Splat-Lab-Splatted-Water.html) — adds moving water geometry made of independently generated tangent-plane tile splats, evaluated from the same analytical wave height and slope field as the refracted light samples. The water surface uses its own adaptive curvature/error sampling, conservative dry-patch and frustum rejection, and hardware depth testing between splats plus depth-aware terrain occlusion. Wave amplitude, water sample resolution and error target can be adjusted. Water splats are counted separately from terrain splats. The flat two-triangle surface remains a selectable comparison mode.
 
 - [Resolved water v7](Bezier-Splat-Lab-Resolved-Water.html) — separates transparent displaced-water visibility from optical shading. A depth-only splat pass resolves the nearest water surface, followed by a full-resolution composite that reconstructs the visible water position and evaluates reflection, refraction, and attenuation once per visible water pixel. Direct splat shading and the flat plane remain selectable. Terrain lighting and wave geometry are unchanged.
+
+- [Terrain generator v8](Bezier-Splat-Lab-Terrain-Generator.html) — deterministic seeded landscapes, selectable relief, feature size, detail and Bézier grid density. Rebuilds continuous bicubic heightfield patches and collision samples; exports both as `bezier-terrain-v1` JSON. Retains the resolved-water and projected-light pipeline.
+
+- [World explorer v9](Bezier-Splat-Lab-World-Explorer.html) — world sizes from 24 × 24 to 384 × 384 units (up to 256× the original area), up to 96 × 96 patches and 147,456 height coefficients, scalable water and height-receiver maps, localized caustic projection, terrain culling, and ground-plane camera panning (Shift+drag, middle/right drag, or two-finger pan). Export includes coordinate-system metadata, the patch coefficients, and independent heightfield collision samples. Blender and Godot would require a compatible renderer/importer; the JSON is not a native renderer or a mesh.
+
+### World explorer v9 verification
+
+JavaScript syntax and mocked WebGL/DOM integration tests passed for all five world sizes, continuity, collision sample consistency, panning, camera reset, reflection cache invalidation and JSON export. Recorded rendering calls were replayed successfully in native Mesa GLES for 24- and 96-unit worlds, including water modes and panning. The maximum world size was exercised in the JavaScript test, not benchmarked on physical hardware. Large overview views can be more expensive; localized caustics trade distant coverage for nearby detail.
 
 ### Resolved water v7 verification
 
