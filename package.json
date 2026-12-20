@@ -14,11 +14,13 @@
     "golden:browser": "node experiments/goldens/run.ts browser",
     "golden:egl": "node experiments/goldens/run.ts egl",
     "golden:compare": "node experiments/goldens/run.ts compare",
-    "native:spike": "node tools/native-spike.ts"
+    "native:spike": "node tools/native-spike.ts",
+    "asset:check": "node tools/asset-format.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
     "@types/pako": "2.0.4",
+    "ajv": "8.20.0",
     "koffi": "3.5.1",
     "pako": "2.1.0",
     "typescript": "5.9.3"
