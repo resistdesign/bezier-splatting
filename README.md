@@ -11,7 +11,7 @@ The editor will be a desktop Godot export built with [Estragon](https://github.c
 - [Contributor guide](CONTRIBUTING.md) and [agent rules](AGENTS.md)
 - [Frozen golden scenes and research evidence](docs/goldens/README.md)
 
-The production stack is native Godot (typed GDScript + shader code), Estragon/Gogo/GGX for the standalone editor and TypeScript ESM + Yarn for new developer tooling; Rust acceleration is conditional on measured benefit and owner approval. Original Python/CommonJS experiment tooling is retained as historical evidence; active replacement is tracked in [#47](https://github.com/resistdesign/bezier-splatting/issues/47). See the plan for current owner-reviewed status and supported versions.
+The production stack is native Godot with typed GDScript and shaders, and Estragon/Gogo/GGX for the standalone editor. Rust acceleration is conditional on measured benefit and owner approval. Contributor verification uses TypeScript ESM, Node 24.16.0 and Yarn 1.22.22. Run `yarn install --frozen-lockfile`, `yarn typecheck` and `yarn golden:fixtures /tmp/bezier-fixtures` from a full Git checkout. See the [golden guide](docs/goldens/README.md#current-contributor-workflow) for browser and native EGL commands.
 
 ## Historical browser research
 
@@ -133,6 +133,8 @@ December 19, 2026. Mesa LLVMpipe software rendering (OpenGL ES 3.2), AMD EPYC 9V
 Splatting was slower than the triangle baseline in this small software test. These numbers are not hardware GPU measurements or evidence of a general performance advantage. The current method uses two carrier triangles per splat, trading persistent geometry storage for procedural evaluation and overlapping fragment coverage.
 
 ## Historical headless experiments (archived tooling)
+
+Use the current [Yarn commands](docs/goldens/README.md#current-contributor-workflow) for golden verification. The commands below describe the earlier standalone experiments at the [pre-#45 snapshot](https://github.com/resistdesign/bezier-splatting/blob/5f381ec44f58b2fdb69ecf7c484a52fc9bf8a2ed/README.md#headless-experiments). PR #45's separate Python/CommonJS golden harness has its own [pinned checkout and instructions](https://github.com/resistdesign/bezier-splatting/blob/751ecbf379b93b9894eec0970536b19b63017dea/docs/goldens/README.md#reproduce-from-a-checkout).
 
 From this repository's root, on Linux with EGL/GLESv2 (Mesa), Python 3, NumPy and Pillow installed:
 

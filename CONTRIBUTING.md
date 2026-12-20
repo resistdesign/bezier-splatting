@@ -2,14 +2,24 @@
 
 Thanks for contributing to PaperCraft Games' mathematical-surface modelling and rendering project! Start with [AGENTS.md](AGENTS.md), [Architecture](docs/ARCHITECTURE.md), [execution plan](docs/EXECUTION_PLAN.md), and [live roadmap](https://github.com/resistdesign/bezier-splatting/issues/1). The native runtime/editor are planned production work, not installed products yet; exact install/build commands will be recorded with #3/#7/#8 and actual packaging.
 
-## Current research
+## Contributor setup
 
-The 11 root lab HTML files are preserved standalone browser research; start with [World Explorer](Bezier-Splat-Lab-World-Explorer.html). [Golden scenes](docs/goldens/README.md) document frozen source pins, exports, math, captures and original commands (including archived legacy Python/CommonJS). Those original commands reproduce the historical environment; they are **not** the new contributor toolchain. #47 migrates active tooling to TypeScript ESM + Yarn and documents supported replacements, without rewriting evidence.
+Use Node 24.16.0 and Yarn 1.22.22 with a full Git checkout. If using Corepack, run `corepack enable` to select Yarn from `package.json`.
+
+```sh
+yarn install --frozen-lockfile
+yarn typecheck
+yarn golden:fixtures "$(mktemp -d)"
+```
+
+The [golden guide](docs/goldens/README.md#current-contributor-workflow) gives the environment and commands for browser smoke testing, WebGL capture, native software EGL replay, and PNG comparison. These contributor tools are independent of the future Godot and Estragon pins.
+
+Open [World Explorer](Bezier-Splat-Lab-World-Explorer.html) and the other pinned standalone labs directly in a WebGL 2 browser. The [historical reproduction section](docs/goldens/README.md#historical-reproduction) links the original Python/CommonJS commands and immutable checkouts.
 
 ## Development
 
 - Use the owner-approved native stack: pinned Godot + released Estragon/Gogo/GGX for the standalone editor, typed GDScript and Godot shader code for the shared runtime. New orchestration is TypeScript/Yarn only; no new Python/CommonJS/JS tooling or npm/npx/Bun. Optional Rust acceleration requires a separate approved proof. Do not copy the full Godot IDE or require contributors/end users to install extra runtime tools for the game.
-- Exact engine, SDK, checksum, Yarn and supported backend setup will be established in #3/#7. Follow documented local commands and only verified versions; separate routine local/CI from hardware-specific benchmarks.
+- #3 and #7 cover engine and SDK selection and reproducible native builds. Follow documented local commands and verified versions. Keep hardware-specific benchmarks separate from routine verification.
 - Use deterministic fixtures and native integration tests. Keep data math and runtime services independent of UI; use stable IDs, clear typed contracts and validated transactions. Avoid dense visual geometry as the authored source. Preserve ordinary Godot gameplay/light/physics and actual preview parity.
 
 ## Workflow
