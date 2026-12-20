@@ -1,5 +1,22 @@
 # Bézier Splatting
 
+**Mathematical surface modelling and adaptive GPU rendering for Godot.** A PaperCraft Games project progressing from research into a standalone native modelling application and a shared, independently installable Godot runtime addon.
+
+The editor will be a desktop Godot export built with [Estragon](https://github.com/papercraftgames/Estragon) and Gogo/GGX, using the same typed-GDScript/shader runtime as ordinary games. Author Bézier terrain and water first, then arbitrary XYZ patch objects — control nets, extrusion, profile modelling, refinement, sculpting, materials and reusable assets. Authoritative mathematical geometry stays separate from adaptive render samples and independent gameplay collision.
+
+**Current status:** The original browser research and reproducible golden scenes are implemented; native Godot/standalone editor and arbitrary-object production capabilities are planned, not yet shipped. No universal rendering speed or hardware compatibility is claimed.
+
+- [Product architecture](docs/ARCHITECTURE.md) and [decision records](docs/DECISIONS.md)
+- [Live development roadmap](https://github.com/resistdesign/bezier-splatting/issues/1) and [dependency-ordered execution plan](docs/EXECUTION_PLAN.md)
+- [Contributor guide](CONTRIBUTING.md) and [agent rules](AGENTS.md)
+- [Frozen golden scenes and research evidence](docs/goldens/README.md)
+
+The production stack is native Godot (typed GDScript + shader code), Estragon/Gogo/GGX for the standalone editor and TypeScript ESM + Yarn for new developer tooling; Rust acceleration is conditional on measured benefit and owner approval. Original Python/CommonJS experiment tooling is retained as historical evidence; active replacement is tracked in [#47](https://github.com/resistdesign/bezier-splatting/issues/47). See the plan for current owner-reviewed status and supported versions.
+
+## Historical browser research
+
+The following historical record is retained, including original experiment commands, settings and measurements. It describes the WebGL prototypes, not the production stack. 
+
 An experimental rendering pipeline for bicubic Bézier heightfield patches, rendered with GPU-generated oriented surface splats at runtime instead of storing a triangulated terrain mesh or baked point cloud.
 
 ![Software-rendered prototype](docs/preview.png)
@@ -115,7 +132,7 @@ December 19, 2026. Mesa LLVMpipe software rendering (OpenGL ES 3.2), AMD EPYC 9V
 
 Splatting was slower than the triangle baseline in this small software test. These numbers are not hardware GPU measurements or evidence of a general performance advantage. The current method uses two carrier triangles per splat, trading persistent geometry storage for procedural evaluation and overlapping fragment coverage.
 
-## Headless experiments
+## Historical headless experiments (archived tooling)
 
 From this repository's root, on Linux with EGL/GLESv2 (Mesa), Python 3, NumPy and Pillow installed:
 
@@ -137,7 +154,7 @@ node experiments/test-lab-resolved-water.cjs
 
 The native harnesses compile and link GLSL programs extracted from the HTML, verifies all 60 shared patch boundaries for C1 continuity, and renders the splat, triangle, and isolated-sample modes. The initial benchmark compares both baseline renderers; the adaptive benchmark compares the tiled splat generations. The caustics benchmark renders opaque, transparent, and animated underwater lighting variants and writes PNG previews to the system temporary directory. The Node script mocks WebGL and the DOM to test scheduling and cache transitions. These scripts use a native EGL context, not a browser; the browser JavaScript was syntax-checked but not end-to-end tested in the initial environment.
 
-## Next experiments
+## Original research follow-ups (historical)
 
 - Run controlled physical-GPU benchmarks with fixed camera views and quality settings, profiling vertex work, fragment overdraw and shadow/reflection passes separately.
 - Improved screen-space coverage, splat depth accuracy and elimination of tangent-plane artifacts.

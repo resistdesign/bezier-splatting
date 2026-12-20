@@ -1,0 +1,26 @@
+# Architecture decisions
+
+This log records approved policy separately from measured technical decisions. It is intentionally small; add new ADRs through scoped issues and owner review. A decision being accepted does not establish implementation or test success.
+
+## ADR-0001 — Standalone native authoring, shared addon and generalized surface direction
+
+**Status:** Accepted product direction; documentation review tracked in [#46](https://github.com/resistdesign/bezier-splatting/issues/46). Production work pending.
+
+**Context:** Browser labs proved a promising adaptive scalar Bézier-heightfield technique and demonstrated bounded water/lighting experiments. The owner wants a lightweight dedicated desktop modelling application capable of building landscapes and arbitrary 3D geometry, and a reusable runtime in native Godot games. The full Godot IDE is not the desired primary end-user editor. Existing [Estragon](https://github.com/papercraftgames/Estragon) native UI and [Estragon IDE](https://github.com/papercraftgames/estragon-ide) desktop work demonstrate a relevant technology family.
+
+**Decision:**
+- Export a standalone native Godot modelling app using a pinned reviewed Estragon SDK (Gogo/GGX reactive UI). Embed the actual shared Godot addon/viewport. The ordinary game runtime has no required Estragon/editor dependency.
+- Production defaults to typed GDScript, Godot shaders and public engine APIs. New contributor tooling is TypeScript ESM with Yarn. No new Python/CommonJS or additional production language/runtime. Preserve historical experiments and evidence; migrate active tooling separately (#47).
+- Rust via GDExtension is a conditional profiled optimization requiring separate owner approval; neither Rust-only editor nor engine fork is the starting assumption.
+- Treat terrain as a compact scalar specialization; design shared basis/data contracts for vector-valued arbitrary 3D patch control nets, stable topology and explicit constraints. Keep authored geometry, transient GPU samples/carriers and physics approximations independent.
+- Prove general native shapes early (#40), but deliver first playable terrain/water alpha (#38) before the scoped production modelling release (#60). Benchmark real geometry/quality/hardware; do not claim all modeling operations or universal speed.
+
+**Alternatives considered:** full Godot editor addon/workspace (good game integration but heavier and constraining at authoring runtime); browser-based editor (builds on research but risks a second rendering implementation and preview divergence); independent Rust desktop application (potentially lean, but requires UI, engine/renderer integration and cross-platform maintenance and does not itself guarantee faster GPU rendering). A minimal Godot editor import convenience may still complement the standalone app.
+
+**Consequences:** Two distributions with one runtime source, explicit engine/SDK pins, common format and tests, local offline authoring and native independent game installs. Initial object support is bounded to validated untrimmed patch topology/operations; later trim/animation work is separate. Renderer/SDK choices and actual performance still require proof.
+
+**Evidence / follow-ups:** [Golden scenes](goldens/README.md), [#3 native integration](https://github.com/resistdesign/bezier-splatting/issues/3), [#4 format](https://github.com/resistdesign/bezier-splatting/issues/4), [#5 evaluator](https://github.com/resistdesign/bezier-splatting/issues/5), [#40 generalized proof](https://github.com/resistdesign/bezier-splatting/issues/40), [architecture](ARCHITECTURE.md) and [execution plan](EXECUTION_PLAN.md). Original research is evidence for the historical browser environment, not certification of the native product.
+
+## Subsequent ADR requirements
+
+New ADRs record status (proposed/accepted/superseded, explicit owner approval where needed), context, alternatives, decision, rationale, exact version/backend and reproducible evidence, limitations/consequences, linked issue/PR and migration/fallback. Initial open decisions to resolve through proof: #3 engine/SDK pins and renderer integration; #4/#40 general schema/topology and surface extension; #47 active tooling equivalence/limitations; #35/#59 hardware budgets and comparisons. Optional Rust/native extension or engine-fork changes require focused evidence and explicit owner approval before adoption.
