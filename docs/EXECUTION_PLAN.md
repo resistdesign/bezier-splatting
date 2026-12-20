@@ -4,7 +4,7 @@ This is the dependency-ordered baseline adopted in #46. **Live issues and merged
 
 ## Working queue
 
-- #2 (PR #45), #46 (PR #63), #47 (PR #64) and #3 (PR #65) are merged. #4 is the current delivery gate. See the [native spike guide](native-rendering/README.md) and [portable asset contract](asset-format/README.md) for evidence. Only the maintainer merges. Check the entire open-PR list and verify the previous PR merged before starting a successor.
+- #2 (PR #45), #46 (PR #63), #47 (PR #64) and #3 (PR #65) are merged. #4 (PR #66) is merged. #5 is the current delivery gate. See the [native spike guide](native-rendering/README.md) and [portable asset contract](asset-format/README.md) for evidence. Only the maintainer merges. Check the entire open-PR list and verify the previous PR merged before starting a successor.
 - The following sequence is the dependency order of 60 child issues; 52 P0 scoped to shared foundation or their release track, two P1 optional follow-ups and six P2 expansion issues. Only one task at a time. Owner may reprioritize an unblocked issue via the live roadmap; no dates or parallel assignments implied.
 - #40 is intentionally early. An actual generalized native proof or explicitly owner-approved evidence-backed disposition is required before #8/#9. The first terrain/water alpha #38 does not depend on the full object modelling release. #48–#60 form a second production release track. P1/P2 are not release blockers.
 
