@@ -1,19 +1,20 @@
-const assert = require('node:assert/strict');
-const {createHash} = require('node:crypto');
-const {runSource} = require('./source.cjs');
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {runSource} from './source.ts';
+import type {FixtureExpected, Framebuffer, Payload, RenderControls, Scene, TerrainSampler} from './types.ts';
 
 const epsilon = 1e-9;
 const seamHeightTolerance = 1e-6;
 const seamSlopeTolerance = 1e-5;
-function close(a, b, tolerance, description) {
+function close(a: number, b: number, tolerance: number, description: string): void {
   assert.ok(Math.abs(a - b) <= tolerance, `${description}: ${a} vs ${b}`);
 }
 
-function verifyTerrain(scene, payload, terrain) {
+function verifyTerrain(scene: Scene, payload: Payload, terrain: TerrainSampler) {
   const {size, grid} = scene.terrain;
   const {patches, patchSize, collision, origin} = payload;
   const v8 = scene.exportVersion === 'v8';
-  const expectedSettings = {...scene.terrain};
+  const expectedSettings: Partial<Scene['terrain']> = {...scene.terrain};
   if (v8) delete expectedSettings.size;
   assert.deepEqual(payload.settings, expectedSettings);
   assert.equal(payload.format, 'bezier-terrain-v1');
@@ -29,7 +30,7 @@ function verifyTerrain(scene, payload, terrain) {
   assert.equal(collision.heightRows.length, count);
 
   let maxSeamHeight = 0, maxSeamSlope = 0;
-  function seam(a, b, alongZ) {
+  function seam(a: number[], b: number[], alongZ: boolean): void {
     const stride = alongZ ? 4 : 1;
     for (let row = 0; row < 4; row++) {
       const index = row * (alongZ ? 1 : 4);
@@ -64,16 +65,16 @@ function verifyTerrain(scene, payload, terrain) {
   return {maxSeamHeight, maxSeamSlope, maxCollisionError};
 }
 
-function fixture(scene, controls, framebuffer) {
+export function fixture(scene: Scene, controls: RenderControls, framebuffer: Framebuffer): {exported: string; expected: FixtureExpected} {
   const {window, exported} = runSource(scene, controls, framebuffer, scene.exportVersion);
-  const payload = JSON.parse(exported);
+  const payload = JSON.parse(exported) as Payload;
   assert.equal(payload.waterLevel, controls.waterline);
   const terrain = window.labTerrain;
   const errors = verifyTerrain(scene, payload, terrain);
   if (scene.exportVersion === 'v8') {
-    const v9 = JSON.parse(runSource(scene, controls, framebuffer, 'v9').exported);
+    const v9 = JSON.parse(runSource(scene, controls, framebuffer, 'v9').exported) as Payload;
     // Verify the renderer uses the same surface as the unmodified v8 export.
-    for (const key of ['patches', 'collision', 'origin', 'patchSize', 'waterLevel']) {
+    for (const key of ['patches', 'collision', 'origin', 'patchSize', 'waterLevel'] as const) {
       assert.deepEqual(v9[key], payload[key], 'v8/v9 ' + key);
     }
   }
@@ -92,7 +93,7 @@ function fixture(scene, controls, framebuffer) {
   }};
 }
 
-function compareFixture(current, reference) {
+export function compareFixture(current: FixtureExpected, reference: FixtureExpected): void {
   assert.equal(current.sha256, reference.sha256, 'fixture content hash');
   assert.equal(current.patches, reference.patches);
   assert.equal(current.collisionSamplesPerAxis, reference.collisionSamplesPerAxis);
@@ -105,5 +106,3 @@ function compareFixture(current, reference) {
     for (let i = 0; i < 3; i++) close(sample.normal[i], expected.normal[i], epsilon, 'probe normal');
   }
 }
-
-module.exports = {fixture, compareFixture};

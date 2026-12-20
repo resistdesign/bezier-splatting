@@ -1,0 +1,25 @@
+{
+  "name": "bezier-splatting-contributor-tools",
+  "private": true,
+  "type": "module",
+  "packageManager": "yarn@1.22.22",
+  "engines": {
+    "node": "24.16.0",
+    "yarn": "1.22.22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "golden:fixtures": "node experiments/goldens/run.ts fixtures",
+    "golden:smoke": "node experiments/goldens/run.ts smoke",
+    "golden:browser": "node experiments/goldens/run.ts browser",
+    "golden:egl": "node experiments/goldens/run.ts egl",
+    "golden:compare": "node experiments/goldens/run.ts compare"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/pako": "2.0.4",
+    "koffi": "3.5.1",
+    "pako": "2.1.0",
+    "typescript": "5.9.3"
+  }
+}

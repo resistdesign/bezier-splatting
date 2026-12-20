@@ -1,35 +1,48 @@
-const assert = require('node:assert/strict');
-const {execFileSync} = require('node:child_process');
-const {mkdtempSync, readFileSync, rmSync, writeFileSync} = require('node:fs');
-const {tmpdir} = require('node:os');
-const {join} = require('node:path');
-const {pathToFileURL} = require('node:url');
-const {configure} = require('./drive.cjs');
-const {instrument, root} = require('./source.cjs');
-const {entryPoints} = require('./prototypes.json');
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {configure} from './drive.ts';
+import {instrument, root} from './source.ts';
+import pins from './prototypes.json' with {type: 'json'};
+import type {Camera, CaptureMetrics, Framebuffer, FrameStats, GoldenHooks, MeasuredFrame, RenderControls, Scene} from './types.ts';
 
-function capture(scene, framebuffer, moving) {
+declare global {
+  interface Window {
+    golden: GoldenHooks & {gl: WebGL2RenderingContext};
+    labStats?: FrameStats;
+    framesToRun: FrameRequestCallback[];
+  }
+}
+
+type BrowserCapture = CaptureMetrics & {rgba: string};
+
+function capture(scene: Scene, framebuffer: Framebuffer, moving: boolean): BrowserCapture {
+  if (!window.golden) throw Error(document.getElementById('error')?.textContent || 'Missing golden frame hooks');
   const {gl, frame, setCamera, config} = window.golden;
   const [width, height] = framebuffer;
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
-  const stats = [];
+  const stats: MeasuredFrame[] = [];
   const fencePixel = new Uint8Array(4);
   let draws = 0;
-  for (const method of ['drawArrays', 'drawArraysInstanced']) {
-    const original = gl[method].bind(gl);
-    gl[method] = (...args) => { draws++; original(...args); };
-  }
-  function draw(camera) {
+  const drawArrays = gl.drawArrays.bind(gl);
+  const drawArraysInstanced = gl.drawArraysInstanced.bind(gl);
+  gl.drawArrays = (...args) => { draws++; drawArrays(...args); };
+  gl.drawArraysInstanced = (...args) => { draws++; drawArraysInstanced(...args); };
+  function draw(camera: Camera): MeasuredFrame {
     setCamera(camera);
     draws = 0;
     const start = performance.now();
     frame(scene.waveSeconds * 1000);
     const submitMs = performance.now() - start;
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, fencePixel);
-    if (gl.getError() || window.labStats.glError) throw Error('WebGL frame failed');
+    const stats = window.labStats;
+    if (!stats || gl.getError() || stats.glError) throw Error('WebGL frame failed');
     return {
       submitMs, completedMs: performance.now() - start, drawCalls: draws,
-      ...window.labStats, config: config(),
+      ...stats, config: config(),
     };
   }
   draw(scene.camera);
@@ -56,7 +69,7 @@ function capture(scene, framebuffer, moving) {
   };
 }
 
-function inBrowser(html, resultScript) {
+function inBrowser<T extends BrowserCapture | true>(html: string, resultScript: string): T {
   assert(process.env.CHROME, 'Set CHROME to a Chromium or Chrome headless shell executable');
   const scratch = mkdtempSync(join(tmpdir(), 'bezier-browser-'));
   try {
@@ -82,42 +95,43 @@ function inBrowser(html, resultScript) {
     ], {encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 300000, stdio: ['ignore', 'pipe', 'pipe']});
     const match = output.match(/<script type="application\/json" id="golden-result">([^<]*)<\/script>/);
     assert(match, 'Headless browser emitted no capture result');
-    const result = JSON.parse(match[1]);
-    assert(!result.error, result.error);
+    const result = JSON.parse(match[1]) as T | {error: string};
+    if (typeof result === 'object' && 'error' in result) throw Error(result.error);
     return result;
   } finally {
     rmSync(scratch, {recursive: true, force: true});
   }
 }
 
-function browser(scene, controls, framebuffer, moving) {
+export function browser(scene: Scene, controls: RenderControls, framebuffer: Framebuffer, moving: boolean) {
   const args = JSON.stringify([scene, controls, ...framebuffer, 'v9']);
   const html = instrument('v9').replace('<script>', `<script>
     (${configure})(...${args});
   </script><script>`);
-  const {rgba, ...metrics} = inBrowser(html, `(${capture})(
+  const {rgba, ...metrics} = inBrowser<BrowserCapture>(html, `(${capture})(
     ${JSON.stringify(scene)}, ${JSON.stringify(framebuffer)}, ${moving})`);
   assert.match(metrics.renderer, /SwiftShader/i);
   return {rgba: Buffer.from(rgba, 'base64'), metrics};
 }
 
-function smokeControls() {
-  const canvas = document.getElementById('view');
+function smokeControls(): true {
+  const canvas = document.getElementById('view') as HTMLCanvasElement;
   const error = document.getElementById('error');
-  const mode = document.getElementById('mode');
+  if (!error) throw Error('Missing lab error status');
+  const mode = document.getElementById('mode') as HTMLSelectElement;
   const gl = canvas.getContext('webgl2');
   if (!gl) throw Error(error.textContent || 'Missing WebGL 2');
-  function step(time) {
+  const step = (time: number): void => {
     if (window.framesToRun.length !== 1) throw Error(error.textContent || 'Stray animation loop');
-    window.framesToRun.shift()(time);
+    window.framesToRun.shift()!(time);
     if (error.textContent || gl.getError() || window.labStats?.glError) {
       throw Error(error.textContent || 'WebGL error');
     }
-  }
+  };
   step(1000);
   mode.value = 'mesh';
   mode.dispatchEvent(new Event('input'));
-  const water = document.getElementById('water');
+  const water = document.getElementById('water') as HTMLInputElement;
   water.checked = false;
   water.dispatchEvent(new Event('input'));
   canvas.dispatchEvent(new WheelEvent('wheel', {deltaY: -150, shiftKey: true}));
@@ -129,15 +143,13 @@ function smokeControls() {
   return true;
 }
 
-function smokePrototypes() {
-  for (const file of Object.keys(entryPoints)) {
+export function smokePrototypes(): void {
+  for (const file of Object.keys(pins.entryPoints)) {
     const html = readFileSync(join(root, file), 'utf8').replace('<script>', `<script>
       window.framesToRun = [];
       window.requestAnimationFrame = callback => window.framesToRun.push(callback);
     </script><script>`);
-    assert.equal(inBrowser(html, `(${smokeControls})()`), true);
+    assert.equal(inBrowser<true>(html, `(${smokeControls})()`), true);
     console.log(file + ' passed browser smoke test');
   }
 }
-
-module.exports = {browser, smokePrototypes};
