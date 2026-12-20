@@ -1,0 +1,70 @@
+{
+  "framebuffer": [480, 320],
+  "renderControls": {
+    "mode": "adaptive",
+    "density": 32,
+    "footprint": 0.95,
+    "tileRadius": 0.8,
+    "fastNormals": true,
+    "adaptive": true,
+    "pixelError": 0.35,
+    "cull": true,
+    "waterFirst": true,
+    "wire": false,
+    "shadows": true,
+    "reflection": true,
+    "cacheReflection": true,
+    "water": true,
+    "waterSplats": true,
+    "waterResolve": true,
+    "waterDensity": 40,
+    "waterError": 1.25,
+    "waveAmplitude": 1,
+    "underwater": true,
+    "caustics": true,
+    "waveShadows": true,
+    "inspectLight": false,
+    "lightRays": 192,
+    "waterTint": true,
+    "causticStrength": 0.85,
+    "refractionAmount": 0.2,
+    "waterline": 0.15,
+    "quality": 1
+  },
+  "scenes": [
+    {
+      "name": "original-basin",
+      "exportVersion": "v9",
+      "terrain": {"preset": "original", "seed": 312, "grid": 6, "size": 24, "relief": 1, "scale": 1, "detail": 0.4},
+      "camera": {"azimuth": 0.8, "elevation": 0.57, "distance": 37, "pivot": [0, 0.1, 0]},
+      "waveSeconds": 1.25,
+      "probes": [[0, 0], [-12, -12], [12, 12], [-4, 2.25], [4.75, -7.125]],
+      "triangleComparison": true
+    },
+    {
+      "name": "seeded-lake",
+      "exportVersion": "v8",
+      "terrain": {"preset": "lake", "seed": 250887375, "grid": 12, "size": 24, "relief": 1, "scale": 1, "detail": 0.4},
+      "camera": {"azimuth": 0.8, "elevation": 0.57, "distance": 34, "pivot": [0, 0.1, 0]},
+      "waveSeconds": 2.5,
+      "probes": [[0, 0], [-12, 12], [12, -12], [2, -5.375], [-7.125, 4.75]]
+    },
+    {
+      "name": "steep-seams",
+      "exportVersion": "v9",
+      "terrain": {"preset": "ridges", "seed": 312, "grid": 6, "size": 24, "relief": 2, "scale": 0.55, "detail": 1},
+      "camera": {"azimuth": 0.95, "elevation": 0.28, "distance": 17, "pivot": [0, 2.5, 0]},
+      "waveSeconds": 0,
+      "renderOverrides": {"water": false, "density": 24, "pixelError": 0.8},
+      "probes": [[0, 0], [-4, 1.125], [-4.001, 1.125], [-3.999, 1.125], [2.625, 4]]
+    },
+    {
+      "name": "large-world",
+      "exportVersion": "v9",
+      "terrain": {"preset": "lake", "seed": 250887375, "grid": 96, "size": 384, "relief": 1.5, "scale": 1, "detail": 0.55},
+      "camera": {"azimuth": 0.9, "elevation": 0.45, "distance": 70, "pivot": [46, 0.5, -32]},
+      "waveSeconds": 3.75,
+      "probes": [[0, 0], [-192, -192], [192, 192], [46, -32], [-125.25, 151.875]]
+    }
+  ]
+}

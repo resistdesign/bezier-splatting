@@ -1,0 +1,35 @@
+{
+  "snapshot": "5f381ec44f58b2fdb69ecf7c484a52fc9bf8a2ed",
+  "entryPoints": {
+    "Bezier-Splat-Lab-Adaptive.html": "d5eaec2ab227009020b808d9c25b010dad21ec57",
+    "Bezier-Splat-Lab-Caustics.html": "5de648897ee49cf98b9cf7bb600dd528a8cb0d86",
+    "Bezier-Splat-Lab-Grounded-Light.html": "127f64bf4a9fbf2f3197be52262db1e0c76f59ec",
+    "Bezier-Splat-Lab-Optimized.html": "e7cb49a1a06016c257c6013d5034f4bfcd307aac",
+    "Bezier-Splat-Lab-Projected-Light.html": "68e6ceabcea98e8fbca7438bdb6af3b7e939078f",
+    "Bezier-Splat-Lab-Resolved-Water.html": "28b926fd9822899d379ccbb968d5ed9ca066c05d",
+    "Bezier-Splat-Lab-Splatted-Water.html": "4fd422ec07b6e749a01103abf72fa35d4974c5cb",
+    "Bezier-Splat-Lab-Terrain-Generator.html": "26af3d9773a2678193e2315ffc3cc218dc19a11e",
+    "Bezier-Splat-Lab-Uncapped.html": "89132122ce84ba146774ef7390f55621750b892f",
+    "Bezier-Splat-Lab-World-Explorer.html": "a2925f587b9dd32b243a3c62f21e1a8392bfce4d",
+    "Bezier-Splat-Lab.html": "cd7d29fe7aa3b96bcc82fb8aad5edac0a0dbc2d8"
+  },
+  "preservedExperiments": [
+    "experiments/egl_adaptive_bench.py",
+    "experiments/egl_bench.py",
+    "experiments/egl_caustics_bench.py",
+    "experiments/egl_grounded_light.py",
+    "experiments/egl_projected_light.py",
+    "experiments/egl_resolved_water.py",
+    "experiments/egl_splatted_water.py",
+    "experiments/egl_test.py",
+    "experiments/test-lab-caustics.cjs",
+    "experiments/test-lab-grounded.cjs",
+    "experiments/test-lab-projected.cjs",
+    "experiments/test-lab-resolved-water.cjs",
+    "experiments/test-lab-water-splats.cjs"
+  ],
+  "sources": {
+    "v8": "Bezier-Splat-Lab-Terrain-Generator.html",
+    "v9": "Bezier-Splat-Lab-World-Explorer.html"
+  }
+}

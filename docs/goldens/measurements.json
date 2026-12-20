@@ -1,0 +1,361 @@
+{
+  "browser": {
+    "host": {
+      "platform": "darwin",
+      "release": "25.6.0",
+      "arch": "x64",
+      "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+      "logicalCpuCount": 12,
+      "node": "v24.16.0"
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "samples": 4,
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.7827.55 Safari/537.36",
+    "triangleComparison": "RGB mean absolute error 0.0621/255, pixels with any channel delta > 12: 0.032%",
+    "captures": {
+      "original-basin": {
+        "pngSha256": "daaf8882c9dc611fa1f93af4d073da2909a72830af84cc0a3ec96bcd45ad3f03",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 36,
+        "patchCount": 36,
+        "terrainSubmitted": 17632,
+        "terrainUnit": "splats",
+        "waterSplats": 8400,
+        "lightRays": 36864,
+        "gpuTimerSupported": true,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 600.8,
+          "completedRangeMs": [
+            560.1,
+            737.8
+          ],
+          "drawCalls": [
+            69
+          ],
+          "reflectionRendered": false,
+          "submitMedianMs": 1.6
+        },
+        "orbit": {
+          "frames": 5,
+          "completedMedianMs": 821.6,
+          "completedRangeMs": [
+            776.5,
+            1012
+          ],
+          "drawCalls": [
+            105
+          ],
+          "reflectionRendered": true,
+          "submitMedianMs": 1.7
+        }
+      },
+      "original-basin-triangles": {
+        "pngSha256": "8c494fef8c8917f8fcc79695f5f02f39a86775a2c0edf96ec2808032f84206a8",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 36,
+        "patchCount": 36,
+        "terrainSubmitted": 31968,
+        "terrainUnit": "triangles",
+        "waterSplats": 8400,
+        "lightRays": 36864,
+        "gpuTimerSupported": true,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 165.3,
+          "completedRangeMs": [
+            152.4,
+            202.3
+          ],
+          "drawCalls": [
+            69
+          ],
+          "reflectionRendered": false,
+          "submitMedianMs": 0.9
+        },
+        "orbit": {
+          "frames": 5,
+          "completedMedianMs": 179.1,
+          "completedRangeMs": [
+            173.4,
+            249.5
+          ],
+          "drawCalls": [
+            106
+          ],
+          "reflectionRendered": true,
+          "submitMedianMs": 1.2
+        }
+      },
+      "seeded-lake": {
+        "pngSha256": "b6baaa716018974afe1ce41727ceb91929c87b83ad83a2f54f77aa093e28f74a",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 144,
+        "patchCount": 144,
+        "terrainSubmitted": 21088,
+        "terrainUnit": "splats",
+        "waterSplats": 5472,
+        "lightRays": 36864,
+        "gpuTimerSupported": true,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 460.9,
+          "completedRangeMs": [
+            444.2,
+            514.3
+          ],
+          "drawCalls": [
+            165
+          ],
+          "reflectionRendered": false,
+          "submitMedianMs": 1.6
+        }
+      },
+      "steep-seams": {
+        "pngSha256": "b1cd06ca6322c52c6ab2b326d38322d0d432854d3a058ff58742ef36817aef35",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 36,
+        "patchCount": 36,
+        "terrainSubmitted": 20736,
+        "terrainUnit": "splats",
+        "waterSplats": 0,
+        "lightRays": 0,
+        "gpuTimerSupported": true,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 374.3,
+          "completedRangeMs": [
+            345.2,
+            375.9
+          ],
+          "drawCalls": [
+            37
+          ],
+          "reflectionRendered": false,
+          "submitMedianMs": 1
+        }
+      },
+      "large-world": {
+        "pngSha256": "298017ba099ce4ffaf1a750897bf9f8b5b790f772ba6915542121d49a97716e4",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 3115,
+        "patchCount": 9216,
+        "terrainSubmitted": 252256,
+        "terrainUnit": "splats",
+        "waterSplats": 98704,
+        "lightRays": 36864,
+        "gpuTimerSupported": true,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 4835.3,
+          "completedRangeMs": [
+            4645,
+            5293.2
+          ],
+          "drawCalls": [
+            3377
+          ],
+          "reflectionRendered": false,
+          "submitMedianMs": 7.2
+        }
+      }
+    }
+  },
+  "egl": {
+    "host": {
+      "platform": "darwin",
+      "release": "25.6.0",
+      "arch": "x64",
+      "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+      "logicalCpuCount": 12,
+      "node": "v24.16.0"
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "version": "OpenGL ES 3.1 (ANGLE 2.1.27736 git hash: ded782bca9d5)",
+    "samples": 4,
+    "egl": "1.5",
+    "triangleComparison": "RGB mean absolute error 0.0621/255, pixels with any channel delta > 12: 0.032%",
+    "captures": {
+      "original-basin": {
+        "pngSha256": "daaf8882c9dc611fa1f93af4d073da2909a72830af84cc0a3ec96bcd45ad3f03",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 36,
+        "patchCount": 36,
+        "terrainSubmitted": 17632,
+        "terrainUnit": "splats",
+        "waterSplats": 8400,
+        "lightRays": 36864,
+        "gpuTimerSupported": false,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 307.01,
+          "completedRangeMs": [
+            299.98,
+            309.78
+          ],
+          "drawCalls": [
+            69
+          ],
+          "reflectionRendered": false
+        },
+        "orbit": {
+          "frames": 5,
+          "completedMedianMs": 460.23,
+          "completedRangeMs": [
+            441.74,
+            468.66
+          ],
+          "drawCalls": [
+            105
+          ],
+          "reflectionRendered": true
+        }
+      },
+      "original-basin-triangles": {
+        "pngSha256": "8c494fef8c8917f8fcc79695f5f02f39a86775a2c0edf96ec2808032f84206a8",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 36,
+        "patchCount": 36,
+        "terrainSubmitted": 31968,
+        "terrainUnit": "triangles",
+        "waterSplats": 8400,
+        "lightRays": 36864,
+        "gpuTimerSupported": false,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 124.22,
+          "completedRangeMs": [
+            119.51,
+            125.44
+          ],
+          "drawCalls": [
+            69
+          ],
+          "reflectionRendered": false
+        },
+        "orbit": {
+          "frames": 5,
+          "completedMedianMs": 132.35,
+          "completedRangeMs": [
+            130.15,
+            133.62
+          ],
+          "drawCalls": [
+            106
+          ],
+          "reflectionRendered": true
+        }
+      },
+      "seeded-lake": {
+        "pngSha256": "b6baaa716018974afe1ce41727ceb91929c87b83ad83a2f54f77aa093e28f74a",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 144,
+        "patchCount": 144,
+        "terrainSubmitted": 21088,
+        "terrainUnit": "splats",
+        "waterSplats": 5472,
+        "lightRays": 36864,
+        "gpuTimerSupported": false,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 365.04,
+          "completedRangeMs": [
+            362.48,
+            367.93
+          ],
+          "drawCalls": [
+            165
+          ],
+          "reflectionRendered": false
+        }
+      },
+      "steep-seams": {
+        "pngSha256": "bc146d0a469e009826e89f5ecfe49bffc8c907d3a74b565889ade186d23a583d",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 36,
+        "patchCount": 36,
+        "terrainSubmitted": 20736,
+        "terrainUnit": "splats",
+        "waterSplats": 0,
+        "lightRays": 0,
+        "gpuTimerSupported": false,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 267.34,
+          "completedRangeMs": [
+            264.66,
+            270.27
+          ],
+          "drawCalls": [
+            37
+          ],
+          "reflectionRendered": false
+        }
+      },
+      "large-world": {
+        "pngSha256": "298017ba099ce4ffaf1a750897bf9f8b5b790f772ba6915542121d49a97716e4",
+        "framebuffer": [
+          480,
+          320
+        ],
+        "visiblePatches": 3115,
+        "patchCount": 9216,
+        "terrainSubmitted": 252256,
+        "terrainUnit": "splats",
+        "waterSplats": 98704,
+        "lightRays": 36864,
+        "gpuTimerSupported": false,
+        "gpuMs": null,
+        "static": {
+          "frames": 5,
+          "completedMedianMs": 4500.18,
+          "completedRangeMs": [
+            4403.68,
+            4548.22
+          ],
+          "drawCalls": [
+            3377
+          ],
+          "reflectionRendered": false
+        }
+      }
+    }
+  }
+}
