@@ -1,0 +1,3 @@
+WARNING: Property not found: 'xr/shaders/enabled'.
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+OpenGL API OpenGL ES 3.2 v1.r54p3-00eac0.3b2383583c05a191e2a44038212e020d - Compatibility - Using Device: ARM - Mali-G715

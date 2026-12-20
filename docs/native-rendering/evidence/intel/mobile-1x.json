@@ -1,0 +1,177 @@
+{
+	"adapter": "Intel(R) UHD Graphics 630",
+	"api": "1.2.334",
+	"buffer_memory_bytes_global": 8608652,
+	"carriers": 1600,
+	"compositor": {
+		"primary": {
+			"depth_range": [
+				0.0,
+				0.81794661283493
+			],
+			"geometry_samples": 55,
+			"mean_opaque_luminance": 0.0598865287029184,
+			"sampled_view": 0,
+			"samples": 64,
+			"size": [
+				640,
+				480
+			],
+			"view_count": 1
+		},
+		"secondary": {
+			"depth_range": [
+				0.0,
+				0.791006445884705
+			],
+			"geometry_samples": 9,
+			"mean_opaque_luminance": 0.0439891920323134,
+			"sampled_view": 0,
+			"samples": 64,
+			"size": [
+				320,
+				240
+			],
+			"view_count": 1
+		}
+	},
+	"driver": "vulkan",
+	"engine": "4.7-stable (official)",
+	"engine_commit": "5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88",
+	"failures": [],
+	"framebuffer": [
+		640,
+		480
+	],
+	"ggx_button_switched_representation": true,
+	"lighting": {
+		"changed_pixels": 235884,
+		"mean_rgb_255": 37.2385167100694
+	},
+	"limits": {
+		"compute_invocations": 1024,
+		"storage_buffers_per_set": 155,
+		"texture_2d": 16384
+	},
+	"mesh_cast_shadow": {
+		"changed_pixels": 1763,
+		"mean_rgb_255": 0.265550130208333
+	},
+	"msaa": 1,
+	"occlusion": {
+		"mesh_over_terrain": 8019,
+		"terrain_over_mesh": 5660
+	},
+	"os": "26.7.3",
+	"renderer": "mobile",
+	"root_framebuffer": [
+		640,
+		544
+	],
+	"secondary_size": [
+		320,
+		240
+	],
+	"shadows": {
+		"changed_pixels": 25555,
+		"mean_rgb_255": 3.67607096354167
+	},
+	"splats": {
+		"moving": {
+			"cpu_ms": {
+				"median": 0.128499999642372,
+				"p90": 0.172999992966652
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 1.9465,
+				"p90": 2.801
+			},
+			"gpu_ms": {
+				"median": 1.49050003290176,
+				"p90": 1.72300004959106
+			},
+			"gpu_samples": 12,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		},
+		"static": {
+			"cpu_ms": {
+				"median": 0.145999997854233,
+				"p90": 0.209000006318092
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 4.6995,
+				"p90": 22.378
+			},
+			"gpu_ms": {
+				"median": 1.4190000295639,
+				"p90": 1.59800004959106
+			},
+			"gpu_samples": 12,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		}
+	},
+	"terrain_cast_shadow": {
+		"changed_pixels": 3830,
+		"mean_rgb_255": 0.426307508680556
+	},
+	"terrain_triangles_per_pass": 3200,
+	"texture_memory_bytes_global": 17059840,
+	"transparent_depth": {
+		"changed_pixels": 12566,
+		"mean_rgb_255": 1.75882269965278,
+		"status": "supported",
+		"valid_reconstructed_depth_pixels": 12566
+	},
+	"triangle_rgb_delta": {
+		"changed_pixels": 12234,
+		"mean_rgb_255": 1.70071940104167
+	},
+	"triangles": {
+		"moving": {
+			"cpu_ms": {
+				"median": 0.120999999344349,
+				"p90": 0.13400000333786
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 1.945,
+				"p90": 3.835
+			},
+			"gpu_ms": {
+				"median": 1.33599996566772,
+				"p90": 1.62699997425079
+			},
+			"gpu_samples": 12,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		},
+		"static": {
+			"cpu_ms": {
+				"median": 0.130000002682209,
+				"p90": 0.291000008583069
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 2.5525,
+				"p90": 3.85
+			},
+			"gpu_ms": {
+				"median": 1.93150001764297,
+				"p90": 2.22499990463257
+			},
+			"gpu_samples": 12,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		}
+	},
+	"vendor": "Intel",
+	"views_per_viewport": 1
+}

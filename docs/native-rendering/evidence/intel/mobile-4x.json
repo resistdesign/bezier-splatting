@@ -1,0 +1,149 @@
+{
+	"adapter": "Intel(R) UHD Graphics 630",
+	"api": "1.2.334",
+	"buffer_memory_bytes_global": 8608652,
+	"carriers": 1600,
+	"compositor": {
+		"reason": "Godot 4.7 Mobile does not resolve MSAA depth for compositor callbacks",
+		"status": "unsupported"
+	},
+	"driver": "vulkan",
+	"engine": "4.7-stable (official)",
+	"engine_commit": "5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88",
+	"failures": [],
+	"framebuffer": [
+		640,
+		480
+	],
+	"ggx_button_switched_representation": true,
+	"lighting": {
+		"changed_pixels": 236349,
+		"mean_rgb_255": 37.2608148871528
+	},
+	"limits": {
+		"compute_invocations": 1024,
+		"storage_buffers_per_set": 155,
+		"texture_2d": 16384
+	},
+	"mesh_cast_shadow": {
+		"changed_pixels": 1764,
+		"mean_rgb_255": 0.259490017361111
+	},
+	"msaa": 4,
+	"occlusion": {
+		"mesh_over_terrain": 8085,
+		"terrain_over_mesh": 5733
+	},
+	"os": "26.7.3",
+	"renderer": "mobile",
+	"root_framebuffer": [
+		640,
+		544
+	],
+	"secondary_size": [
+		320,
+		240
+	],
+	"shadows": {
+		"changed_pixels": 25586,
+		"mean_rgb_255": 3.66400933159722
+	},
+	"splats": {
+		"moving": {
+			"cpu_ms": {
+				"median": 0.167500004172325,
+				"p90": 0.202000007033348
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 3.0005,
+				"p90": 3.12
+			},
+			"gpu_ms": {
+				"median": 2.54150009155273,
+				"p90": 2.83500003814697
+			},
+			"gpu_samples": 12,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		},
+		"static": {
+			"cpu_ms": {
+				"median": 0.237499997019768,
+				"p90": 0.31700000166893
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 3.342,
+				"p90": 12.187
+			},
+			"gpu_ms": {
+				"median": 2.67449998855591,
+				"p90": 2.93899989128113
+			},
+			"gpu_samples": 12,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		}
+	},
+	"terrain_cast_shadow": {
+		"changed_pixels": 3817,
+		"mean_rgb_255": 0.42431640625
+	},
+	"terrain_triangles_per_pass": 3200,
+	"texture_memory_bytes_global": 30392320,
+	"transparent_depth": {
+		"changed_pixels": 12824,
+		"mean_rgb_255": 1.762421875,
+		"status": "supported",
+		"valid_reconstructed_depth_pixels": 12552
+	},
+	"triangle_rgb_delta": {
+		"changed_pixels": 12255,
+		"mean_rgb_255": 1.69959852430556
+	},
+	"triangles": {
+		"moving": {
+			"cpu_ms": {
+				"median": 0.190499998629093,
+				"p90": 0.275999993085861
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 2.968,
+				"p90": 3.13
+			},
+			"gpu_ms": {
+				"median": 2.52499997615814,
+				"p90": 2.64299988746643
+			},
+			"gpu_samples": 12,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		},
+		"static": {
+			"cpu_ms": {
+				"median": 0.162000000476837,
+				"p90": 0.194999992847443
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 3.116,
+				"p90": 3.401
+			},
+			"gpu_ms": {
+				"median": 2.5440000295639,
+				"p90": 2.93099999427795
+			},
+			"gpu_samples": 12,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		}
+	},
+	"vendor": "Intel",
+	"views_per_viewport": 1
+}

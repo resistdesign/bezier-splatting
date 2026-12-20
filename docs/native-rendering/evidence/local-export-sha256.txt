@@ -1,0 +1,3 @@
+a585fe0a23c74a70e24c594ba6a33a56e13cf4fa4a9d129d4df3c0b61345c0c3  macOS exported PCK
+46c7710c3d78ad44fcd8107f35b0d306cebeab162164b01b713f73c849132c0a  Android Mobile debug APK
+168b6946391b1ba98b2775eea1fdab93d3c5440edba0db6276fa5d9b2f40bf7c  Android Compatibility debug APK

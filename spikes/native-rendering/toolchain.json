@@ -1,0 +1,16 @@
+{
+  "godot": {
+    "version": "4.7.stable.official.5b4e0cb0f",
+    "release": "https://github.com/godotengine/godot-builds/releases/tag/4.7-stable",
+    "macOSArchiveSha256": "a6708c336f690e0dd8abd3d587d661707f4f33ed436946a3ec000d2fb497fd6c",
+    "macOSExecutableSha256": "445c6f95030e2ca767dd921be1e91bd99e50c3703f91d22a22cd31216c93a80f",
+    "exportTemplatesSha256": "9714459dc071907c0f3d5f17d608faf69e7cda21331fc5d39c4503ffa4e99eec"
+  },
+  "estragon": {
+    "tag": "v0.1.0-beta.70",
+    "commit": "b2fae626b809f50cb52abb8b6b8adf191bb086c7",
+    "release": "https://github.com/papercraftgames/Estragon/releases/tag/v0.1.0-beta.70",
+    "sdkManifest": "https://github.com/papercraftgames/Estragon/releases/download/v0.1.0-beta.70/estragon-sdk.json",
+    "archiveSha256": "696705f07923cc82b26f296ffd3738b1dad7c7a501d7ca29186c0d075f82123f"
+  }
+}

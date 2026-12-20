@@ -1,0 +1,24 @@
+extends Node2D
+
+const Element = preload("../../addons/estragon/runtime/composition/element.gd")
+const Entry = preload("../../addons/estragon/runtime/node/estragon_2d.gd")
+const Row = preload("../../addons/estragon/runtime/node/hbox.gd")
+const Text = preload("../../addons/estragon/runtime/node/text.gd")
+const Button = preload("../../addons/estragon/runtime/node/button.gd")
+const TerrainDemo = preload("../../rendering/terrain_demo.gd")
+
+@bindable var triangles: bool = false
+
+@onready var demo: TerrainDemo = $Preview/Viewport/TerrainDemo
+
+func build_view() -> Element:
+    return <Entry name="Toolbar" width="100vw" position={Vector2(16, 12)}>
+        <Row name="Actions" gap={20.0}>
+            <Text text="Bézier Splatting" font_size={24} />
+            <Button name="Representation" text={"Show splats" if self.triangles else "Show triangles"} pressed={toggle_representation} />
+        </Row>
+    </Entry>
+
+func toggle_representation() -> void:
+    triangles = not triangles
+    demo.show_triangles(triangles)

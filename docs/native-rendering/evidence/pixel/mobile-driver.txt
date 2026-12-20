@@ -1,0 +1,4 @@
+WARNING: Property not found: 'xr/shaders/enabled'.
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+Vulkan 1.4.343 - Forward Mobile - Using Device #0: ARM - Mali-G715
+WARNING: The requested V-Sync mode Disabled is not available. Falling back to V-Sync mode Enabled.
