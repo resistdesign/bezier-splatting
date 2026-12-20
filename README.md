@@ -33,6 +33,8 @@ Open [Bezier-Splat-Lab.html](Bezier-Splat-Lab.html) locally in a browser with We
 
 JavaScript syntax and mocked WebGL/DOM integration tests passed for all five world sizes, continuity, collision sample consistency, panning, camera reset, reflection cache invalidation and JSON export. Recorded rendering calls were replayed successfully in native Mesa GLES for 24- and 96-unit worlds, including water modes and panning. The maximum world size was exercised in the JavaScript test, not benchmarked on physical hardware. Large overview views can be more expensive; localized caustics trade distant coverage for nearby detail.
 
+The [golden scene guide](docs/goldens/README.md) pins the historical prototypes and provides reproducible terrain exports, analytic samples, browser and native software captures, and a matched splat/triangle comparison.
+
 ### Resolved water v7 verification
 
 All 15 GLSL programs compiled and linked with native Mesa EGL. The Node mock tests verify both water rendering paths, unchanged sample counts, cache behavior, and independent GPU timing. Fixed 900 × 650 view, cached planar reflection, 57,168 terrain splats, identical water geometry and animation phase, median of seven interleaved timed frames per method:
