@@ -1,0 +1,13 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://baekwb8qb6iqw"
+path="res://.godot/imported/sample_opaque.glsl-0b6046107baecdc722e67d2f9b9d5b58.res"
+
+[deps]
+
+source_file="res://checks/sample_opaque.glsl"
+dest_files=["res://.godot/imported/sample_opaque.glsl-0b6046107baecdc722e67d2f9b9d5b58.res"]
+
+[params]

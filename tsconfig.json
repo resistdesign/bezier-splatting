@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["experiments/goldens/**/*.ts"]
+  "include": ["experiments/goldens/**/*.ts", "tools/native-spike.ts"]
 }

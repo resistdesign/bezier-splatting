@@ -1,0 +1,132 @@
+{
+	"adapter": "AMD Radeon Pro 5300M OpenGL Engine",
+	"api": "4.1 ATI-7.1.8",
+	"buffer_memory_bytes_global": 19309632,
+	"carriers": 1600,
+	"compositor": {
+		"reason": "Compatibility has no CompositorEffect or RenderingDevice",
+		"status": "unsupported"
+	},
+	"driver": "opengl3",
+	"engine": "4.7-stable (official)",
+	"engine_commit": "5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88",
+	"failures": [],
+	"framebuffer": [
+		640,
+		480
+	],
+	"ggx_button_switched_representation": true,
+	"lighting": {
+		"changed_pixels": 236063,
+		"mean_rgb_255": 63.6167263454861
+	},
+	"mesh_cast_shadow": {
+		"changed_pixels": 1662,
+		"mean_rgb_255": 0.443902994791667
+	},
+	"msaa": 1,
+	"occlusion": {
+		"mesh_over_terrain": 8020,
+		"terrain_over_mesh": 5660
+	},
+	"os": "26.7.3",
+	"renderer": "gl_compatibility",
+	"root_framebuffer": [
+		640,
+		544
+	],
+	"secondary_size": [
+		320,
+		240
+	],
+	"shadows": {
+		"changed_pixels": 258704,
+		"mean_rgb_255": 29.987177734375
+	},
+	"splats": {
+		"moving": {
+			"cpu_ms": {
+				"median": 0.131499998271465,
+				"p90": 0.153999999165535
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 0.6265,
+				"p90": 0.692
+			},
+			"gpu_ms": null,
+			"gpu_samples": 0,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		},
+		"static": {
+			"cpu_ms": {
+				"median": 0.186500005424023,
+				"p90": 0.243000000715256
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 0.7815,
+				"p90": 3.221
+			},
+			"gpu_ms": null,
+			"gpu_samples": 0,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		}
+	},
+	"terrain_cast_shadow": {
+		"changed_pixels": 22914,
+		"mean_rgb_255": 5.54466905381944
+	},
+	"terrain_triangles_per_pass": 3200,
+	"texture_memory_bytes_global": 8210029,
+	"transparent_depth": {
+		"changed_pixels": 12566,
+		"mean_rgb_255": 1.50833441840278,
+		"status": "supported",
+		"valid_reconstructed_depth_pixels": 12566
+	},
+	"triangle_rgb_delta": {
+		"changed_pixels": 19,
+		"mean_rgb_255": 0.00620008680555556
+	},
+	"triangles": {
+		"moving": {
+			"cpu_ms": {
+				"median": 0.136000007390976,
+				"p90": 0.146999999880791
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 0.478,
+				"p90": 0.637
+			},
+			"gpu_ms": null,
+			"gpu_samples": 0,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		},
+		"static": {
+			"cpu_ms": {
+				"median": 0.117499999701977,
+				"p90": 0.133000001311302
+			},
+			"draws_visible_plus_shadow": 6,
+			"frame_wait_ms": {
+				"median": 0.6115,
+				"p90": 0.649
+			},
+			"gpu_ms": null,
+			"gpu_samples": 0,
+			"measured_frames": 12,
+			"primitives_visible_plus_shadow": 6428,
+			"warmup_frames": 12
+		}
+	},
+	"vendor": "ATI Technologies Inc.",
+	"views_per_viewport": 1
+}

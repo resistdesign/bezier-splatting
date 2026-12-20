@@ -13,7 +13,8 @@
     "golden:smoke": "node experiments/goldens/run.ts smoke",
     "golden:browser": "node experiments/goldens/run.ts browser",
     "golden:egl": "node experiments/goldens/run.ts egl",
-    "golden:compare": "node experiments/goldens/run.ts compare"
+    "golden:compare": "node experiments/goldens/run.ts compare",
+    "native:spike": "node tools/native-spike.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
