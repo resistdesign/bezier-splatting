@@ -1,0 +1,83 @@
+# Portable Bézier asset contract
+
+[Issue #4](https://github.com/resistdesign/bezier-splatting/issues/4) establishes the common JSON shape and native codec for the editor and Godot runtime. The legacy scalar terrain contract is proven against the frozen v8/v9 exporters. The XYZ topology tag is provisional until the native general-surface proof in [#40](https://github.com/resistdesign/bezier-splatting/issues/40). No XYZ renderer, general fitting or gameplay queries are part of this format proof.
+
+[Draft 2020-12 schema](../../addons/bezier_splatting/contract/bezier-assets-v1.schema.json) · [Shared Godot codec](../../addons/bezier_splatting/contract/asset_contract.gd) · [Editable sample](samples/courtyard.document.json) · [Runtime sample](samples/courtyard.runtime.json)
+
+## Legacy `bezier-terrain-v1`
+
+- `origin=[ox,oz]` is the minimum corner of the X/Z domain. Y points up. Distances and Y heights are in the lab's world units, with no declared physical conversion. The square domain is `[ox,ox+worldSize] × [oz,oz+worldSize]`, including its outer boundaries.
+- `worldSize / patchSize` determines a positive square grid with at most 96 patches per axis. The quotient must be integral within `1e-10`. `patches` has exactly `grid²` entries. The origin of patch index `z*grid+x` is `[ox+x*patchSize, oz+z*patchSize]`, checked to `1e-10 * patchSize`.
+- A patch has 16 authoritative scalar heights. In the stored Bernstein net `height[4*j+i]`, `i` is the X/u column and `j` the Z/v row. Both parameters span `[0,1]` from the patch origin. The local 3D bounds use the domain X/Z limits and the minimum and maximum Y control heights. This bounding box encloses the surface by the Bernstein convex-hull property. There is no baked mesh field.
+- The historical `coefficientOrder` declaration is required verbatim. The v9 `coordinateSystem` declaration is checked verbatim when present. v8 files without that declaration retain the convention above after validation of the domain and the stored patch ordering. `settings` is optional provenance. If `settings.grid` or `settings.size` exists, it must agree with the validated domain. A missing `settings.size` remains absent on v1 round trip. `renderer` is informational.
+- `waterLevel` is a scalar Y elevation in the same local units. The optional `collision` cache shares the terrain origin. Its `spacing` evenly divides the domain into at most 512 intervals per axis, with an integral quotient within `1e-10`. Each axis includes both endpoints. `heightRows[z][x]` is the derived height at `[ox+x*spacing, oz+z*spacing]`. Cached rows are validated for rectangular shape and finite values and preserved by v1 round trip. They are never used to regenerate authoritative controls.
+
+These layouts are defined by the pinned [Terrain Generator v8](https://github.com/resistdesign/bezier-splatting/blob/26af3d9773a2678193e2315ffc3cc218dc19a11e/Bezier-Splat-Lab-Terrain-Generator.html) and [World Explorer v9](https://github.com/resistdesign/bezier-splatting/blob/a2925f587b9dd32b243a3c62f21e1a8392bfce4d/Bezier-Splat-Lab-World-Explorer.html) export handlers.
+
+## Shared editable and runtime scene
+
+Both formats have a numeric `version: 1` and the same `scene` object. `bezier-document` additionally permits a document-only `editor.activeLayerId`. `bezier-runtime` contains the portable payload. Undo history, preferences, autosave state and GPU caches belong to editor/session storage. Render samples, carrier vertices and physics proxies are derived at runtime or in explicitly typed cache dependencies.
+
+| Field | Contract |
+| --- | --- |
+| `scene.id`, `scene.revision` | Stable scene identity and nonnegative safe integer revision. Advance the revision on authored changes before considering an older cache reusable. |
+| `scene.coordinateSystem`, `scene.metersPerUnit` | `rh-y-up-xz` is a right-handed basis with X right, Y up, and Godot-forward −Z. `metersPerUnit` declares a positive physical conversion for a scene unit. Authored data stays in those units. |
+| `layers`, `materials` | Layers provide stable identity, display name and enable state. Materials use linear RGBA in `[0,1]` and scalar roughness/metallic factors. An optional base color texture references a declared texture dependency, sampled as sRGB with linear alpha. |
+| `objects`, `instances` | An object owns tagged geometry and its patch materials. Instances reference an object and layer by ID. Duplicating an instance shares the original object. Duplicating authoritative geometry creates a new object ID. |
+| `instances[].transform` | Direct object-to-world affine transform. `basis` stores nine row-major entries. For a column point `p`, apply `B*p + translation`. `B` may include shear, nonuniform scale and reflection. The normalized determinant magnitude must exceed `1e-12` after dividing all coefficients by their maximum absolute component. Future rendering should use the inverse transpose for normals and account for the determinant sign when maintaining oriented winding. |
+| `water` | At most one record per heightfield instance associates a layer and material with a Y elevation and nonnegative wave amplitude in that terrain's local units. The footprint is that instance's full X/Z domain. The surface, including its local up axis, follows the instance transform. The wave spectrum, sampling and optical rendering are later implementation work. |
+| `dependencies` | Declare a typed ID and a lowercase, project-relative file path. Textures permit `.png` or `.webp`. Height-map and collision artifacts use a reserved `.json` dependency kind. This contract never opens a dependency. |
+| `derived` | Optional heightfield cache references identify an object, dependency kind and producing scene revision. An older revision is valid archival metadata and is omitted from the runtime projection. Even a same-revision cache is an advisory input and must be rebuilt or verified from the authoritative controls before being used. |
+
+IDs are ASCII lowercase and match `[a-z][a-z0-9_-]{0,63}`. The scene ID and all entity IDs in its top-level collections share one namespace. Patches and XYZ controls and edges use an object-local namespace. Array reordering never changes ID references. The ordering of the heightfield patch array, the coefficients within each net, and each edge's sides is structural and must be retained.
+
+### Scalar heightfield tag
+
+`geometry.kind="heightfield"` keeps one 16-number control net per patch, with the same indexing and X/Z parameterization as legacy v1. Its grid can be rectangular with up to 128 columns and 128 rows and has one `patchSize` shared by both axes. The X/Z domain begins at the geometry's `origin` and extends by `columns*patchSize` and `rows*patchSize`. Patches omit redundant origins in this format and occupy indices `z*columns+x`. Their IDs stay with their authored patches. The full-grid UVs are normalized along +X and +Z over the complete local domain. Optional generator provenance names an algorithm and version and carries the seed and parameters. Regeneration is an explicit edit. The stored heights remain authoritative.
+
+### Provisional untrimmed XYZ tag
+
+`geometry.kind="bicubic-xyz"` uses the independent `topologyVersion: 1` provisional revision. A patch references 16 vector controls from its object's table. `controls[4*j+i]` references `C(i,j)` with `u=i/3` and `v=j/3` as its Bernstein control indices. Parameter evaluation uses both normalized parameters across the full unit square. `orientation="uv"` uses `Pu × Pv` and `"vu"` uses the opposite sign. Patch materials reference the shared scene table. A patch can supply 16 bicubic UV controls in the same order. When absent, `(u,v)` supplies the patch UV.
+
+Each side belongs to exactly one explicit edge. Natural side samples run in increasing v on `u0/u1`, and increasing u on `v0/v1`. The first side defines canonical direction and has `reversed:false`. A second side uses `reversed:true` if its natural samples run in reverse. Joined sides share the exact same four ordered control IDs after reversal. Edge positions are owned once in the shared object table, so boundary edits affect both patches. For `uv` orientation, the perimeter direction relative to natural side order is negative on `u0`, positive on `u1`, positive on `v0` and negative on `v1`. Flip all signs for `vu`. Joined sides must traverse their common boundary in opposite oriented directions.
+
+One-sided edges must be `boundary`. Two-sided edges are `crease` or `smooth`. Both provide C0 through shared IDs. `smooth` records continuity intent. Native derivative validation and editing enforcement belong to #5/#40. The courtyard sample's joined sides reverse v and use shared controls. Its second instance mirrors the object with a negative basis determinant. The test suite also covers a six-patch closed creased shell.
+
+`open` means at least one boundary side, and `closed` means every side is paired. The tags make no solid-volume or outward-facing guarantee. A control shared among patches must belong to a connected incidence fan through declared joined sides. This rejects disconnected vertex fans, edges with more than two sides and implicit geometric welding. The provisional validator requires 16 distinct control IDs in each patch and a conservative local regularity certificate. It forms all pairs of U and V derivative control differences and demands normalized cross products strictly on the positive side of the first pair's reference by more than `1e-12`. Since the two derivative nets have positive weights, this protects against local singularities but rejects some regular, highly folded charts. Split such charts before encoding. This certificate does not certify global non-self-intersection. Trims, holes within a patch, periodic self-joins, singular charts and non-manifold topology are outside the provisional contract.
+
+## Validation and limits
+
+The schema supplies structural constraints and the same file drives native import shape checks. The shared native validator adds grid, bounds, reference, transform and topology checks. It returns one actionable diagnostic with `code`, JSON Pointer `path` and `message`. Failed imports expose no partial payload. Parsing a scene does not open images, caches, URLs or executable resources.
+
+| Limit | Value |
+| --- | --- |
+| Input budget | 16 MiB UTF-8, nesting at most 32, at most 1,000,000 JSON values. A quoted token can use at most 8,192 characters and a numeric token 128. Duplicate keys, malformed strings/numbers, non-finite values and nonzero numeric underflow fail. |
+| Coordinates | Authoritative position and control elements and each transformed conservative control hull fit within ±1,000,000 scene units. Terrain domain extents must be strictly increasing. Legacy square world size is at most 384 units. |
+| Topology | Legacy at most 96² patches and 513 collision samples per axis. Portable terrain at most 128² patches. Per XYZ object at most 1,024 patches, 16,384 controls and 4,096 edges. Every patch has exactly 16 scalar values or vector-control references. |
+| Scene | 256 layers, 1,024 materials, 1,024 objects, 4,096 instances, 256 water definitions, 4,096 dependencies and 4,096 derived references. JSON revisions and seeds are restricted to their declared exact integer ranges. |
+| Asset paths | At most 240 characters, ASCII lowercase, slash-separated, with segments that begin with a letter or digit. Absolute paths, URLs, backslashes, traversal segments, reserved Windows device names, trailing dots, repeated paths and mismatched extensions fail. Future asset resolvers must verify that actual resolved files stay inside the supplied project root, including symlink handling. |
+
+All scalar input is retained at binary64 precision in Godot Dictionaries and Arrays until an explicit consumer conversion. The pinned Godot JSON reader is permissive and rounds some frozen values differently. In a baseline parse/stringify comparison it changed 12,158 of the large fixture's coefficient values as binary64 and 12,042 collision values. The strict contract reader rounds decimal tokens to binary64 with ties to even. Its exact integer fallback handles long decimal significands, ties and subnormals. The standard Godot writer emits full precision after successful domain validation. [Godot JSON reader and writer behavior](https://docs.godotengine.org/en/4.7/classes/class_json.html)
+
+## Serialization and migration
+
+- Canonical output from the shared writer sorts object keys, retains array order, writes UTF-8 with one trailing newline, uses the pinned Godot writer's full-precision binary64 representation, and normalizes negative zero to zero. Integer-valued native inputs use the same numeric spelling as parsed inputs. This is the contract's deterministic encoding. Whitespace and original decimal spelling are archival source properties. Keep original v1 files for byte-for-byte archival reproduction.
+- `read_file` and `decode` return the legacy v1 shape as stored, with no injected metadata and no change to the source. `from_legacy` is an explicit conversion into an editable scene. It gives the legacy grid deterministic patch/instance IDs, keeps patch size, origin, order and all coefficients, and preserves the scalar water level. Lab units become scene units with a default of one metre per unit. Neutral materials replace the lab-only rendering hint, generator settings are carried as unversioned legacy provenance, and the legacy collision cache remains in the source v1 payload. Rebuild that cache from the migrated coefficients when needed.
+- `to_runtime` copies the same validated scene for the runtime envelope. It omits editor state, stale derived references and dependencies used only by those references. Neither projection mutates the input. Save tooling should validate and encode before using an atomic file replacement. The codec only reads paths supplied to `read_file`. Each reader or worker should use its own codec instance.
+- Unknown format tags, versions or extra structural fields fail with a diagnostic. Keep readers for accepted historical versions and add explicit conversions reviewed against frozen fixtures before writing newer ones. If #40 changes provisional XYZ meaning, add a new topology revision and an opt-in migration. Do not reinterpret revision 1 in place or promise stable topology until that proof is reviewed. JSON remains the interchange format until measured file size or load cost warrants a separately reviewed binary representation.
+
+When packaging the addon, include `addons/bezier_splatting/contract/bezier-assets-v1.schema.json` as a text file through the Godot export include filter. Native editor tools and game importers should call the same `asset_contract.gd` APIs. The renderer and editor integration tickets build on this contract.
+
+## Reproduce the verification
+
+Use the [pinned Godot 4.7 executable](../../spikes/native-rendering/toolchain.json), Node 24.16.0 and Yarn 1.22.22. Run from a full Git checkout so the frozen source fixture generator can verify its commit pins.
+
+```sh
+yarn install --frozen-lockfile
+yarn typecheck
+yarn asset:check /absolute/path/to/Godot /absolute/new/output
+```
+
+The Yarn runner regenerates all four source fixtures, validates their original hashes, checks the published schema independently with Ajv, and stages a fresh headless Godot project using the shared codec. Native checks import the v8 and v9 data, serialize and reimport each value bit-exactly, verify stable serialized bytes and test malformed and unsupported inputs. The runner independently compares the output against ECMAScript binary64 values, including midpoints, small exponents and subnormals. It checks scalar migration, the editable-to-runtime projection and the committed runtime JSON. Negative fixtures are generated from the committed samples so the failure cases do not maintain separate large copies. Native results, diagnostics, checksums and canonical JSON are written under the output directory.
+
+On the Intel Core i7-9750H host running macOS 26.7.3 (25G342), all 46 cases passed using Godot `4.7.stable.official.5b4e0cb0f`. The four frozen exports covered 150,912 coefficients and 155,428 collision heights with zero value drift. The 384-unit, 96 × 96 terrain took about 16.4 s for the full native case, including import, two serializations, reimport, equality checks and legacy migration. The courtyard runtime case took about 23 ms. These are headless CPU observations for format verification. The [committed SHA-256 manifest](samples/roundtrip-sha256.json) pins the exact canonical round trips separately from the frozen exporter hashes.

@@ -1,0 +1,247 @@
+{
+  "format": "bezier-document",
+  "version": 1,
+  "scene": {
+    "id": "courtyard",
+    "revision": 7,
+    "coordinateSystem": "rh-y-up-xz",
+    "metersPerUnit": 1,
+    "dependencies": [
+      {"id":"stone-albedo","kind":"texture","path":"textures/stone.png"},
+      {"id":"preview-heightmap","kind":"receiver-heightmap","path":"cache/receiver.json"},
+      {"id":"old-collision","kind":"collision-heightfield","path":"cache/prior-collision.json"}
+    ],
+    "layers": [
+      {"id":"ground","name":"Ground and water","enabled":true},
+      {"id":"walls","name":"Curved walls","enabled":true}
+    ],
+    "materials": [
+      {"id":"grass","name":"Grass","baseColor":[0.24,0.42,0.17,1],"roughness":0.92,"metallic":0},
+      {
+        "id": "stone",
+        "name": "Stone",
+        "baseColor": [0.58,0.51,0.46,1],
+        "roughness": 0.8,
+        "metallic": 0,
+        "baseColorTextureId": "stone-albedo"
+      },
+      {"id":"trim","name":"Trim","baseColor":[0.76,0.65,0.48,1],"roughness":0.64,"metallic":0},
+      {"id":"water","name":"Water","baseColor":[0.07,0.37,0.63,0.62],"roughness":0.28,"metallic":0}
+    ],
+    "objects": [
+      {
+        "id": "plateau",
+        "name": "Courtyard terrain",
+        "geometry": {
+          "kind": "heightfield",
+          "origin": [-4,-2],
+          "patchSize": 4,
+          "columns": 2,
+          "rows": 1,
+          "materialId": "grass",
+          "patches": [
+            {"id":"west-ground","heights":[0,0,0.125,0.25,0,0,0.125,0.25,0,0,0.125,0.25,0,0,0.125,0.25]},
+            {
+              "id": "east-ground",
+              "heights": [0.25,0.375,0.5,0.5,0.25,0.375,0.5,0.5,0.25,0.375,0.5,0.5,0.25,0.375,0.5,0.5]
+            }
+          ]
+        }
+      },
+      {
+        "id": "curved-wall",
+        "name": "Open upright wall",
+        "geometry": {
+          "kind": "bicubic-xyz",
+          "topologyVersion": 1,
+          "classification": "open",
+          "controls": [
+            {"id":"wall-c0-0","position":[-3,0,-0.6]},
+            {"id":"wall-c1-0","position":[-2,0,-0.25]},
+            {"id":"wall-c2-0","position":[-1,0,-0.1]},
+            {"id":"wall-c3-0","position":[0,0,0]},
+            {"id":"wall-c4-0","position":[1,0,0.1]},
+            {"id":"wall-c5-0","position":[2,0,0.3]},
+            {"id":"wall-c6-0","position":[3,0,0.65]},
+            {"id":"wall-c0-1","position":[-3,1,-0.5]},
+            {"id":"wall-c1-1","position":[-2,1,-0.15]},
+            {"id":"wall-c2-1","position":[-1,1,0]},
+            {"id":"wall-c3-1","position":[0,1,0.1]},
+            {"id":"wall-c4-1","position":[1,1,0.2]},
+            {"id":"wall-c5-1","position":[2,1,0.4]},
+            {"id":"wall-c6-1","position":[3,1,0.75]},
+            {"id":"wall-c0-2","position":[-3,2,-0.35]},
+            {"id":"wall-c1-2","position":[-2,2,0]},
+            {"id":"wall-c2-2","position":[-1,2,0.15]},
+            {"id":"wall-c3-2","position":[0,2,0.25]},
+            {"id":"wall-c4-2","position":[1,2,0.35]},
+            {"id":"wall-c5-2","position":[2,2,0.55]},
+            {"id":"wall-c6-2","position":[3,2,0.9]},
+            {"id":"wall-c0-3","position":[-3,3,-0.15]},
+            {"id":"wall-c1-3","position":[-2,3,0.2]},
+            {"id":"wall-c2-3","position":[-1,3,0.35]},
+            {"id":"wall-c3-3","position":[0,3,0.45]},
+            {"id":"wall-c4-3","position":[1,3,0.55]},
+            {"id":"wall-c5-3","position":[2,3,0.75]},
+            {"id":"wall-c6-3","position":[3,3,1.1]}
+          ],
+          "patches": [
+            {
+              "id": "west",
+              "controls": [
+                "wall-c0-0",
+                "wall-c1-0",
+                "wall-c2-0",
+                "wall-c3-0",
+                "wall-c0-1",
+                "wall-c1-1",
+                "wall-c2-1",
+                "wall-c3-1",
+                "wall-c0-2",
+                "wall-c1-2",
+                "wall-c2-2",
+                "wall-c3-2",
+                "wall-c0-3",
+                "wall-c1-3",
+                "wall-c2-3",
+                "wall-c3-3"
+              ],
+              "orientation": "uv",
+              "materialId": "stone"
+            },
+            {
+              "id": "east",
+              "controls": [
+                "wall-c3-3",
+                "wall-c4-3",
+                "wall-c5-3",
+                "wall-c6-3",
+                "wall-c3-2",
+                "wall-c4-2",
+                "wall-c5-2",
+                "wall-c6-2",
+                "wall-c3-1",
+                "wall-c4-1",
+                "wall-c5-1",
+                "wall-c6-1",
+                "wall-c3-0",
+                "wall-c4-0",
+                "wall-c5-0",
+                "wall-c6-0"
+              ],
+              "orientation": "vu",
+              "materialId": "trim",
+              "uvs": [
+                [0,1],
+                [0.3333333333333333,1],
+                [0.6666666666666666,1],
+                [1,1],
+                [0,0.6666666666666667],
+                [0.3333333333333333,0.6666666666666667],
+                [0.6666666666666666,0.6666666666666667],
+                [1,0.6666666666666667],
+                [0,0.33333333333333337],
+                [0.3333333333333333,0.33333333333333337],
+                [0.6666666666666666,0.33333333333333337],
+                [1,0.33333333333333337],
+                [0,0],
+                [0.3333333333333333,0],
+                [0.6666666666666666,0],
+                [1,0]
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "id": "join",
+              "continuity": "smooth",
+              "sides": [
+                {"patchId":"west","side":"u1","reversed":false},
+                {"patchId":"east","side":"u0","reversed":true}
+              ]
+            },
+            {
+              "id": "west-u0",
+              "continuity": "boundary",
+              "sides": [{"patchId":"west","side":"u0","reversed":false}]
+            },
+            {
+              "id": "west-v0",
+              "continuity": "boundary",
+              "sides": [{"patchId":"west","side":"v0","reversed":false}]
+            },
+            {
+              "id": "west-v1",
+              "continuity": "boundary",
+              "sides": [{"patchId":"west","side":"v1","reversed":false}]
+            },
+            {
+              "id": "east-u1",
+              "continuity": "boundary",
+              "sides": [{"patchId":"east","side":"u1","reversed":false}]
+            },
+            {
+              "id": "east-v0",
+              "continuity": "boundary",
+              "sides": [{"patchId":"east","side":"v0","reversed":false}]
+            },
+            {
+              "id": "east-v1",
+              "continuity": "boundary",
+              "sides": [{"patchId":"east","side":"v1","reversed":false}]
+            }
+          ]
+        }
+      }
+    ],
+    "instances": [
+      {
+        "id": "courtyard-ground",
+        "objectId": "plateau",
+        "layerId": "ground",
+        "transform": {"basis":[1,0,0,0,1,0,0,0,1],"translation":[0,0,0]}
+      },
+      {
+        "id": "north-wall",
+        "objectId": "curved-wall",
+        "layerId": "walls",
+        "transform": {"basis":[1,0,0,0,1,0,0,0,1],"translation":[0,0.25,-2]}
+      },
+      {
+        "id": "east-wall",
+        "objectId": "curved-wall",
+        "layerId": "walls",
+        "transform": {"basis":[0,0,1,0,1,0,1,0,0],"translation":[3,0.25,0]}
+      }
+    ],
+    "water": [
+      {
+        "id": "reflecting-pool",
+        "terrainInstanceId": "courtyard-ground",
+        "layerId": "ground",
+        "materialId": "water",
+        "level": 0.14,
+        "waveAmplitude": 0.04
+      }
+    ],
+    "derived": [
+      {
+        "id": "receiver-preview",
+        "kind": "receiver-heightmap",
+        "objectId": "plateau",
+        "dependencyId": "preview-heightmap",
+        "sourceRevision": 7
+      },
+      {
+        "id": "prior-collision",
+        "kind": "collision-heightfield",
+        "objectId": "plateau",
+        "dependencyId": "old-collision",
+        "sourceRevision": 6
+      }
+    ]
+  },
+  "editor": {
+    "activeLayerId": "walls"
+  }
+}

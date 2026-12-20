@@ -59,6 +59,8 @@ No new Python, CommonJS, JavaScript automation, npm/npx/Bun workflows or extra r
 
 ## 4. Geometry and asset contracts
 
+The [portable asset contract](asset-format/README.md) specifies the legacy terrain envelope and the shared editable/runtime JSON scene. The Godot codec and both scene consumers use the same schema and cross-field rules. The XYZ tag remains provisional until #40.
+
 ### One mathematical surface family, specialized storage
 
 The existing terrain export is a Y-up scalar bicubic grid: each patch stores 16 height controls with an X/Z domain. Keep those coefficients, row/axis order, world extents, generator provenance and legacy collision semantics exactly compatible. Derive collision samples and any power-basis, textures or bounds from authoritative controls; never overwrite controls with derived results.
