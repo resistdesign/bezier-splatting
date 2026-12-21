@@ -114,6 +114,21 @@ func _prepare() -> void:
 	await process_frame
 	await process_frame
 	_check(node.rendering_counts().get("cells",0) == 8, "imported node applies cell budget and live controls")
+	var renderer := node._batches
+	var edited := court.duplicate() as BezierTerrainAsset
+	var storage := court._storage.duplicate(true)
+	storage.heights[5] += 0.01
+	edited._storage = storage
+	_check(edited.patch_heights(0)[5] != court.patch_heights(0)[5], "coefficient fixture edits the asset copy")
+	node.asset = edited
+	await process_frame
+	await process_frame
+	var edit_counts := node.rendering_counts()
+	_check(node._batches == renderer, "same-layout asset swap retains the adaptive renderer")
+	if edit_counts.get("grouped",false):
+		_check(edit_counts.get("coefficient_upload_bytes",0) == 2304
+			and edit_counts.get("instance_upload_bytes",-1) == 0, "asset swap uploads only its coefficient chunk")
+	node.asset = court
 	node.adaptive_lod = false
 	await process_frame
 	camera.free()

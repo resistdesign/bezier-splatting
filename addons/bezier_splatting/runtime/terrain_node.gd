@@ -210,6 +210,7 @@ var _material_binding: MaterialBinding
 var _flat_color: Color
 var _flat_roughness: float
 var _flat_metallic: float
+var _material_source: Array = []
 
 @export var terrain_material: BezierTerrainMaterial:
 	set(value):
@@ -261,6 +262,12 @@ var _flat_metallic: float
 		adaptive_lod = value
 		_schedule_rebuild()
 
+## Native groups for joined adaptive terrain. Disable to compare the patch reference.
+@export var batch_submissions: bool = true:
+	set(value):
+		batch_submissions = value
+		_update_lod_options()
+
 @export var projected_lod: bool = true:
 	set(value):
 		projected_lod = value
@@ -311,6 +318,7 @@ func _update_lod_options() -> void:
 		_batches.adaptive = projected_lod
 		_batches.shadow_casters = preserve_shadow_casters
 		_batches.budget = cell_budget
+		_batches.batch_submissions = batch_submissions
 
 
 func _schedule_rebuild() -> void:
@@ -323,14 +331,12 @@ func _rebuild() -> void:
 	_rebuild_pending = false
 	if not is_inside_tree():
 		return
-	if is_instance_valid(_batches):
-		_batches.free()
-		_batches = null
-	_material_binding = null
 	if not is_configured():
+		_clear_renderer()
 		return
 	var dimensions := asset.grid_dimensions()
 	if (not adaptive_lod or reference_triangles) and dimensions.x * dimensions.y * density * density > Batches.MAX_CELLS:
+		_clear_renderer()
 		push_warning("Terrain fixed-density cell budget exceeded. Reduce density.")
 		return
 	var bounds := asset.bounds_in_source_units()
@@ -353,12 +359,25 @@ func _rebuild() -> void:
 	var batch: Node3D
 	var ok: bool
 	var evaluator := _evaluator()
+	var origin := Vector2(bounds[0],bounds[2])
+	var step := asset.patch_size_in_source_units()
+	var source: Array = [data.materials, data.get("terrainMaterial"), data.dependencies, data.get("sourceDirectory"),
+		data.materialId, asset.meters_per_unit(), material_override is StandardMaterial3D]
+	if adaptive_lod and not reference_triangles and _batches is Adaptive:
+		if _batches.replace_grid(evaluator, origin, step, dimensions, color, roughness, metallic):
+			_batches.transform = asset.geometry_to_local(placement_id)
+			_update_lod_options()
+			if source != _material_source:
+				_material_source = source
+				refresh_surface_material()
+			return
+	_clear_renderer()
 	if adaptive_lod and not reference_triangles:
 		batch = Adaptive.new()
-		ok = batch.configure(evaluator,Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),dimensions,color,roughness,metallic)
+		ok = batch.configure(evaluator,origin,step,dimensions,color,roughness,metallic)
 	else:
 		batch = Batches.new()
-		ok = batch.configure(evaluator,Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),dimensions,density,color,roughness,metallic,reference_triangles)
+		ok = batch.configure(evaluator,origin,step,dimensions,density,color,roughness,metallic,reference_triangles)
 	if not ok:
 		batch.free()
 		return
@@ -368,10 +387,18 @@ func _rebuild() -> void:
 	_flat_color = color
 	_flat_roughness = roughness
 	_flat_metallic = metallic
+	_material_source = source
 	refresh_surface_material()
 	_update_lod_options()
 	_update_diagnostics()
 	_update_scene_options()
+
+func _clear_renderer() -> void:
+	if is_instance_valid(_batches):
+		_batches.free()
+		_batches = null
+	_material_binding = null
+	_material_source.clear()
 
 
 func _update_diagnostics() -> void:
