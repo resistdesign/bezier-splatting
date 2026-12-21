@@ -1,0 +1,250 @@
+{
+	"failures": [],
+	"passes": [
+		{
+			"bytes": 5365,
+			"ms": 74,
+			"name": "courtyard"
+		},
+		{
+			"bytes": 5110,
+			"ms": 47,
+			"name": "courtyard-runtime"
+		},
+		{
+			"bytes": 5365,
+			"ms": 48,
+			"name": "creased-wall"
+		},
+		{
+			"bytes": 7638,
+			"ms": 79,
+			"name": "closed-creased-shell"
+		},
+		{
+			"bytes": 3747,
+			"ms": 62,
+			"name": "optional-legacy-fields"
+		},
+		{
+			"bytes": 4063,
+			"ms": 68,
+			"name": "modified-collision-cache"
+		},
+		{
+			"bytes": 6414,
+			"ms": 1047,
+			"name": "binary64-boundaries"
+		},
+		{
+			"code": "unsupported_version",
+			"message": "Unsupported asset format: bezier-terrain-v2",
+			"name": "unsupported-legacy",
+			"path": "/format"
+		},
+		{
+			"code": "shape",
+			"message": "Expected \"Y-up; X/Z terrain plane; world units\".",
+			"name": "legacy-coordinate-system",
+			"path": "/coordinateSystem"
+		},
+		{
+			"code": "shape",
+			"message": "Expected \"row-major: z rows, x columns; 16 Bernstein control heights per patch\".",
+			"name": "legacy-coefficient-order",
+			"path": "/coefficientOrder"
+		},
+		{
+			"code": "contract",
+			"message": "worldSize / patchSize must describe an integer grid of 1–96 patches per axis.",
+			"name": "legacy-domain",
+			"path": "/patchSize"
+		},
+		{
+			"code": "contract",
+			"message": "Expected the patch origin in z-major, x-minor grid order.",
+			"name": "legacy-index",
+			"path": "/patches/0/origin"
+		},
+		{
+			"code": "shape",
+			"message": "Expected an array of 16–16 items.",
+			"name": "legacy-coefficient-count",
+			"path": "/patches/0/heights"
+		},
+		{
+			"code": "contract",
+			"message": "Expected 7 x-axis collision samples.",
+			"name": "legacy-collision-dimension",
+			"path": "/collision/heightRows/0"
+		},
+		{
+			"code": "contract",
+			"message": "Generator metadata disagrees with worldSize.",
+			"name": "legacy-size-metadata",
+			"path": "/settings/size"
+		},
+		{
+			"code": "contract",
+			"message": "Collision origin must equal terrain origin.",
+			"name": "legacy-collision-origin",
+			"path": "/collision/origin"
+		},
+		{
+			"code": "unsupported_version",
+			"message": "Expected version 1 of bezier-document.",
+			"name": "document-version",
+			"path": "/version"
+		},
+		{
+			"code": "shape",
+			"message": "Expected a number within the schema bounds.",
+			"name": "terrain-grid-limit",
+			"path": "/scene/objects/0/geometry/columns"
+		},
+		{
+			"code": "shape",
+			"message": "Expected 1.0.",
+			"name": "xyz-version",
+			"path": "/scene/objects/1/geometry/topologyVersion"
+		},
+		{
+			"code": "contract",
+			"message": "Joined sides must reference the same four ordered control IDs after reversal.",
+			"name": "reversal",
+			"path": "/scene/objects/1/geometry/edges/0/sides/1/reversed"
+		},
+		{
+			"code": "contract",
+			"message": "Joined sides must have opposite oriented boundary traversal.",
+			"name": "winding",
+			"path": "/scene/objects/1/geometry/edges/0/sides"
+		},
+		{
+			"code": "contract",
+			"message": "An open object has boundary sides. A closed object has none.",
+			"name": "wrong-classification",
+			"path": "/scene/objects/1/geometry/classification"
+		},
+		{
+			"code": "shape",
+			"message": "Expected an array of 1–2 items.",
+			"name": "three-sided-edge",
+			"path": "/scene/objects/1/geometry/edges/0/sides"
+		},
+		{
+			"code": "contract",
+			"message": "Each patch must own exactly one entry for each of u0, u1, v0 and v1.",
+			"name": "missing-side",
+			"path": "/scene/objects/1/geometry/edges"
+		},
+		{
+			"code": "contract",
+			"message": "Control wall-c0-0 belongs to disconnected patch fans.",
+			"name": "disconnected-corner-fan",
+			"path": "/scene/objects/1/geometry/controls"
+		},
+		{
+			"code": "contract",
+			"message": "Patch cannot certify regularity. Split the chart or remove degenerate control directions.",
+			"name": "singular-net",
+			"path": "/scene/objects/1/geometry/patches/0/controls"
+		},
+		{
+			"code": "shape",
+			"message": "String does not match the portable ID or path syntax.",
+			"name": "unsafe-path",
+			"path": "/scene/dependencies/0/path"
+		},
+		{
+			"code": "contract",
+			"message": "Use portable path segments without reserved device names or trailing dots.",
+			"name": "reserved-path",
+			"path": "/scene/dependencies/0/path"
+		},
+		{
+			"code": "contract",
+			"message": "Expected a dependency of kind texture.",
+			"name": "bad-dependency-kind",
+			"path": "/scene/materials/1/baseColorTextureId"
+		},
+		{
+			"code": "contract",
+			"message": "Duplicate ID or patch-side assignment: courtyard-ground",
+			"name": "duplicate-instance",
+			"path": "/scene/instances/1/id"
+		},
+		{
+			"code": "contract",
+			"message": "Unknown material ID: missing",
+			"name": "missing-material",
+			"path": "/scene/objects/1/geometry/patches/0/materialId"
+		},
+		{
+			"code": "contract",
+			"message": "World transform basis must be invertible at the supported conditioning threshold.",
+			"name": "singular-transform",
+			"path": "/scene/instances/0/transform/basis"
+		},
+		{
+			"code": "contract",
+			"message": "Transformed control hull must fit within ±1,000,000 scene units.",
+			"name": "world-bounds",
+			"path": "/scene/instances/0/transform"
+		},
+		{
+			"code": "contract",
+			"message": "Water requires a scalar heightfield instance.",
+			"name": "water-on-xyz",
+			"path": "/scene/water/0/terrainInstanceId"
+		},
+		{
+			"code": "contract",
+			"message": "Derived artifact comes from a future scene revision.",
+			"name": "future-cache",
+			"path": "/scene/derived/0/sourceRevision"
+		},
+		{
+			"code": "json",
+			"message": "Expected a valid quoted JSON string within the string limit at line 1, character 31.",
+			"name": "trailing-comma",
+			"path": ""
+		},
+		{
+			"code": "json",
+			"message": "Duplicate object key \"format\" at line 1, character 44.",
+			"name": "duplicate-key",
+			"path": ""
+		},
+		{
+			"code": "json",
+			"message": "Expected a finite binary64 number within the numeric token limit at line 1, character 38.",
+			"name": "nonfinite",
+			"path": ""
+		},
+		{
+			"code": "json",
+			"message": "Expected a finite binary64 number within the numeric token limit at line 1, character 38.",
+			"name": "underflow",
+			"path": ""
+		},
+		{
+			"code": "json",
+			"message": "Expected ',' or '}' at line 1, character 39.",
+			"name": "incomplete-exponent",
+			"path": ""
+		},
+		{
+			"code": "json",
+			"message": "Expected a low surrogate after the high surrogate at line 1, character 19.",
+			"name": "lone-surrogate",
+			"path": ""
+		},
+		{
+			"code": "size",
+			"message": "Asset exceeds the 16 MiB JSON limit.",
+			"name": "oversize",
+			"path": ""
+		}
+	]
+}

@@ -42,7 +42,7 @@ The editor is an independently distributed exported Godot app, not the full runn
 | Contributor tooling | TypeScript ESM/Yarn, setup/test/capture/report/package orchestration | Production dependence on its process |
 | Historical research | Frozen browser HTML, archived native software scripts, golden data and measurements | Changes to preserve modern build convenience |
 
-Directories are to be established in #7/#8/#24, not a claim that they are present now. Prefer a top-level Godot example or test project and one `addons/bezier_splatting/` implementation, with a separate standalone authoring project consuming exactly that addon via a pinned/reproducible development and export process. Do not fork/vend adjacent sources as independently maintained copies. Avoid moving pinned labs or rewriting paths just to conform to new layout.
+The [native build guide](build/README.md) maps the source layout and staged projects. The standalone project in `apps/modeler` and the ordinary game in `examples/terrain` stage the same `addons/bezier_splatting` source. #8 and #24 extend the installable addon and authoring workflows respectively. The historical paths remain available.
 
 ## 3. Production stack
 

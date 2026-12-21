@@ -1,0 +1,8 @@
+{
+	"cpu_max_error": 7.958078640513122e-13,
+	"failures": [],
+	"float32_control_max_error": 2.3795291781425476e-07,
+	"float32_power_max_error": 1.4781951904296875e-05,
+	"terrains": {},
+	"vectors": 131
+}

@@ -1,0 +1,59 @@
+name: Native checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    name: Linux x86-64 headless
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned contributor tools
+        run: |
+          BEZIER_EVIDENCE="$RUNNER_TEMP/bezier-evidence"
+          echo "BEZIER_EVIDENCE=$BEZIER_EVIDENCE" >> "$GITHUB_ENV"
+          mkdir -p "$BEZIER_EVIDENCE"
+          corepack enable
+          test "$(yarn --version)" = 1.22.22
+          yarn install --frozen-lockfile --non-interactive 2>&1 | tee "$BEZIER_EVIDENCE/install.log"
+      - name: Patch lint and TypeScript checks
+        run: |
+          git diff --check HEAD^ HEAD 2>&1 | tee "$BEZIER_EVIDENCE/patch-lint.log"
+          yarn typecheck 2>&1 | tee "$BEZIER_EVIDENCE/typecheck.log"
+      - name: Verify pinned Godot and Estragon downloads
+        run: yarn native:projects fetch "$BEZIER_EVIDENCE/toolchain" 2>&1 | tee "$BEZIER_EVIDENCE/fetch.log"
+      - name: Schema, CPU, import and scene smoke
+        run: |
+          cache="$BEZIER_EVIDENCE/toolchain"
+          yarn native:projects check "$cache/Godot_v4.7-stable_linux.x86_64" \
+            "$cache/estragon-0.1.0-beta.70.zip" "$BEZIER_EVIDENCE/checks" \
+            2>&1 | tee "$BEZIER_EVIDENCE/check.log"
+      - name: Upload headless logs and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-headless-evidence
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/bezier-evidence/**/*.log
+            ${{ runner.temp }}/bezier-evidence/checks/schema/results/native-results.json
+            ${{ runner.temp }}/bezier-evidence/checks/schema/results/roundtrip-hashes.json
+            ${{ runner.temp }}/bezier-evidence/checks/geometry/report.json

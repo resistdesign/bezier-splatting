@@ -9,6 +9,7 @@ The editor will be a desktop Godot export built with [Estragon](https://github.c
 - [Product architecture](docs/ARCHITECTURE.md) and [decision records](docs/DECISIONS.md)
 - [Live development roadmap](https://github.com/resistdesign/bezier-splatting/issues/1) and [dependency-ordered execution plan](docs/EXECUTION_PLAN.md)
 - [Contributor guide](CONTRIBUTING.md) and [agent rules](AGENTS.md)
+- [Native build, CI and offline packaging](docs/build/README.md)
 - [Frozen golden scenes and research evidence](docs/goldens/README.md)
 - [Native Godot rendering and Estragon viewport spike](docs/native-rendering/README.md)
 - [Portable scene, terrain and geometry contract](docs/asset-format/README.md)
@@ -16,7 +17,7 @@ The editor will be a desktop Godot export built with [Estragon](https://github.c
 - [General XYZ surface native proof](docs/general-surface/README.md)
 - [Deterministic native landscape generation](docs/landscape/README.md)
 
-The production stack is native Godot with typed GDScript and shaders, and Estragon/Gogo/GGX for the standalone editor. Rust acceleration is conditional on measured benefit and owner approval. Contributor verification uses TypeScript ESM, Node 24.16.0 and Yarn 1.22.22. Run `yarn install --frozen-lockfile`, `yarn typecheck` and `yarn golden:fixtures /tmp/bezier-fixtures` from a full Git checkout. See the [golden guide](docs/goldens/README.md#current-contributor-workflow) for browser and native EGL commands.
+The production stack is native Godot with typed GDScript and shaders, and Estragon/Gogo/GGX for the standalone editor. Rust acceleration is conditional on measured benefit and owner approval. Contributor verification uses TypeScript ESM, Node 24.16.0 and Yarn 1.22.22. Follow the [native build guide](docs/build/README.md) for routine headless verification. The [golden guide](docs/goldens/README.md#current-contributor-workflow) covers browser and native EGL reproduction from a full checkout.
 
 ## Historical browser research
 

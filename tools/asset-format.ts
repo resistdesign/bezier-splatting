@@ -36,8 +36,9 @@ type NativeReport = {passes: {name: string; ms?: number; bytes?: number}[]; fail
 const root = join(import.meta.dirname, '..');
 const samples = join(root, 'docs/asset-format/samples');
 const checkShape = new Ajv2020({strict: true}).compile(schema);
-const [binary, output] = process.argv.slice(2);
-assert(binary && output && process.argv.length === 4, 'Usage: yarn asset:check GODOT NEW_OUTPUT');
+const [binary, output, mode] = process.argv.slice(2);
+const coreOnly = mode === 'core';
+assert(binary && output && (!mode || coreOnly) && process.argv.length <= 5, 'Usage: yarn asset:check GODOT NEW_OUTPUT [core]');
 const engine = resolve(binary);
 assert.equal(execFileSync(engine, ['--version'], {encoding: 'utf8'}).trim(), pins.godot.version);
 const out = resolve(output);
@@ -51,7 +52,7 @@ cpSync(join(root, 'tests/asset-format'), project, {recursive: true, filter: path
 cpSync(join(root, 'addons/bezier_splatting/contract'), join(project, 'addons/bezier_splatting/contract'), {recursive: true});
 
 const fixtureDir = join(out, 'legacy');
-execFileSync(process.execPath, [join(root, 'experiments/goldens/run.ts'), 'fixtures', fixtureDir], {stdio: 'inherit'});
+if (!coreOnly) execFileSync(process.execPath, [join(root, 'experiments/goldens/run.ts'), 'fixtures', fixtureDir], {stdio: 'inherit'});
 
 const courtyard = JSON.parse(readFileSync(join(samples, 'courtyard.document.json'), 'utf8')) as Sample;
 const cases: Case[] = [];
@@ -85,7 +86,7 @@ function rawReject(name: string, bytes: string | Buffer, reason: string, code = 
   reject(name, input, code, '', reason);
 }
 
-for (const name of ['original-basin', 'seeded-lake', 'steep-seams', 'large-world']) {
+if (!coreOnly) for (const name of ['original-basin', 'seeded-lake', 'steep-seams', 'large-world']) {
   valid(name, join(fixtureDir, name + '.json'));
 }
 valid('courtyard', join(samples, 'courtyard.document.json'), true);
@@ -133,10 +134,19 @@ closed.scene.objects[1].geometry = cube();
 valid('closed-creased-shell', generated('closed-creased-shell', closed));
 
 const seededPath = join(fixtureDir, 'seeded-lake.json');
-type Legacy = {format: string; origin: number[]; worldSize: number; patchSize: number;
+type Legacy = {waterLevel: number; format: string; origin: number[]; worldSize: number; patchSize: number;
   coordinateSystem?: string; coefficientOrder: string; settings?: {size?: number; grid?: number};
   patches: {origin: number[]; heights: number[]}[]; collision?: {spacing: number; origin: number[]; heightRows: number[][]}};
-const seeded: Legacy = JSON.parse(readFileSync(seededPath, 'utf8')) as Legacy;
+const seeded: Legacy = coreOnly ? {
+  format: 'bezier-terrain-v1',
+  coefficientOrder: 'row-major: z rows, x columns; 16 Bernstein control heights per patch',
+  waterLevel: 0.15, origin: [-12, -12], worldSize: 24, patchSize: 4,
+  settings: {size: 24, grid: 6},
+  patches: Array.from({length: 36}, (_, i) => ({
+    origin: [-12 + 4 * (i % 6), -12 + 4 * Math.floor(i / 6)], heights: Array<number>(16).fill(0),
+  })),
+  collision: {spacing: 4, origin: [-12, -12], heightRows: Array.from({length: 7}, () => Array<number>(7).fill(0))},
+} : JSON.parse(readFileSync(seededPath, 'utf8')) as Legacy;
 function legacyEdit(name: string, edit: (value: Legacy) => void): string {
   const value = structuredClone(seeded);
   edit(value);
@@ -289,7 +299,11 @@ for (const [name, expected] of accepted) {
 const runtime = readFileSync(join(results, 'courtyard.runtime.json'));
 assert(checkShape(JSON.parse(runtime.toString())), JSON.stringify(checkShape.errors));
 assert.deepEqual(runtime, readFileSync(join(samples, 'courtyard.runtime.json')), 'Runtime bytes differ from committed golden');
-assert.deepEqual(sha256, JSON.parse(readFileSync(join(samples, 'roundtrip-sha256.json'), 'utf8')),
+const goldenHashes = JSON.parse(readFileSync(join(samples, 'roundtrip-sha256.json'), 'utf8'));
+const stableHashes = Object.fromEntries(Object.entries(sha256).filter(([name]) =>
+  !coreOnly || !['optional-legacy-fields', 'modified-collision-cache'].includes(name)));
+const expectedHashes = coreOnly ? Object.fromEntries(Object.keys(stableHashes).map(name => [name, goldenHashes[name]])) : goldenHashes;
+assert.deepEqual(stableHashes, expectedHashes,
   'Canonical round-trip hashes differ from the committed goldens');
 const runtimeData = JSON.parse(runtime.toString()) as Sample;
 assert.deepEqual(runtimeData.scene.derived.map(item => item.sourceRevision), [runtimeData.scene.revision]);

@@ -1,0 +1,14 @@
+config_version=5
+
+[application]
+config/name="Bezier Terrain Example"
+run/main_scene="res://addons/bezier_splatting/preview/terrain.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+window/size/viewport_width=640
+window/size/viewport_height=480
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

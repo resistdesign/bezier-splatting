@@ -8,3 +8,10 @@ node_modules/
 spikes/native-rendering/.godot/
 spikes/native-rendering/addons/
 spikes/native-rendering/workbench/generated/
+
+# Local Godot project staging and imports
+apps/modeler/.godot/
+apps/modeler/addons/
+apps/modeler/workbench/generated/
+examples/terrain/.godot/
+examples/terrain/addons/

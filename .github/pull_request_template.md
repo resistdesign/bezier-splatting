@@ -11,6 +11,8 @@
 - [ ] No unrelated changes: frozen labs/goldens retained, native stack/TypeScript-Yarn policy followed, ordinary game doesn't acquire editor dependencies.
 - [ ] Limitations, fallback, migrations, hardware coverage, and follow-ups documented.
 
+- [ ] Note any dependency or release impact, including third-party notices or owner decisions when applicable.
+
 ## Handoff
 <!-- Branch/commit, remaining decisions, risks. -->
 

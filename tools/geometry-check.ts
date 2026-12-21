@@ -9,7 +9,7 @@ type Point = [number,number,number];
 type Case = {name:string; controls:Point[]; uv:[number,number]; orientation:string; expected:number[][]; normal:number[]};
 const root=join(import.meta.dirname,'..');
 const [binary, destination, mode]=process.argv.slice(2);
-assert(binary && destination && (!mode || mode==='gpu'),'Usage: geometry:check GODOT NEW_OUTPUT [gpu]');
+assert(binary && destination && (!mode || mode==='gpu' || mode==='core'),'Usage: geometry:check GODOT NEW_OUTPUT [gpu|core]');
 const engine=resolve(binary), out=resolve(destination);
 assert.equal(execFileSync(engine,['--version'],{encoding:'utf8'}).trim(),pins.godot.version);
 mkdirSync(out);
@@ -17,7 +17,7 @@ const project=join(out,'project');
 cpSync(join(root,'tests/geometry'),project,{recursive:true});
 cpSync(join(root,'addons'),join(project,'addons'),{recursive:true});
 const legacy=join(out,'legacy');
-execFileSync(process.execPath,[join(root,'experiments/goldens/run.ts'),'fixtures',legacy],{stdio:'inherit'});
+if(mode!=='core') execFileSync(process.execPath,[join(root,'experiments/goldens/run.ts'),'fixtures',legacy],{stdio:'inherit'});
 const binomial=[1,3,3,1];
 function derivative(net:number[],u:number,v:number,du:number,dv:number):number{
  let width=4,height=4;
@@ -61,10 +61,10 @@ for(const uv of [[0,0],[1,1],[0.000001,0.999999],[0.31,0.73],[0.5,0.5]] as [numb
  add('degenerate',net((i)=>[i,0,0]),uv);
 }
 for(let k=0;k<96;k++) add('random-'+k,net(()=>[random()*5,random()*5,random()*5]),[(random()+1)/2,(random()+1)/2]);
-const fixture={vectors,goldens,seam:[net((i,j)=>[i,j,0]),net((i,j)=>[i+3,3-j,0])],ramp:net((i,j)=>[0,i+2*j,0]).map(p=>p[1])};
+const fixture={vectors,goldens:mode==='core'?{}:goldens,seam:[net((i,j)=>[i,j,0]),net((i,j)=>[i+3,3-j,0])],ramp:net((i,j)=>[0,i+2*j,0]).map(p=>p[1])};
 const manifest=join(out,'vectors.json');
 writeFileSync(manifest,JSON.stringify(fixture,null,2)+'\n');
-execFileSync(engine,['--headless','--path',project,'--import','--quit'],{stdio:'inherit',timeout:120000});
+if(mode!=='core') execFileSync(engine,['--headless','--path',project,'--import','--quit'],{stdio:'inherit',timeout:120000});
 execFileSync(engine,[...(mode==='gpu'?['--rendering-method','forward_plus','--rendering-driver','vulkan','--audio-driver','Dummy']:['--headless']),'--path',project,'--script','res://check.gd','--',manifest,legacy,join(out,'report.json'),...(mode==='gpu'?['gpu']:[])],{stdio:'inherit',timeout:180000});
 const report=JSON.parse(readFileSync(join(out,'report.json'),'utf8'));
 assert.deepEqual(report.failures,[]);
