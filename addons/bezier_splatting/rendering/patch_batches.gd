@@ -4,12 +4,14 @@ const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const ShaderSource = preload("res://addons/bezier_splatting/rendering/terrain_surface.gdshader")
 const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
+const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain_material_binding.gd")
 
 const MAX_CELLS: int = 1_048_576
 var _materials: Array[ShaderMaterial] = []
 var _density: int
 var _count: int
 var _triangles: bool
+var _layered_surface: bool
 
 
 func configure(grid: Grid, origin: Vector2, step: float, dimensions: Vector2i, density: int,
@@ -34,6 +36,7 @@ func configure(grid: Grid, origin: Vector2, step: float, dimensions: Vector2i, d
 				rows.append(Vector4(h[j*4], h[j*4+1], h[j*4+2], h[j*4+3]))
 			material.set_shader_parameter("heights", Projection(rows[0],rows[1],rows[2],rows[3]))
 			material.set_shader_parameter("width", step)
+			material.set_shader_parameter("material_patch_offset", Vector2(x * step, z * step))
 			material.set_shader_parameter("resolution", density)
 			material.set_shader_parameter("terrain_color", color)
 			material.set_shader_parameter("roughness", roughness)
@@ -93,6 +96,12 @@ func scene_options(layers: int, cast_shadows: bool) -> void:
 	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for instance: GeometryInstance3D in get_children():
 		NativeScene.apply_geometry(instance, layers, mode)
+
+func material_options(binding: MaterialBinding) -> void:
+	if _layered_surface or binding.enabled():
+		for material: ShaderMaterial in _materials:
+			binding.apply(material)
+	_layered_surface = binding.enabled()
 
 
 func counts() -> Dictionary:

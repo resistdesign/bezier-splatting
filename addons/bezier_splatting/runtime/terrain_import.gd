@@ -83,7 +83,10 @@ static func _read_payload(path: String, object_id: String) -> Dictionary:
 		return _failure("unsupported_geometry", "/scene/objects", "No matching scalar heightfield. Check the object ID.")
 	if found.size() > 1:
 		return _failure("selection", "/scene/objects", "Multiple heightfields. Choose a terrain object ID.")
-	return _pack(scene, found[0], source_format, legacy)
+	var payload := _pack(scene, found[0], source_format, legacy)
+	if path.begins_with("res://"):
+		payload.context["sourceDirectory"] = path.get_base_dir()
+	return payload
 
 
 static func _failure(code: String, path: String, message: String) -> Dictionary:
@@ -137,6 +140,8 @@ static func _pack(scene: Dictionary, object: Dictionary, source_format: String, 
 	}
 	if geometry.has("generator"):
 		context.generator = geometry.generator
+	if geometry.has("terrainMaterial"):
+		context["terrainMaterial"] = geometry.terrainMaterial
 	if not legacy.is_empty():
 		context.legacy = legacy
 	return {

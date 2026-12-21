@@ -28,6 +28,8 @@ static func prepare(document: Dictionary, scene_id: String, revision: int, objec
 			return _reject("Terrain changed since the replacement was authorized.")
 		var replacement := job.geometry()
 		replacement.materialId = previous.materialId
+		if previous.has("terrainMaterial"):
+			replacement["terrainMaterial"] = previous.terrainMaterial.duplicate(true)
 		# Same topology retains authored patch IDs, including imported/custom IDs.
 		if previous.columns == replacement.columns and previous.rows == replacement.rows:
 			for index in replacement.patches.size():

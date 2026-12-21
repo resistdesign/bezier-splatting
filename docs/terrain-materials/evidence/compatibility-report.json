@@ -1,0 +1,124 @@
+{
+	"adapter": "AMD Radeon Pro 5300M OpenGL Engine",
+	"api": "4.1 ATI-7.1.8",
+	"buffer_bytes": 8543020,
+	"color_space": {
+		"changed": 0,
+		"mean": 0.0
+	},
+	"counts": {
+		"budget_limited": 0,
+		"carrier_triangles": 512,
+		"cells": 256,
+		"changed_lod": 0,
+		"chunk_tests": 1,
+		"coefficients": 256,
+		"created_batches": 16,
+		"culled_patches": 0,
+		"effective_min": 4,
+		"framebuffer": [
+			480.0,
+			320.0
+		],
+		"lod_max": 4,
+		"lod_min": 4,
+		"mixed_density_edges": 0,
+		"patch_submissions": 16,
+		"patch_tests": 16,
+		"patches": 16,
+		"planning_usec": 320,
+		"resized_batches": 0,
+		"shadow_only_patches": 0,
+		"splats": 256,
+		"submitted_patches": 16,
+		"update_usec": 11547,
+		"visible_chunks": 1,
+		"visible_patches": 16
+	},
+	"driver": "opengl3",
+	"failures": [],
+	"lod_agreement": {
+		"changed": 3,
+		"mean": 0.00747178819444444
+	},
+	"matched_carrier_counts": {
+		"budget_limited": 0,
+		"carrier_triangles": 18432,
+		"cells": 9216,
+		"changed_lod": 16,
+		"chunk_tests": 1,
+		"coefficients": 256,
+		"created_batches": 0,
+		"culled_patches": 0,
+		"effective_min": 4,
+		"framebuffer": [
+			480.0,
+			320.0
+		],
+		"lod_max": 24,
+		"lod_min": 24,
+		"mixed_density_edges": 0,
+		"patch_submissions": 16,
+		"patch_tests": 16,
+		"patches": 16,
+		"planning_usec": 206,
+		"resized_batches": 16,
+		"shadow_only_patches": 0,
+		"splats": 9216,
+		"submitted_patches": 16,
+		"update_usec": 537,
+		"visible_chunks": 1,
+		"visible_patches": 16
+	},
+	"matched_carrier_time": {
+		"cpu_ms": 0.321000009775162,
+		"cpu_p90_ms": 0.356000006198883,
+		"draws": 34,
+		"gpu_ms": 0.0,
+		"gpu_p90_ms": 0.0,
+		"post_draw_hz": 769.773558278273
+	},
+	"mirror_agreement": {
+		"changed": 0,
+		"mean": 0.0
+	},
+	"normal_pixels": 11340,
+	"portable_agreement": {
+		"changed": 0,
+		"mean": 0.0
+	},
+	"resource_agreement": {
+		"changed": 0,
+		"mean": 0.0
+	},
+	"scene_agreement": {
+		"changed": 0,
+		"mean": 0.0
+	},
+	"shadow_pixels": 463,
+	"texture_bytes": 2781461,
+	"triangle_counts": {
+		"carrier_triangles": 0,
+		"coefficients": 256,
+		"patch_submissions": 16,
+		"patches": 16,
+		"reference_triangles": 18432,
+		"splats": 0
+	},
+	"triangle_time": {
+		"cpu_ms": 0.300500005483627,
+		"cpu_p90_ms": 0.449000000953674,
+		"draws": 34,
+		"gpu_ms": 0.0,
+		"gpu_p90_ms": 0.0,
+		"post_draw_hz": 883.977900552486
+	},
+	"viewport": {
+		"cpu_ms": 0.360499992966652,
+		"cpu_p90_ms": 0.546999990940094,
+		"draws": 34,
+		"gpu_ms": 0.0,
+		"gpu_p90_ms": 0.0,
+		"post_draw_hz": 541.052346814554
+	}
+}

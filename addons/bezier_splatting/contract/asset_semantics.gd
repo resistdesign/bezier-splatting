@@ -84,8 +84,10 @@ func _scene(asset: Dictionary) -> bool:
 		return false
 	var materials: Array = scene["materials"]
 	for i in materials.size():
-		if materials[i].has("baseColorTextureId") and not _dependency_kind(tables, materials[i]["baseColorTextureId"], "texture", "/scene/materials/%d/baseColorTextureId" % i):
-			return false
+		for field: String in ["baseColorTextureId", "normalTextureId"]:
+			if materials[i].has(field) and not _dependency_kind(tables, materials[i][field], "texture",
+					"/scene/materials/%d/%s" % [i, field]):
+				return false
 	var objects: Array = scene["objects"]
 	var hulls: Dictionary = {}
 	for i in objects.size():
@@ -93,6 +95,8 @@ func _scene(asset: Dictionary) -> bool:
 		var at: String = "/scene/objects/%d/geometry" % i
 		if geometry["kind"] == "heightfield":
 			if not _heightfield(geometry, tables["materials"], at):
+				return false
+			if geometry.has("terrainMaterial") and not _terrain_material(geometry.terrainMaterial, tables, at + "/terrainMaterial"):
 				return false
 		elif not _xyz_geometry(geometry, tables["materials"], at):
 			return false
@@ -157,6 +161,24 @@ func _dependencies(dependencies: Array) -> bool:
 		if paths.has(value):
 			return _reject(at, "Dependency path is already registered.")
 		paths[value] = true
+	return true
+
+
+func _terrain_material(stack: Dictionary, tables: Dictionary, at: String) -> bool:
+	if stack.has("paintTextureId") and not _dependency_kind(tables, stack.paintTextureId, "texture", at + "/paintTextureId"):
+		return false
+	for i in stack.overlays.size():
+		var layer: Dictionary = stack.overlays[i]
+		var layer_path := at + "/overlays/%d" % i
+		if not _reference(tables.materials, layer.materialId, layer_path + "/materialId", "material"):
+			return false
+		for field: String in ["elevation", "slope", "shoreBand"]:
+			if layer.has(field) and layer[field][0] > layer[field][1]:
+				return _reject(layer_path + "/" + field, "Range endpoints must be ordered.")
+		if layer.has("shoreBand") and layer.shoreBand[1] > 0 and layer.shoreBand[0] == layer.shoreBand[1]:
+			return _reject(layer_path + "/shoreBand", "The enabled shoreline band needs a nonzero fade.")
+		if layer.has("paintChannel") and not stack.has("paintTextureId"):
+			return _reject(layer_path + "/paintChannel", "A paint channel requires a paint texture dependency.")
 	return true
 
 

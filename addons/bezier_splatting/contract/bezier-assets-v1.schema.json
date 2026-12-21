@@ -110,6 +110,7 @@
         "columns": {"type":"integer","minimum":1,"maximum":128},
         "rows": {"type":"integer","minimum":1,"maximum":128},
         "materialId": {"$ref":"#/$defs/id"},
+        "terrainMaterial": {"$ref":"#/$defs/terrainMaterial"},
         "patches": {
           "type": "array",
           "items": {
@@ -124,6 +125,35 @@
         "generator": {"$ref":"#/$defs/generator"}
       },
       "required": ["kind","origin","patchSize","columns","rows","materialId","patches"],
+      "additionalProperties": false
+    },
+    "terrainMaterial": {
+      "type": "object",
+      "properties": {
+        "shorelineHeight": {"$ref":"#/$defs/component"},
+        "paintTextureId": {"$ref":"#/$defs/id"},
+        "overlays": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "properties": {
+              "materialId": {"$ref":"#/$defs/id"},
+              "elevation": {"$ref":"#/$defs/xz"},
+              "elevationFade": {"type":"number","minimum":0.001,"maximum":128},
+              "slope": {"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":2,"maxItems":2},
+              "slopeFade": {"type":"number","minimum":0.001,"maximum":1},
+              "shoreBand": {"type":"array","items":{"type":"number","minimum":0,"maximum":128},"minItems":2,"maxItems":2},
+              "paintChannel": {"enum":["r","g","b","a"]},
+              "opacity": {"type":"number","minimum":0,"maximum":1}
+            },
+            "required": ["materialId"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["overlays"],
       "additionalProperties": false
     },
     "edgeSide": {
@@ -246,7 +276,13 @@
               },
               "roughness": {"type":"number","minimum":0,"maximum":1},
               "metallic": {"type":"number","minimum":0,"maximum":1},
-              "baseColorTextureId": {"$ref":"#/$defs/id"}
+              "baseColorTextureId": {"$ref":"#/$defs/id"},
+              "normalTextureId": {"$ref":"#/$defs/id"},
+              "textureMapping": {"enum":["meters","uv"]},
+              "repeatMeters": {"type":"number","minimum":0.05,"maximum":128},
+              "uvRepeats": {"type":"array","items":{"type":"number","minimum":0.05,"maximum":128},"minItems":2,"maxItems":2},
+              "normalStrength": {"type":"number","minimum":0,"maximum":2},
+              "paper": {"type":"number","minimum":0,"maximum":1}
             },
             "required": ["id","name","baseColor","roughness","metallic"],
             "additionalProperties": false

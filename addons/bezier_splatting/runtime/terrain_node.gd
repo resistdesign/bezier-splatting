@@ -79,8 +79,24 @@ const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.g
 const Adaptive = preload("res://addons/bezier_splatting/rendering/terrain_lod.gd")
 const ViewPlan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
 const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
+const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain_material_binding.gd")
 var _batches: Node3D
 var _rebuild_pending: bool
+var _material_binding: MaterialBinding
+var _flat_color: Color
+var _flat_roughness: float
+var _flat_metallic: float
+
+@export var terrain_material: BezierTerrainMaterial:
+	set(value):
+		terrain_material = value
+		refresh_surface_material()
+
+## Explicit Godot resource bindings for portable texture dependency IDs.
+@export var texture_bindings: Dictionary[String, Texture2D]:
+	set(value):
+		texture_bindings = value
+		refresh_surface_material()
 
 @export_range(1,64) var density: int = 32:
 	set(value):
@@ -186,6 +202,7 @@ func _rebuild() -> void:
 	if is_instance_valid(_batches):
 		_batches.free()
 		_batches = null
+	_material_binding = null
 	if not is_configured():
 		return
 	var dimensions := asset.grid_dimensions()
@@ -223,6 +240,10 @@ func _rebuild() -> void:
 	batch.transform = asset.geometry_to_local(placement_id)
 	add_child(batch)
 	_batches = batch
+	_flat_color = color
+	_flat_roughness = roughness
+	_flat_metallic = metallic
+	refresh_surface_material()
 	_update_lod_options()
 	_update_diagnostics()
 	_update_scene_options()
@@ -236,6 +257,21 @@ func _update_diagnostics() -> void:
 
 func rendering_counts() -> Dictionary:
 	return _batches.counts() if is_instance_valid(_batches) else {}
+
+## Rebinds edited resources without replacing geometry or emitting terrain_changed.
+func refresh_surface_material() -> void:
+	if not is_instance_valid(_batches) or not is_configured():
+		return
+	var dimensions := Vector2(asset.grid_dimensions()) * asset.patch_size_in_source_units()
+	_material_binding = MaterialBinding.new()
+	_material_binding.prepare(asset.metadata(), texture_bindings, terrain_material,
+		not material_override is StandardMaterial3D, asset.meters_per_unit(),
+		dimensions, _flat_color, _flat_roughness, _flat_metallic)
+	_batches.material_options(_material_binding)
+
+
+func material_diagnostics() -> PackedStringArray:
+	return _material_binding.diagnostics.duplicate() if _material_binding != null else PackedStringArray()
 
 
 func _update_scene_options() -> void:
