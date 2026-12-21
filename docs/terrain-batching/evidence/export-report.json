@@ -1,0 +1,11 @@
+{
+	"default_export_agreement": {
+		"changed": 0,
+		"mean": 0.0
+	},
+	"export_agreement": {
+		"changed": 0,
+		"mean": 0.0
+	},
+	"failures": []
+}

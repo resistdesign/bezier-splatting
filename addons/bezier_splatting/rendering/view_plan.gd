@@ -29,6 +29,9 @@ var _cached_min: int = 0
 var _world_hulls: Dictionary = {}
 var _chunk_hulls: Array[AABB] = []
 
+func invalidate_bounds() -> void:
+	_cached_min = 0
+
 
 static func classify(bounds: AABB, planes: Array[Plane]) -> int:
 	var center := bounds.get_center()
@@ -95,6 +98,8 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 	var safe_min: int=mini(minimum,maxi(1,floori(sqrt(float(budget)/maxi(chart_count,1)))))
 	_prepare_bounds(local_to_world,safe_min)
 	var camera_transform:=camera.get_camera_transform()
+	var forward := -camera_transform.basis.z.normalized()
+	var abs_forward := forward.abs()
 	var orthographic: bool=camera.projection==Camera3D.PROJECTION_ORTHOGONAL
 	var near: float=camera.near
 	var focal: float=projected_scale(camera,framebuffer,1.0)* (1.0 if orthographic else maxf(1.0,near))
@@ -129,7 +134,8 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 			var candidate:=Candidate.new()
 			candidate.chart=chart
 			candidate.camera_visible=visible
-			candidate.depth=near_depth(world_bounds,camera_transform)
+			candidate.depth = forward.dot(world_bounds.get_center() - camera_transform.origin)
+			candidate.depth -= abs_forward.dot(world_bounds.size * 0.5)
 			var want: float=float(maximum)
 			if adaptive:
 				# v9's square-root projected Taylor error heuristic and safety multiplier.
@@ -152,8 +158,10 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 			else:
 				shadow_order.append(priority)
 	# Vector2 compares lexicographically in Godot. Native sort uses depth and stable index.
+	var sort_start := Time.get_ticks_usec()
 	near_order.sort()
 	shadow_order.sort()
+	var sort_usec := Time.get_ticks_usec() - sort_start
 	for priority: Vector2 in near_order:
 		candidates.append(by_index[int(priority.y)])
 	for priority: Vector2 in shadow_order:
@@ -190,4 +198,5 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 		"culled_patches":chart_count-visible_charts,"submitted_patches":candidates.size(),
 		"cells":cells,"lod_min":low if not candidates.is_empty() else 0,"lod_max":high,
 		"effective_min":effective_min,"budget_limited":limited,"changed_lod":changed,
+		"sort_usec":sort_usec,
 		"framebuffer":[framebuffer.x,framebuffer.y]}}

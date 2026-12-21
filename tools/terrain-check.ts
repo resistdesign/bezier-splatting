@@ -9,8 +9,10 @@ import type {Scene, RenderControls} from '../experiments/goldens/types.ts';
 import pins from '../spikes/native-rendering/toolchain.json' with {type:'json'};
 const root=join(import.meta.dirname,'..');
 const [binary,destination,mode]=process.argv.slice(2);
-assert(binary && destination && (!mode || ['seams', 'lighting', 'lighting-compat', 'lighting-profile', 'materials', 'materials-compat', 'materials-core'].includes(mode)),
- 'Usage: terrain:check GODOT NEW_OUTPUT [seams|lighting|lighting-compat|lighting-profile|materials|materials-compat|materials-core]');
+const modes = ['seams', 'lighting', 'lighting-compat', 'lighting-profile', 'materials',
+ 'materials-compat', 'materials-core', 'batching', 'batching-compat'];
+assert(binary && destination && (!mode || modes.includes(mode)),
+ 'Usage: terrain:check GODOT NEW_OUTPUT [' + modes.join('|') + ']');
 const engine=resolve(binary),out=resolve(destination);
 assert.equal(execFileSync(engine,['--version'],{encoding:'utf8'}).trim(),pins.godot.version);
 mkdirSync(out);
@@ -52,8 +54,9 @@ if (materials) {
  nativeRun('import-material-mipmaps', ['--headless', '--path', project, '--import', '--quit']);
 }
 if (mode === 'materials-core') process.exit(0);
-const script = mode === 'seams' ? 'res://seams.gd' : mode ? 'res://lighting.gd' : 'res://check.gd';
-const compatibility = mode === 'lighting-compat' || mode === 'materials-compat';
+const batching = mode === 'batching' || mode === 'batching-compat';
+const script = batching ? 'res://batching.gd' : mode === 'seams' ? 'res://seams.gd' : mode ? 'res://lighting.gd' : 'res://check.gd';
+const compatibility = mode?.endsWith('-compat');
 const profiling = mode === 'lighting-profile';
 nativeRun('render', ['--path', project, '--rendering-method', compatibility ? 'gl_compatibility' : 'forward_plus',
  '--rendering-driver', compatibility ? 'opengl3' : 'vulkan', '--audio-driver', 'Dummy',

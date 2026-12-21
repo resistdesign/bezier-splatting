@@ -142,4 +142,16 @@ func check_edge_updates(viewport: Viewport) -> void:
 		if continuous:
 			check(left.get_shader_parameter("edge_density")==Vector4i.ZERO,"left edge reset after transition")
 			check(right.get_shader_parameter("edge_density")==Vector4i.ZERO,"right edge reset after transition")
+		terrain.batch_submissions = true
+		terrain.update_view(camera, Vector2(480,320))
+		var batched := terrain.counts()
+		if batched.grouped:
+			check(batched.batch_submissions==1 and batched.patch_submissions==2,"equal density shares a native group")
+			check(batched.coefficient_upload_bytes==2304 and batched.instance_upload_bytes==128,"bounded initial uploads")
+			terrain.update_view(camera, Vector2(480,320))
+			var repeated := terrain.counts()
+			check(repeated.coefficient_upload_bytes==0 and repeated.instance_upload_bytes==0,"unchanged group keeps its payload")
+			terrain.surface_options(1,0)
+			terrain.update_view(camera, Vector2(480,320))
+			check(not terrain.counts().grouped and terrain.counts().batch_submissions==2,"tangent mode restores patch reference")
 		terrain.free()

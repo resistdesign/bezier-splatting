@@ -111,7 +111,7 @@ func counts() -> Dictionary:
 		"reference_triangles": cells * 2 if _triangles else 0, "patch_submissions": _count}
 
 
-static func _reference_grid(n: int) -> ArrayMesh:
+static func _reference_grid(n: int, cell_indices: PackedVector2Array = PackedVector2Array()) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var indices := PackedInt32Array()
@@ -122,7 +122,11 @@ static func _reference_grid(n: int) -> ArrayMesh:
 	for j in n:
 		for i in n:
 			var k: int = j*(n+1)+i
-			indices.append_array(PackedInt32Array([k,k+1,k+n+1,k+1,k+n+2,k+n+1]))
+			if cell_indices.is_empty():
+				indices.append_array(PackedInt32Array([k,k+1,k+n+1,k+1,k+n+2,k+n+1]))
+			else:
+				for corner in cell_indices:
+					indices.append(k + int(corner.x) + int(corner.y) * (n+1))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
