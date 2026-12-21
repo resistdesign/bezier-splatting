@@ -12,6 +12,7 @@ class PatchRecord:
 	var matrix: Projection
 	var hull: AABB
 	var second: PackedFloat64Array
+	var neighbors: Vector4i = Vector4i(-1, -1, -1, -1)
 
 var minimum: int=4
 var maximum: int=32
@@ -24,6 +25,7 @@ var _plan:=Plan.new()
 var _records: Array[PatchRecord]=[]
 var _active: Dictionary={}
 var _resolutions: Dictionary={}
+var _edge_densities: Dictionary = {}
 var _quad:=QuadMesh.new()
 var _meshes: Dictionary = {}
 var _step: float
@@ -34,6 +36,8 @@ var _exact: bool=true
 var _cells: bool
 var _normal_view: bool
 var _coverage: bool
+var _surface_mode: int
+var _seam_diagnostic: int
 var _last_view: Array=[]
 var _stats: Dictionary={}
 
@@ -59,6 +63,10 @@ func configure(grid: Grid,origin: Vector2,step: float,dimensions: Vector2i,color
 			record.hull=AABB(Vector3(0,range_y[0],0),Vector3(step,range_y[1]-range_y[0],step))
 			record.second=patch.second_bounds()
 			_records.append(record)
+	# Coordinate only represented continuous edges. Preserve authored discontinuities.
+	for index in _records.size():
+		_link_edge(grid, index, 1, 0, "u1", "u0")
+		_link_edge(grid, index, 3, 2, "v1", "v0")
 	for z in range(0,dimensions.y,CHUNK_SIZE):
 		for x in range(0,dimensions.x,CHUNK_SIZE):
 			var chunk:=Plan.Chunk.new()
@@ -76,6 +84,12 @@ func configure(grid: Grid,origin: Vector2,step: float,dimensions: Vector2i,color
 			_plan.chunks.append(chunk)
 	_plan.chart_count=_records.size()
 	return true
+
+func _link_edge(grid: Grid, index: int, side: int, opposite: int, edge: String, other_edge: String) -> void:
+	var neighbor := grid.neighbor(index, edge)
+	if neighbor >= 0 and grid.patch_at(index).edge(edge) == grid.patch_at(neighbor).edge(other_edge):
+		_records[index].neighbors[side] = neighbor
+		_records[neighbor].neighbors[opposite] = index
 
 func _process(_delta: float) -> void:
 	var camera:=get_viewport().get_camera_3d()
@@ -98,13 +112,15 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 	var wanted: Dictionary={}
 	var created: int=0
 	var resized: int=0
+	var coordinated_edges: int = 0
 	for candidate: Plan.Candidate in plan.candidates:
-		wanted[candidate.chart.index]=candidate
+		wanted[candidate.chart.index]=candidate.resolution
 	for index: int in _active.keys():
 		if not wanted.has(index):
 			_active[index].free()
 			_active.erase(index)
 			_resolutions.erase(index)
+			_edge_densities.erase(index)
 	for candidate: Plan.Candidate in plan.candidates:
 		var index:=candidate.chart.index
 		if not _active.has(index):
@@ -116,6 +132,16 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 			_resolutions[index]=candidate.resolution
 			resized+=1
 		var instance: MultiMeshInstance3D=_active[index]
+		var edge_density := Vector4i.ZERO
+		for side in 4:
+			var neighbor: int = _records[index].neighbors[side]
+			var other: int = wanted.get(neighbor, candidate.resolution)
+			if other != candidate.resolution:
+				edge_density[side] = mini(other, candidate.resolution)
+				coordinated_edges += int(side == 1 or side == 3)
+		if _edge_densities.get(index, Vector4i.ZERO) != edge_density:
+			instance.material_override.set_shader_parameter("edge_density", edge_density)
+			_edge_densities[index] = edge_density
 		instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if shadow_casters:
 			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if candidate.camera_visible else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -123,7 +149,7 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 	_stats.merge({"planning_usec":planned_usec,"update_usec":Time.get_ticks_usec()-start,
 		"created_batches":created,"resized_batches":resized,"splats":_stats.cells,
 		"carrier_triangles":_stats.cells*2,"coefficients":_records.size()*16,
-		"patch_submissions":_stats.submitted_patches})
+		"patch_submissions":_stats.submitted_patches,"mixed_density_edges":coordinated_edges})
 
 func _create(index: int,n: int) -> MultiMeshInstance3D:
 	var material:=ShaderMaterial.new()
@@ -133,6 +159,8 @@ func _create(index: int,n: int) -> MultiMeshInstance3D:
 	material.set_shader_parameter("terrain_color",_color)
 	material.set_shader_parameter("roughness",_roughness)
 	material.set_shader_parameter("metallic",_metallic)
+	material.set_shader_parameter("surface_mode", _surface_mode)
+	material.set_shader_parameter("seam_diagnostic", _seam_diagnostic)
 	var instance:=MultiMeshInstance3D.new()
 	instance.multimesh=_carrier(n)
 	instance.position=_records[index].origin
@@ -173,6 +201,13 @@ func _apply_diagnostics(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("cell_boundaries",_cells)
 	material.set_shader_parameter("normal_view",_normal_view)
 	material.set_shader_parameter("coverage_view",_coverage)
+
+func surface_options(mode: int, seam_diagnostic: int) -> void:
+	_surface_mode = mode
+	_seam_diagnostic = seam_diagnostic
+	for instance: MultiMeshInstance3D in _active.values():
+		instance.material_override.set_shader_parameter("surface_mode", mode)
+		instance.material_override.set_shader_parameter("seam_diagnostic", seam_diagnostic)
 
 func counts() -> Dictionary:
 	return _stats.duplicate()
