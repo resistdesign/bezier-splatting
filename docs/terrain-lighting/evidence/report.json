@@ -1,0 +1,461 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"api": "1.2.334",
+	"buffer_bytes": 8000748,
+	"capabilities": {
+		"analytic_fragment_normals": true,
+		"diagnostics": [],
+		"direct_light_mask": 7,
+		"directional_pcss_available": true,
+		"headless": false,
+		"light_type": "DirectionalLight3D",
+		"rendering_driver": "vulkan",
+		"rendering_method": "forward_plus",
+		"retains_off_camera_casters": true,
+		"shadow_caster_mask": 7,
+		"shadow_enabled": true,
+		"terrain_casts_shadows": true,
+		"terrain_layers": 1
+	},
+	"dry_mirror": {
+		"control_markers": {
+			"hidden": 945,
+			"submerged": 1064
+		},
+		"dry_markers": {
+			"hidden": 0,
+			"submerged": 0
+		},
+		"framebuffer": [
+			400,
+			300
+		],
+		"timing": {
+			"cpu_ms": 0.151000000536442,
+			"cpu_p90_ms": 0.194999992847443,
+			"gpu_ms": 1.19400000572205,
+			"gpu_p90_ms": 1.40799999237061,
+			"post_draw_hz": 253.710516300901,
+			"shadow_draws": 11,
+			"visible_draws": 11
+		}
+	},
+	"failures": [],
+	"framebuffer": [
+		480,
+		320
+	],
+	"off_camera": {
+		"capabilities_without_retention": {
+			"analytic_fragment_normals": true,
+			"diagnostics": [
+				"off_camera_terrain_casters_culled"
+			],
+			"direct_light_mask": 7,
+			"directional_pcss_available": true,
+			"headless": false,
+			"light_type": "DirectionalLight3D",
+			"rendering_driver": "vulkan",
+			"rendering_method": "forward_plus",
+			"retains_off_camera_casters": false,
+			"shadow_caster_mask": 1,
+			"shadow_enabled": true,
+			"terrain_casts_shadows": true,
+			"terrain_layers": 1
+		},
+		"culled": {
+			"budget_limited": 0,
+			"carrier_triangles": 3456,
+			"cells": 1728,
+			"changed_lod": 0,
+			"chunk_tests": 1,
+			"coefficients": 144,
+			"created_batches": 0,
+			"culled_patches": 6,
+			"effective_min": 12,
+			"framebuffer": [
+				480.0,
+				320.0
+			],
+			"lod_max": 24,
+			"lod_min": 24,
+			"mixed_density_edges": 0,
+			"patch_submissions": 3,
+			"patch_tests": 9,
+			"patches": 9,
+			"planning_usec": 94,
+			"resized_batches": 0,
+			"shadow_only_patches": 0,
+			"splats": 1728,
+			"submitted_patches": 3,
+			"update_usec": 276,
+			"visible_chunks": 1,
+			"visible_patches": 3
+		},
+		"receiving_pixels": 62132,
+		"retained": {
+			"budget_limited": 0,
+			"carrier_triangles": 5184,
+			"cells": 2592,
+			"changed_lod": 9,
+			"chunk_tests": 1,
+			"coefficients": 144,
+			"created_batches": 0,
+			"culled_patches": 6,
+			"effective_min": 12,
+			"framebuffer": [
+				480.0,
+				320.0
+			],
+			"lod_max": 24,
+			"lod_min": 12,
+			"mixed_density_edges": 3,
+			"patch_submissions": 9,
+			"patch_tests": 9,
+			"patches": 9,
+			"planning_usec": 137,
+			"resized_batches": 9,
+			"shadow_only_patches": 6,
+			"splats": 2592,
+			"submitted_patches": 9,
+			"update_usec": 318,
+			"visible_chunks": 1,
+			"visible_patches": 3
+		}
+	},
+	"scene": {
+		"character_on_terrain": 219,
+		"direct_mask": {
+			"background": 0,
+			"character": 0,
+			"prop": 0,
+			"terrain": 22460
+		},
+		"directional": {
+			"background": 0,
+			"character": 578,
+			"prop": 838,
+			"terrain": 22460
+		},
+		"environment": {
+			"background": 127974,
+			"character": 600,
+			"prop": 838,
+			"terrain": 22474
+		},
+		"matched_geometry": {
+			"carrier_counts": {
+				"budget_limited": 0,
+				"carrier_triangles": 10368,
+				"cells": 5184,
+				"changed_lod": 3,
+				"chunk_tests": 1,
+				"coefficients": 144,
+				"created_batches": 0,
+				"culled_patches": 0,
+				"effective_min": 12,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 24,
+				"lod_min": 24,
+				"mixed_density_edges": 0,
+				"patch_submissions": 9,
+				"patch_tests": 0,
+				"patches": 9,
+				"planning_usec": 110,
+				"resized_batches": 3,
+				"shadow_only_patches": 0,
+				"splats": 5184,
+				"submitted_patches": 9,
+				"update_usec": 213,
+				"visible_chunks": 1,
+				"visible_patches": 9
+			},
+			"carriers": {
+				"cpu_ms": 0.132500000298023,
+				"cpu_p90_ms": 0.172000005841255,
+				"gpu_ms": 1.45899999141693,
+				"gpu_p90_ms": 1.70799994468689,
+				"post_draw_hz": 494.824955671931,
+				"shadow_draws": 11,
+				"visible_draws": 11
+			},
+			"mean_rgb_difference": 0.000486111111111111,
+			"triangle_counts": {
+				"carrier_triangles": 0,
+				"coefficients": 144,
+				"patch_submissions": 9,
+				"patches": 9,
+				"reference_triangles": 10368,
+				"splats": 0
+			},
+			"triangles": {
+				"cpu_ms": 0.090999998152256,
+				"cpu_p90_ms": 0.0979999974370003,
+				"gpu_ms": 1.09549999237061,
+				"gpu_p90_ms": 1.19500005245209,
+				"post_draw_hz": 826.787928896238,
+				"shadow_draws": 11,
+				"visible_draws": 11
+			}
+		},
+		"motion_frames": [
+			{
+				"budget_limited": 0,
+				"carrier_triangles": 8448,
+				"cells": 4224,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 144,
+				"created_batches": 0,
+				"culled_patches": 0,
+				"effective_min": 12,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 24,
+				"lod_min": 16,
+				"mixed_density_edges": 3,
+				"patch_submissions": 9,
+				"patch_tests": 0,
+				"patches": 9,
+				"planning_usec": 100,
+				"resized_batches": 0,
+				"shadow_only_patches": 0,
+				"splats": 4224,
+				"submitted_patches": 9,
+				"update_usec": 150,
+				"visible_chunks": 1,
+				"visible_patches": 9
+			},
+			{
+				"budget_limited": 0,
+				"carrier_triangles": 8448,
+				"cells": 4224,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 144,
+				"created_batches": 0,
+				"culled_patches": 0,
+				"effective_min": 12,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 24,
+				"lod_min": 16,
+				"mixed_density_edges": 3,
+				"patch_submissions": 9,
+				"patch_tests": 9,
+				"patches": 9,
+				"planning_usec": 128,
+				"resized_batches": 0,
+				"shadow_only_patches": 0,
+				"splats": 4224,
+				"submitted_patches": 9,
+				"update_usec": 176,
+				"visible_chunks": 1,
+				"visible_patches": 9
+			},
+			{
+				"budget_limited": 0,
+				"carrier_triangles": 8448,
+				"cells": 4224,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 144,
+				"created_batches": 0,
+				"culled_patches": 0,
+				"effective_min": 12,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 24,
+				"lod_min": 16,
+				"mixed_density_edges": 3,
+				"patch_submissions": 9,
+				"patch_tests": 9,
+				"patches": 9,
+				"planning_usec": 136,
+				"resized_batches": 0,
+				"shadow_only_patches": 0,
+				"splats": 4224,
+				"submitted_patches": 9,
+				"update_usec": 190,
+				"visible_chunks": 1,
+				"visible_patches": 9
+			},
+			{
+				"budget_limited": 0,
+				"carrier_triangles": 8448,
+				"cells": 4224,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 144,
+				"created_batches": 0,
+				"culled_patches": 0,
+				"effective_min": 12,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 24,
+				"lod_min": 16,
+				"mixed_density_edges": 3,
+				"patch_submissions": 9,
+				"patch_tests": 9,
+				"patches": 9,
+				"planning_usec": 165,
+				"resized_batches": 0,
+				"shadow_only_patches": 0,
+				"splats": 4224,
+				"submitted_patches": 9,
+				"update_usec": 222,
+				"visible_chunks": 1,
+				"visible_patches": 9
+			},
+			{
+				"budget_limited": 0,
+				"carrier_triangles": 8448,
+				"cells": 4224,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 144,
+				"created_batches": 0,
+				"culled_patches": 0,
+				"effective_min": 12,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 24,
+				"lod_min": 16,
+				"mixed_density_edges": 3,
+				"patch_submissions": 9,
+				"patch_tests": 9,
+				"patches": 9,
+				"planning_usec": 177,
+				"resized_batches": 0,
+				"shadow_only_patches": 0,
+				"splats": 4224,
+				"submitted_patches": 9,
+				"update_usec": 231,
+				"visible_chunks": 1,
+				"visible_patches": 9
+			}
+		],
+		"moved_occlusion": {
+			"character": {
+				"mesh_front": 811,
+				"terrain_front": 47
+			},
+			"prop": {
+				"mesh_front": 943,
+				"terrain_front": 191
+			}
+		},
+		"moved_pixels": {
+			"background": 27171,
+			"character": 600,
+			"prop": 467,
+			"terrain": 4530
+		},
+		"occlusion": {
+			"character": {
+				"mesh_front": 600,
+				"terrain_front": 36
+			},
+			"prop": {
+				"mesh_front": 838,
+				"terrain_front": 219
+			}
+		},
+		"prop_on_terrain": 142,
+		"sun_motion": {
+			"background": 0,
+			"character": 576,
+			"prop": 838,
+			"terrain": 22287
+		},
+		"terrain": {
+			"budget_limited": 0,
+			"carrier_triangles": 8448,
+			"cells": 4224,
+			"changed_lod": 0,
+			"chunk_tests": 1,
+			"coefficients": 144,
+			"created_batches": 9,
+			"culled_patches": 0,
+			"effective_min": 12,
+			"framebuffer": [
+				480.0,
+				320.0
+			],
+			"lod_max": 24,
+			"lod_min": 16,
+			"mixed_density_edges": 3,
+			"patch_submissions": 9,
+			"patch_tests": 0,
+			"patches": 9,
+			"planning_usec": 169,
+			"resized_batches": 0,
+			"shadow_only_patches": 0,
+			"splats": 4224,
+			"submitted_patches": 9,
+			"update_usec": 25980,
+			"visible_chunks": 1,
+			"visible_patches": 9
+		},
+		"terrain_on_character": 216,
+		"terrain_on_prop": 233,
+		"timings": {
+			"ambient": {
+				"cpu_ms": 0.106499999761581,
+				"cpu_p90_ms": 0.158000007271767,
+				"gpu_ms": 0.65200001001358,
+				"gpu_p90_ms": 0.825999975204468,
+				"post_draw_hz": 517.709996117175,
+				"shadow_draws": 0,
+				"visible_draws": 11
+			},
+			"direct": {
+				"cpu_ms": 0.0954999998211861,
+				"cpu_p90_ms": 0.104999996721745,
+				"gpu_ms": 0.767500013113022,
+				"gpu_p90_ms": 0.814000010490417,
+				"post_draw_hz": 565.264496679071,
+				"shadow_draws": 0,
+				"visible_draws": 11
+			},
+			"shadowed": {
+				"cpu_ms": 0.153999999165535,
+				"cpu_p90_ms": 0.171000003814697,
+				"gpu_ms": 1.43599998950958,
+				"gpu_p90_ms": 2.30599999427795,
+				"post_draw_hz": 91.129320099331,
+				"shadow_draws": 11,
+				"visible_draws": 11
+			}
+		}
+	},
+	"soft_shadow_request": {
+		"analytic_fragment_normals": true,
+		"diagnostics": [],
+		"direct_light_mask": 7,
+		"directional_pcss_available": true,
+		"headless": false,
+		"light_type": "DirectionalLight3D",
+		"rendering_driver": "vulkan",
+		"rendering_method": "forward_plus",
+		"retains_off_camera_casters": true,
+		"shadow_caster_mask": 7,
+		"shadow_enabled": true,
+		"terrain_casts_shadows": true,
+		"terrain_layers": 1
+	},
+	"texture_bytes": 112515840
+}

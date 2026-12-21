@@ -9,7 +9,8 @@ import type {Scene, RenderControls} from '../experiments/goldens/types.ts';
 import pins from '../spikes/native-rendering/toolchain.json' with {type:'json'};
 const root=join(import.meta.dirname,'..');
 const [binary,destination,mode]=process.argv.slice(2);
-assert(binary&&destination&&(!mode||mode==='seams'),'Usage: terrain:check GODOT NEW_OUTPUT [seams]');
+assert(binary && destination && (!mode || ['seams', 'lighting', 'lighting-compat', 'lighting-profile'].includes(mode)),
+ 'Usage: terrain:check GODOT NEW_OUTPUT [seams|lighting|lighting-compat|lighting-profile]');
 const engine=resolve(binary),out=resolve(destination);
 assert.equal(execFileSync(engine,['--version'],{encoding:'utf8'}).trim(),pins.godot.version);
 mkdirSync(out);
@@ -24,17 +25,25 @@ function nativeRun(name: string, args: string[]): void {
 const project=join(out,'project');
 cpSync(join(root,'tests/terrain'),project,{recursive:true});
 cpSync(join(root,'addons'),join(project,'addons'),{recursive:true});
-if (mode !== 'seams') {
+if (!mode) {
  const legacy=join(out,'legacy');
  execFileSync(process.execPath,[join(root,'experiments/goldens/run.ts'),'fixtures',legacy],{stdio:'inherit'});
  cpSync(join(legacy,'original-basin.json'),join(project,'original-basin.json'));
 }
 nativeRun('import',['--headless','--path',project,'--import','--quit']);
-const script = mode === 'seams' ? 'res://seams.gd' : 'res://check.gd';
-nativeRun('render',['--path',project,'--rendering-method','forward_plus','--rendering-driver','vulkan','--audio-driver','Dummy','--script',script,'--',out]);
+const script = mode === 'seams' ? 'res://seams.gd' : mode ? 'res://lighting.gd' : 'res://check.gd';
+const compatibility = mode === 'lighting-compat';
+const profiling = mode === 'lighting-profile';
+nativeRun('render', ['--path', project, '--rendering-method', compatibility ? 'gl_compatibility' : 'forward_plus',
+ '--rendering-driver', compatibility ? 'opengl3' : 'vulkan', '--audio-driver', 'Dummy',
+ ...(profiling ? ['--gpu-profile'] : []), '--script', script, '--', out, ...(profiling ? ['profile'] : [])]);
 const report=JSON.parse(readFileSync(join(out,'report.json'),'utf8'));
 assert.deepEqual(report.failures,[]);
-if(mode!=='seams'&&process.env.CHROME){
+if (profiling) {
+ const profile = readFileSync(join(out, 'render.log'), 'utf8');
+ assert.match(profile, /BEGIN LIGHTING PROFILE shadowed[\s\S]+Render Directional\/SpotLight Shadows:/);
+}
+if(!mode&&process.env.CHROME){
  const scene=scenes.scenes[0] as unknown as Scene;
  const controls:RenderControls={...scenes.renderControls,mode:'adaptive',adaptive:false,cull:false,water:false,reflection:false,shadows:false,caustics:false,waveShadows:false,underwater:false,waterTint:false,fastNormals:false};
  const result=browser(scene,controls,[480,320],false);

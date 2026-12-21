@@ -78,6 +78,7 @@ func _invalidate() -> void:
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
 const Adaptive = preload("res://addons/bezier_splatting/rendering/terrain_lod.gd")
 const ViewPlan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
 var _batches: Node3D
 var _rebuild_pending: bool
 
@@ -144,6 +145,16 @@ var _rebuild_pending: bool
 	set(value):
 		preserve_shadow_casters = value
 		_update_lod_options()
+
+@export_flags_3d_render var render_layers: int = 1:
+	set(value):
+		render_layers = value & NativeScene.ALL_RENDER_LAYERS
+		_update_scene_options()
+
+@export var cast_shadows: bool = true:
+	set(value):
+		cast_shadows = value
+		_update_scene_options()
 
 @export_range(1,ViewPlan.MAX_CELLS) var cell_budget: int = ViewPlan.MAX_CELLS:
 	set(value):
@@ -214,6 +225,7 @@ func _rebuild() -> void:
 	_batches = batch
 	_update_lod_options()
 	_update_diagnostics()
+	_update_scene_options()
 
 
 func _update_diagnostics() -> void:
@@ -224,3 +236,21 @@ func _update_diagnostics() -> void:
 
 func rendering_counts() -> Dictionary:
 	return _batches.counts() if is_instance_valid(_batches) else {}
+
+
+func _update_scene_options() -> void:
+	if is_instance_valid(_batches):
+		_batches.scene_options(render_layers, cast_shadows)
+
+
+func lighting_diagnostics(light: Light3D = null) -> Dictionary:
+	var result := NativeScene.lighting_capabilities(light)
+	result.merge({"terrain_layers":render_layers, "terrain_casts_shadows":cast_shadows,
+		"analytic_fragment_normals":exact_normals,
+		"retains_off_camera_casters":cast_shadows and (not adaptive_lod or reference_triangles
+			or not view_culling or preserve_shadow_casters)})
+	if cast_shadows and adaptive_lod and not reference_triangles and view_culling and not preserve_shadow_casters:
+		var notes: PackedStringArray = result.diagnostics
+		notes.append("off_camera_terrain_casters_culled")
+		result.diagnostics = notes
+	return result

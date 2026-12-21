@@ -23,6 +23,26 @@ func _verify() -> void:
 		push_error("Workbench did not mount the GGX toolbar and the shared native preview")
 		quit(1)
 		return
+	var sun := terrain.get_node("Sun") as DirectionalLight3D
+	var prop := terrain.get_node("Prop") as MeshInstance3D
+	if not sun.shadow_enabled or sun.shadow_caster_mask != 3 or prop.layers != 2:
+		push_error("Workbench preview did not mount the shared native light, shadow and prop layers")
+		quit(1)
+		return
+	var args := OS.get_cmdline_user_args()
+	var capture := args.find("--capture")
+	if capture >= 0:
+		if capture + 1 >= args.size() or DisplayServer.get_name() == "headless":
+			push_error("Preview capture needs a graphical run and an output PNG path")
+			quit(1)
+			return
+		for i in 8:
+			await RenderingServer.frame_post_draw
+		var view := preview.get_node("Viewport") as SubViewport
+		if view.get_texture().get_image().save_png(args[capture + 1]) != OK:
+			push_error("Could not save workbench viewport capture")
+			quit(1)
+			return
 	toggle.emit_signal("pressed")
 	if preview.visible:
 		push_error("Workbench button failed to toggle the preview")
