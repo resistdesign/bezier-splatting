@@ -1,0 +1,105 @@
+extends SceneTree
+const Plan=preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const LOD=preload("res://addons/bezier_splatting/rendering/terrain_lod.gd")
+const Job=preload("res://addons/bezier_splatting/generation/landscape_job.gd")
+const Grid=preload("res://addons/bezier_splatting/geometry/heightfield.gd")
+const Scalar=preload("res://addons/bezier_splatting/geometry/bicubic.gd")
+var failures: Array[String]=[]
+var report: Dictionary={}
+var witnesses: int=0
+var camera: Camera3D
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool,message: String) -> void:
+	if not ok:
+		failures.append(message)
+
+func run() -> void:
+	var viewport:=SubViewport.new()
+	viewport.size=Vector2i(480,320)
+	viewport.own_world_3d=true
+	root.add_child(viewport)
+	camera=Camera3D.new()
+	camera.near=0.2
+	camera.far=1000
+	camera.fov=55
+	viewport.add_child(camera)
+	camera.current=true
+	await process_frame
+	var cases: Array[Dictionary]=[]
+	for size: int in Job.WORLD_SIZES:
+		var n: int=96 if size==384 else 12
+		var job:=Job.new(Job.VERSION,{"preset":"ridges","seed":312,"relief":2.0,
+			"scale":0.55,"detail":1.0,"size":size,"grid":n},"grass")
+		job.advance(1000)
+		var grid: Grid=Grid.create(job.geometry())
+		var terrain:=LOD.new()
+		check(terrain.configure(grid,Vector2(-size/2.0,-size/2.0),float(size)/n,Vector2i(n,n),Color.WHITE,1,0),"configure")
+		var planner:=terrain._plan
+		# A nonuniform reflected basis, shear, and a translation exercise transformed hulls.
+		var transform:=Transform3D(Basis(Vector3(-0.8,0,0.1),Vector3(0.1,1.2,0),Vector3(0.2,0,0.9)),Vector3(3,1,2))
+		var budget:=n*n*4
+		var constrained:=planner.plan(camera,transform,Vector2(480,320),4,32,0.35,true,false,false,budget)
+		check(constrained.stats.cells==budget and constrained.stats.effective_min==2,"budget reduces minimum uniformly")
+		check(constrained.stats.submitted_patches==n*n,"minimum retains every chart")
+		for projection: int in [Camera3D.PROJECTION_PERSPECTIVE,Camera3D.PROJECTION_ORTHOGONAL]:
+			camera.projection=projection
+			camera.size=18
+			camera.position=Vector3(4,7,10)
+			camera.look_at(Vector3(-3,0,-6))
+			var size_px:=Vector2(480,320)
+			var plan:=planner.plan(camera,transform,size_px,4,32,0.35,true,true,false,Plan.MAX_CELLS)
+			var visible: Dictionary={}
+			var last: float=-INF
+			for entry: Plan.Candidate in plan.candidates:
+				visible[entry.chart.index]=true
+				check(entry.depth>=last-0.0001,"near ordering")
+				last=entry.depth
+				check(entry.resolution>=4 and entry.resolution<=32,"density range")
+			check(plan.stats.cells<=Plan.MAX_CELLS,"budget")
+			# Test a representative actual surface point and every tangent corner at n=4
+			# for each rejected chart. Any point inside all six planes would expose a false cull.
+			var planes:=camera.get_frustum()
+			for index in n*n:
+				if visible.has(index):
+					continue
+				var patch: Scalar=grid.patch_at(index)
+				var origin:=terrain._records[index].origin
+				var step: float=float(size)/n
+				for center: Vector2 in [Vector2(0.125,0.125),Vector2(0.875,0.875),Vector2(0.375,0.625)]:
+					var jet:=patch.evaluate(center.x,center.y)
+					for corner: Vector2 in [Vector2(-1,-1),Vector2(-1,1),Vector2(1,-1),Vector2(1,1)]:
+						var uv: Vector2=(center+corner*0.2).clamp(Vector2.ZERO,Vector2.ONE)
+						var height: float=jet.value+jet.du*(uv.x-center.x)+jet.dv*(uv.y-center.y)
+						if uv.x==0 or uv.x==1 or uv.y==0 or uv.y==1:
+							height=patch.evaluate(uv.x,uv.y).value
+						var point: Vector3=transform*(origin+Vector3(uv.x*step,height,uv.y*step))
+						var inside: bool=true
+						for plane: Plane in planes:
+							if plane.distance_to(point)>0.0001:
+								inside=false
+								break
+						check(not inside,"rejected carrier vertex inside frustum")
+						witnesses+=1
+			var repeated:=planner.plan(camera,transform,size_px,4,32,0.35,true,true,false,Plan.MAX_CELLS)
+			check(repeated.stats.changed_lod==0,"stationary hysteresis")
+			cases.append({"size":size,"grid":n,"projection":projection,"visible":plan.stats.visible_patches,"cells":plan.stats.cells})
+		terrain.free()
+	# Simple synthetic near-plane and exact side-plane witnesses.
+	camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+	camera.position=Vector3.ZERO
+	camera.rotation=Vector3.ZERO
+	var planes:=camera.get_frustum()
+	check(not Plan.outside(AABB(Vector3(-0.1,-0.1,-0.3),Vector3(0.2,0.2,0.2)),planes),"near-plane intersection")
+	check(Plan.outside(AABB(Vector3(100,100,-2),Vector3.ONE),planes),"outside plane")
+	var low:=Plan.projected_scale(camera,Vector2(480,320),10)
+	var high:=Plan.projected_scale(camera,Vector2(960,640),10)
+	check(is_equal_approx(high,low*2),"framebuffer sensitivity")
+	report={"cases":cases,"rejected_carrier_vertices":witnesses,"failures":failures}
+	var file:=FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
+	file.store_string(JSON.stringify(report,"\t"))
+	file.close()
+	print(JSON.stringify(report))
+	quit(0 if failures.is_empty() else 1)

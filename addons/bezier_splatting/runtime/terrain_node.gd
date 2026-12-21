@@ -76,13 +76,18 @@ func _invalidate() -> void:
 
 
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
-var _batches: Batches
+const Adaptive = preload("res://addons/bezier_splatting/rendering/terrain_lod.gd")
+const ViewPlan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+var _batches: Node3D
 var _rebuild_pending: bool
 
 @export_range(1,64) var density: int = 32:
 	set(value):
 		density = clampi(value,1,64)
-		_schedule_rebuild()
+		if _batches is Adaptive:
+			_update_lod_options()
+		else:
+			_schedule_rebuild()
 
 @export var exact_normals: bool = true:
 	set(value):
@@ -98,6 +103,53 @@ var _rebuild_pending: bool
 	set(value):
 		reference_triangles = value
 		_schedule_rebuild()
+
+
+@export var adaptive_lod: bool = false:
+	set(value):
+		adaptive_lod = value
+		_schedule_rebuild()
+
+@export var projected_lod: bool = true:
+	set(value):
+		projected_lod = value
+		_update_lod_options()
+
+@export var view_culling: bool = true:
+	set(value):
+		view_culling = value
+		_update_lod_options()
+
+@export_range(1,64) var minimum_density: int = 4:
+	set(value):
+		minimum_density = clampi(value,1,64)
+		_update_lod_options()
+
+@export_range(0.01,8.0,0.01) var pixel_error: float = 0.35:
+	set(value):
+		pixel_error = maxf(value,0.01)
+		_update_lod_options()
+
+@export var preserve_shadow_casters: bool = false:
+	set(value):
+		preserve_shadow_casters = value
+		_update_lod_options()
+
+@export_range(1,ViewPlan.MAX_CELLS) var cell_budget: int = ViewPlan.MAX_CELLS:
+	set(value):
+		cell_budget = clampi(value,1,ViewPlan.MAX_CELLS)
+		_update_lod_options()
+
+
+func _update_lod_options() -> void:
+	if _batches is Adaptive and is_instance_valid(_batches):
+		_batches.minimum = mini(minimum_density,density)
+		_batches.maximum = density
+		_batches.pixel_error = pixel_error
+		_batches.cull = view_culling
+		_batches.adaptive = projected_lod
+		_batches.shadow_casters = preserve_shadow_casters
+		_batches.budget = cell_budget
 
 
 func _schedule_rebuild() -> void:
@@ -116,7 +168,7 @@ func _rebuild() -> void:
 	if not is_configured():
 		return
 	var dimensions := asset.grid_dimensions()
-	if dimensions.x * dimensions.y * density * density > Batches.MAX_CELLS:
+	if (not adaptive_lod or reference_triangles) and dimensions.x * dimensions.y * density * density > Batches.MAX_CELLS:
 		push_warning("Terrain fixed-density cell budget exceeded. Reduce density.")
 		return
 	var bounds := asset.bounds_in_source_units()
@@ -136,14 +188,21 @@ func _rebuild() -> void:
 		color = standard.albedo_color
 		roughness = standard.roughness
 		metallic = standard.metallic
-	var batch := Batches.new()
-	if not batch.configure(asset.create_evaluator(),Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),
-			dimensions,density,color,roughness,metallic,reference_triangles):
+	var batch: Node3D
+	var ok: bool
+	if adaptive_lod and not reference_triangles:
+		batch = Adaptive.new()
+		ok = batch.configure(asset.create_evaluator(),Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),dimensions,color,roughness,metallic)
+	else:
+		batch = Batches.new()
+		ok = batch.configure(asset.create_evaluator(),Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),dimensions,density,color,roughness,metallic,reference_triangles)
+	if not ok:
 		batch.free()
 		return
 	batch.transform = asset.geometry_to_local(placement_id)
 	add_child(batch)
 	_batches = batch
+	_update_lod_options()
 	_update_diagnostics()
 
 

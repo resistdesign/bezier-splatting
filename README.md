@@ -18,6 +18,7 @@ The editor will be a desktop Godot export built with [Estragon](https://github.c
 - [Deterministic native landscape generation](docs/landscape/README.md)
 - [Installable terrain addon and import workflow](docs/addon/README.md)
 - [Native fixed-density terrain splatting](docs/terrain-rendering/README.md)
+- [Camera-adaptive terrain LOD and culling](docs/terrain-lod/README.md)
 
 The production stack is native Godot with typed GDScript and shaders, and Estragon/Gogo/GGX for the standalone editor. Rust acceleration is conditional on measured benefit and owner approval. Contributor verification uses TypeScript ESM, Node 24.16.0 and Yarn 1.22.22. Follow the [native build guide](docs/build/README.md) for routine headless verification. The [golden guide](docs/goldens/README.md#current-contributor-workflow) covers browser and native EGL reproduction from a full checkout.
 
