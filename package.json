@@ -16,7 +16,8 @@
     "golden:compare": "node experiments/goldens/run.ts compare",
     "native:spike": "node tools/native-spike.ts",
     "asset:check": "node tools/asset-format.ts",
-    "geometry:check": "node tools/geometry-check.ts"
+    "geometry:check": "node tools/geometry-check.ts",
+    "general:check": "node tools/general-surface.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

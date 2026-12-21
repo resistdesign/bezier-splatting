@@ -1,0 +1,11 @@
+config_version=5
+[application]
+config/name="General Bézier surface proof"
+run/main_scene="res://proof.tscn"
+[display]
+window/size/viewport_width=800
+window/size/viewport_height=600
+window/vsync/vsync_mode=0
+[rendering]
+renderer/rendering_method="forward_plus"
+lights_and_shadows/directional_shadow/size=1024
