@@ -45,6 +45,11 @@ jobs:
           yarn native:projects check "$cache/Godot_v4.7-stable_linux.x86_64" \
             "$cache/estragon-0.1.0-beta.70.zip" "$BEZIER_EVIDENCE/checks" \
             2>&1 | tee "$BEZIER_EVIDENCE/check.log"
+      - name: Addon resource import and scene round trip
+        run: |
+          yarn addon:check "$BEZIER_EVIDENCE/toolchain/Godot_v4.7-stable_linux.x86_64" \
+            "$BEZIER_EVIDENCE/checks" "$BEZIER_EVIDENCE/addon" \
+            2>&1 | tee "$BEZIER_EVIDENCE/addon-check.log"
       - name: Upload headless logs and reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -57,3 +62,4 @@ jobs:
             ${{ runner.temp }}/bezier-evidence/checks/schema/results/native-results.json
             ${{ runner.temp }}/bezier-evidence/checks/schema/results/roundtrip-hashes.json
             ${{ runner.temp }}/bezier-evidence/checks/geometry/report.json
+            ${{ runner.temp }}/bezier-evidence/addon/report.json

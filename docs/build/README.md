@@ -1,6 +1,6 @@
 # Native development, smoke tests and local packages
 
-The modeler and terrain example are separate Godot projects. The build stages the same addon into each. The modeler mounts the shared native terrain scene in an Estragon Gogo/GGX viewport. The example starts the same scene directly in an ordinary Godot project. Both are foundation projects. Installable resources and import UX are scoped to #8, production terrain rendering to #9, and the modelling workbench to #24.
+The modeler and terrain example are separate Godot projects. The build stages the same addon into each. The modeler mounts the shared native terrain scene in an Estragon Gogo/GGX viewport. The example starts the same scene directly in an ordinary Godot project. Both are foundation projects. The [terrain addon guide](../addon/README.md) covers native resources and import. Production terrain rendering is scoped to #9 and the modelling workbench to #24.
 
 | Location | Contents |
 | --- | --- |
