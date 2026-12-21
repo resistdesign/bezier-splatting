@@ -4,8 +4,14 @@ extends Node3D
 ## A scene-owned terrain instance. Geometry consumers subscribe to terrain_changed.
 
 const Asset = preload("res://addons/bezier_splatting/runtime/terrain_asset.gd")
+const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
+const Queries = preload("res://addons/bezier_splatting/geometry/terrain_queries.gd")
+const Collider = preload("res://addons/bezier_splatting/physics/terrain_collider.gd")
 
 signal terrain_changed
+var _query_grid: Grid
+var _collision: Collider
+var _collision_pending: bool
 
 @export var asset: Asset:
 	set(value):
@@ -29,17 +35,22 @@ signal terrain_changed
 		if material_override == value:
 			return
 		material_override = value
-		_invalidate()
+		_schedule_rebuild()
 
 
 func _enter_tree() -> void:
 	_connect()
 	_schedule_rebuild()
+	set_notify_transform(true)
+	_schedule_collision()
 
 
 func _exit_tree() -> void:
 	_disconnect()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		_schedule_collision()
 
 func is_configured() -> bool:
 	return asset != null and asset.has_placement(placement_id)
@@ -70,9 +81,122 @@ func _disconnect() -> void:
 
 
 func _invalidate() -> void:
+	_query_grid = null
 	update_configuration_warnings()
 	terrain_changed.emit()
 	_schedule_rebuild()
+	_schedule_collision()
+
+
+@export_group("Terrain Collision")
+@export var collision_enabled: bool = false:
+	set(value):
+		collision_enabled = value
+		_schedule_collision()
+
+## Maximum interval along either transformed chart-plane axis, in metres.
+@export_range(0.025, 128.0, 0.025) var collision_spacing: float = 0.5:
+	set(value):
+		collision_spacing = value
+		_schedule_collision()
+
+@export_flags_3d_physics var collision_layer: int = 1:
+	set(value):
+		collision_layer = value
+		_schedule_collision()
+
+@export_flags_3d_physics var collision_mask: int = 1:
+	set(value):
+		collision_mask = value
+		_schedule_collision()
+
+@export_group("")
+
+func _schedule_collision() -> void:
+	if (not is_inside_tree() or Engine.is_editor_hint() or _collision_pending
+			or (not collision_enabled and not is_instance_valid(_collision))):
+		return
+	_collision_pending = true
+	_request_collision.call_deferred()
+
+
+func _request_collision() -> void:
+	_collision_pending = false
+	if not is_inside_tree():
+		return
+	if not is_instance_valid(_collision):
+		if not collision_enabled:
+			return
+		_collision = Collider.new()
+		_collision.name = "TerrainCollision"
+		add_child(_collision)
+	var grid := _evaluator() if collision_enabled else null
+	_collision.request(grid, geometry_to_world(), collision_spacing, collision_layer, collision_mask)
+
+
+func collision_stats() -> Dictionary:
+	return _collision.stats() if is_instance_valid(_collision) else {"status":"disabled", "chunks":0, "revision":0}
+
+
+func _evaluator() -> Grid:
+	if not is_configured():
+		return null
+	if _query_grid == null:
+		_query_grid = asset.create_evaluator()
+	return _query_grid
+
+
+## Membership in the closed X/Z domain in authored source units.
+func contains_geometry(x: float, z: float) -> bool:
+	if not is_configured() or not is_finite(x) or not is_finite(z):
+		return false
+	var bounds := asset.bounds_in_source_units()
+	return x >= bounds[0] and x <= bounds[3] and z >= bounds[2] and z <= bounds[5]
+
+
+## Sample authored X/Z, returning a world position and inverse-transpose normal.
+func sample_geometry(x: float, z: float) -> Queries.Hit:
+	if not is_inside_tree() or not contains_geometry(x, z):
+		return null
+	return Queries.point(_evaluator(), geometry_to_world(), x, z)
+
+
+## Project a world point along terrain-local Y onto the authored surface.
+func sample_world(world_point: Vector3) -> Queries.Hit:
+	if not is_inside_tree() or not is_configured() or not world_point.is_finite():
+		return null
+	var transform := geometry_to_world()
+	if not Queries.transform_supported(transform):
+		return null
+	var local := transform.affine_inverse() * world_point
+	return Queries.point(_evaluator(), transform, local.x, local.z)
+
+
+## The topmost intersection of a world-Y column, including tilted placements.
+func sample_world_column(x: float, z: float) -> Queries.Hit:
+	if not is_inside_tree() or not is_configured() or not is_finite(x) or not is_finite(z):
+		return null
+	var transform := geometry_to_world()
+	if not Queries.transform_supported(transform):
+		return null
+	var bounds := asset.bounds_in_source_units()
+	var lo := Vector3(bounds[0], bounds[1], bounds[2])
+	var hi := Vector3(bounds[3], bounds[4], bounds[5])
+	var hull := transform * AABB(lo, hi-lo)
+	var margin := maxf(1.0, hull.size.y * 1e-5)
+	return intersect_segment(Vector3(x, hull.end.y+margin, z), Vector3(x, hull.position.y-margin, z))
+
+
+func intersect_segment(start: Vector3, end: Vector3) -> Queries.Hit:
+	if not is_inside_tree() or not is_configured():
+		return null
+	return Queries.segment(_evaluator(), geometry_to_world(), start, end)
+
+
+func intersect_ray(origin: Vector3, direction: Vector3, max_distance: float) -> Queries.Hit:
+	if not direction.is_finite() or direction.is_zero_approx() or not is_finite(max_distance) or max_distance <= 0:
+		return null
+	return intersect_segment(origin, origin+direction.normalized()*max_distance)
 
 
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
@@ -228,12 +352,13 @@ func _rebuild() -> void:
 		metallic = standard.metallic
 	var batch: Node3D
 	var ok: bool
+	var evaluator := _evaluator()
 	if adaptive_lod and not reference_triangles:
 		batch = Adaptive.new()
-		ok = batch.configure(asset.create_evaluator(),Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),dimensions,color,roughness,metallic)
+		ok = batch.configure(evaluator,Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),dimensions,color,roughness,metallic)
 	else:
 		batch = Batches.new()
-		ok = batch.configure(asset.create_evaluator(),Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),dimensions,density,color,roughness,metallic,reference_triangles)
+		ok = batch.configure(evaluator,Vector2(bounds[0],bounds[2]),asset.patch_size_in_source_units(),dimensions,density,color,roughness,metallic,reference_triangles)
 	if not ok:
 		batch.free()
 		return

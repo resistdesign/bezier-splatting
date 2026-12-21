@@ -1,0 +1,185 @@
+{
+	"cliff": {
+		"0.25": {
+			"max_analytic_residual": 0.0,
+			"max_height": 0.0367321968078613,
+			"max_slope": 9.17264726265814,
+			"misses": 0,
+			"proxy": {
+				"chunks": 4,
+				"face_vertex_bytes": 294912,
+				"rebuilt_chunks": 4,
+				"removed_chunks": 0,
+				"revision": 3,
+				"status": "ready",
+				"subdivisions": "(8, 8)",
+				"triangles": 8192,
+				"update_usec": 24072,
+				"world_spacing": "(0.25, 0.25)"
+			},
+			"rms_height": 0.00736180297338656,
+			"rms_slope": 1.13441245947693,
+			"samples": 803
+		},
+		"0.5": {
+			"max_analytic_residual": 0.0,
+			"max_height": 0.120375514030457,
+			"max_slope": 14.9307450256425,
+			"misses": 0,
+			"proxy": {
+				"chunks": 4,
+				"face_vertex_bytes": 73728,
+				"rebuilt_chunks": 4,
+				"removed_chunks": 0,
+				"revision": 2,
+				"status": "ready",
+				"subdivisions": "(4, 4)",
+				"triangles": 2048,
+				"update_usec": 7397,
+				"world_spacing": "(0.5, 0.5)"
+			},
+			"rms_height": 0.0254322784427829,
+			"rms_slope": 2.59901170783686,
+			"samples": 803
+		},
+		"1.0": {
+			"max_analytic_residual": 0.0,
+			"max_height": 0.348965346813202,
+			"max_slope": 27.6194013853416,
+			"misses": 0,
+			"proxy": {
+				"chunks": 4,
+				"face_vertex_bytes": 18432,
+				"rebuilt_chunks": 4,
+				"removed_chunks": 0,
+				"revision": 1,
+				"status": "ready",
+				"subdivisions": "(2, 2)",
+				"triangles": 512,
+				"update_usec": 2815,
+				"world_spacing": "(1.0, 1.0)"
+			},
+			"rms_height": 0.0897116565008919,
+			"rms_slope": 4.45693802619997,
+			"samples": 803
+		}
+	},
+	"cliff_crossing_x": -1.00056064128876,
+	"edit": {
+		"disabled": {
+			"chunks": 0,
+			"revision": 3,
+			"status": "disabled"
+		},
+		"initial": {
+			"chunks": 4,
+			"face_vertex_bytes": 73728,
+			"rebuilt_chunks": 4,
+			"removed_chunks": 0,
+			"revision": 1,
+			"status": "ready",
+			"subdivisions": "(4, 4)",
+			"triangles": 2048,
+			"update_usec": 9001,
+			"world_spacing": "(0.5, 0.5)"
+		},
+		"published": {
+			"chunks": 4,
+			"face_vertex_bytes": 73728,
+			"rebuilt_chunks": 1,
+			"removed_chunks": 0,
+			"revision": 2,
+			"status": "ready",
+			"subdivisions": "(4, 4)",
+			"triangles": 2048,
+			"update_usec": 1927,
+			"world_spacing": "(0.5, 0.5)"
+		},
+		"rejected": {
+			"chunks": 4,
+			"face_vertex_bytes": 73728,
+			"rebuilt_chunks": 0,
+			"removed_chunks": 0,
+			"revision": 2,
+			"status": "spacing_subdivision_limit",
+			"subdivisions": "(4, 4)",
+			"triangles": 2048,
+			"update_usec": 1927,
+			"world_spacing": "(0.5, 0.5)"
+		},
+		"render_cells_after": 35712,
+		"render_cells_before": 3968
+	},
+	"engine": "4.7-stable (official)",
+	"failures": [],
+	"gameplay": {
+		"character_airborne_ticks": 0,
+		"character_max_vertical_offset": 0.0100144430994987,
+		"rigid_end_x": 4.99756002426147,
+		"rigid_max_angular_speed": 9.22710418701172,
+		"rigid_max_vertical_offset": 0.0104907446913421,
+		"rigid_rest_drift": 0.0,
+		"seam_frame": {
+			"roller_x": 0.717519521713257,
+			"walker_x": 0.123814083635807
+		},
+		"walker_end_x": 4.78214931488037
+	},
+	"physics_backend": "Jolt Physics",
+	"physics_ticks": 60,
+	"rolling": {
+		"max_analytic_residual": 0.0,
+		"max_height": 0.0062217116355896,
+		"max_slope": 2.4048500553836,
+		"misses": 0,
+		"proxy": {
+			"chunks": 4,
+			"face_vertex_bytes": 73728,
+			"rebuilt_chunks": 4,
+			"removed_chunks": 0,
+			"revision": 1,
+			"status": "ready",
+			"subdivisions": "(4, 4)",
+			"triangles": 2048,
+			"update_usec": 9001,
+			"world_spacing": "(0.5, 0.5)"
+		},
+		"rms_height": 0.00271866892626922,
+		"rms_slope": 0.977603914516459,
+		"samples": 803
+	},
+	"roots": {
+		"near": 0.199999999999994,
+		"reverse_x": 0.800000011920929,
+		"sextic_first": 0.15,
+		"sextic_last": 0.850000023841858,
+		"tangent": 0.499999999999972
+	},
+	"transformed": {
+		"initial": {
+			"chunks": 4,
+			"face_vertex_bytes": 92160,
+			"rebuilt_chunks": 4,
+			"removed_chunks": 0,
+			"revision": 1,
+			"status": "ready",
+			"subdivisions": "(5, 4)",
+			"triangles": 2560,
+			"update_usec": 8437,
+			"world_spacing": "(0.242454, 0.21484)"
+		},
+		"native_error": 0.000893019430804998,
+		"translated": {
+			"chunks": 4,
+			"face_vertex_bytes": 92160,
+			"rebuilt_chunks": 0,
+			"removed_chunks": 0,
+			"revision": 2,
+			"status": "ready",
+			"subdivisions": "(5, 4)",
+			"triangles": 2560,
+			"update_usec": 81,
+			"world_spacing": "(0.242454, 0.21484)"
+		}
+	}
+}

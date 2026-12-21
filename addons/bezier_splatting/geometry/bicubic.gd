@@ -62,6 +62,19 @@ func controls() -> PackedFloat64Array:
 func power() -> PackedFloat64Array:
 	return _power.duplicate()
 
+## For callers that already have validated chart coordinates.
+func height(u: float, v: float) -> float:
+	if u == 0.0 or u == 1.0 or v == 0.0 or v == 1.0:
+		# Shared Bernstein edge coefficients evaluate identically from either chart.
+		var wu := weights(u)
+		var wv := weights(v)
+		var result := 0.0
+		for j in 4:
+			for i in 4:
+				result += _controls[j*4+i] * wu[i] * wv[j]
+		return result
+	return _horner(u, v, 0, 0)
+
 
 func evaluate(u: float, v: float, horner: bool = false) -> Jet:
 	if not is_finite(u) or not is_finite(v) or u < 0.0 or u > 1.0 or v < 0.0 or v > 1.0:
