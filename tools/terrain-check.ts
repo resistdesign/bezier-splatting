@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {cpSync, mkdirSync, readFileSync, utimesSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {browser} from '../experiments/goldens/browser.ts';
 import {writePng} from '../experiments/goldens/png.ts';
@@ -9,8 +9,8 @@ import type {Scene, RenderControls} from '../experiments/goldens/types.ts';
 import pins from '../spikes/native-rendering/toolchain.json' with {type:'json'};
 const root=join(import.meta.dirname,'..');
 const [binary,destination,mode]=process.argv.slice(2);
-assert(binary && destination && (!mode || ['seams', 'lighting', 'lighting-compat', 'lighting-profile'].includes(mode)),
- 'Usage: terrain:check GODOT NEW_OUTPUT [seams|lighting|lighting-compat|lighting-profile]');
+assert(binary && destination && (!mode || ['seams', 'lighting', 'lighting-compat', 'lighting-profile', 'materials', 'materials-compat', 'materials-core'].includes(mode)),
+ 'Usage: terrain:check GODOT NEW_OUTPUT [seams|lighting|lighting-compat|lighting-profile|materials|materials-compat|materials-core]');
 const engine=resolve(binary),out=resolve(destination);
 assert.equal(execFileSync(engine,['--version'],{encoding:'utf8'}).trim(),pins.godot.version);
 mkdirSync(out);
@@ -25,18 +25,41 @@ function nativeRun(name: string, args: string[]): void {
 const project=join(out,'project');
 cpSync(join(root,'tests/terrain'),project,{recursive:true});
 cpSync(join(root,'addons'),join(project,'addons'),{recursive:true});
+const materials = mode === 'materials' || mode === 'materials-compat' || mode === 'materials-core';
 if (!mode) {
  const legacy=join(out,'legacy');
  execFileSync(process.execPath,[join(root,'experiments/goldens/run.ts'),'fixtures',legacy],{stdio:'inherit'});
  cpSync(join(legacy,'original-basin.json'),join(project,'original-basin.json'));
 }
 nativeRun('import',['--headless','--path',project,'--import','--quit']);
+if (materials) {
+ const config = join(project, 'project.godot');
+ writeFileSync(config, readFileSync(config, 'utf8')
+  .replace('[application]', '[application]\nrun/main_scene="res://materials.tscn"')
+  .replace('renderer/rendering_method="forward_plus"',
+   'renderer/rendering_method="gl_compatibility"\ntextures/vram_compression/import_etc2_astc=true'));
+ nativeRun('prepare-materials', ['--headless', '--path', project, '--scene', 'res://materials.tscn', '--', 'prepare']);
+ nativeRun('import-materials', ['--headless', '--path', project, '--import', '--quit']);
+ for (const name of ['fiber', 'normal', 'paint']) {
+  const source = join(project, 'material-fixtures', name + '.png');
+  const settings = source + '.import';
+  writeFileSync(settings, readFileSync(settings, 'utf8')
+   .replace('mipmaps/generate=false', 'mipmaps/generate=true')
+   .replace('detect_3d/compress_to=1', 'detect_3d/compress_to=0'));
+  const rescan = new Date(Date.now() + 2000);
+  utimesSync(source, rescan, rescan);
+ }
+ nativeRun('import-material-mipmaps', ['--headless', '--path', project, '--import', '--quit']);
+}
+if (mode === 'materials-core') process.exit(0);
 const script = mode === 'seams' ? 'res://seams.gd' : mode ? 'res://lighting.gd' : 'res://check.gd';
-const compatibility = mode === 'lighting-compat';
+const compatibility = mode === 'lighting-compat' || mode === 'materials-compat';
 const profiling = mode === 'lighting-profile';
 nativeRun('render', ['--path', project, '--rendering-method', compatibility ? 'gl_compatibility' : 'forward_plus',
  '--rendering-driver', compatibility ? 'opengl3' : 'vulkan', '--audio-driver', 'Dummy',
- ...(profiling ? ['--gpu-profile'] : []), '--script', script, '--', out, ...(profiling ? ['profile'] : [])]);
+ ...(profiling ? ['--gpu-profile'] : []),
+ ...(materials ? ['--scene', 'res://materials.tscn', '--', 'verify', out]
+  : ['--script', script, '--', out, ...(profiling ? ['profile'] : [])])]);
 const report=JSON.parse(readFileSync(join(out,'report.json'),'utf8'));
 assert.deepEqual(report.failures,[]);
 if (profiling) {

@@ -120,6 +120,8 @@ func _check_transactions(options: Dictionary) -> void:
 	var target: Dictionary = document.scene.objects[0].geometry
 	target.patches[0].id = "custom-patch"
 	target.patches[0].heights[5] += 0.25
+	target["terrainMaterial"] = {"shorelineHeight":0.25,"overlays":[
+		{"materialId":"terrain-color","shoreBand":[0.05,0.65],"opacity":0.7}]}
 	var before := codec.encode(document)
 	check(before.ok(), "encode edited document " + before.path + " " + before.message)
 	if not before.ok():
@@ -149,6 +151,7 @@ func _check_transactions(options: Dictionary) -> void:
 	if applied.ok():
 		var result: Dictionary = applied.data.scene.objects[0].geometry
 		check(result.patches[0].id == "custom-patch" and result.materialId == "terrain-color", "preserve stable IDs and material")
+		check(result.terrainMaterial == target.terrainMaterial, "regeneration keeps authored layer rules")
 		check(result.patches[0].heights[5] != target.patches[0].heights[5], "explicit replacement changes coefficients")
 		check(applied.data.scene.revision == 2 and codec.encode(document).text == before.text, "atomic detached replacement")
 		var runtime := codec.to_runtime(applied.data)
@@ -157,6 +160,8 @@ func _check_transactions(options: Dictionary) -> void:
 		check(runtime.ok() and encoded.ok() and decoded.ok(), "runtime envelope round trip")
 		check(codec.encode(decoded.data).text == encoded.text, "exact portable round trip")
 		check(_same_authored_geometry(decoded.data.scene.objects[0].geometry, result), "runtime preserves authored data")
+		check(decoded.data.scene.objects[0].geometry.terrainMaterial == target.terrainMaterial,
+			"runtime export keeps terrain layer rules")
 		check(not Replacement.prepare(applied.data, "scene", 1, "terrain", captured, replacement).ok(), "reject replay after install")
 
 	_check_failed_and_cancelled(document, captured, before.text, options)

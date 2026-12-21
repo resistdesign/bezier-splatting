@@ -3,6 +3,7 @@ extends Node3D
 const Job = preload("res://addons/bezier_splatting/generation/landscape_job.gd")
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
+const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain_material_binding.gd")
 
 var patch_count: int
 var terrain: Grid
@@ -21,6 +22,10 @@ func _ready() -> void:
 		push_error("Preview submission failed")
 		return
 	$Patches.add_child(batches)
+	var material := MaterialBinding.new()
+	material.prepare({}, {}, BezierTerrainMaterial.grass_and_sand(0.25), false, 1.0, Vector2(24,24),
+		Color(0.19,0.43,0.24), 0.95, 0.0)
+	batches.material_options(material)
 	batches.scene_options(1, true)
 	patch_count = batches.counts().patches
 	$Camera.look_at(Vector3.ZERO)

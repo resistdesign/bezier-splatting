@@ -6,10 +6,12 @@ const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
 const Source = preload("res://addons/bezier_splatting/rendering/terrain_surface.gdshader")
 const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
+const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain_material_binding.gd")
 const CHUNK_SIZE: int = 6
 
 class PatchRecord:
 	var origin: Vector3
+	var material_offset: Vector2
 	var matrix: Projection
 	var hull: AABB
 	var second: PackedFloat64Array
@@ -41,6 +43,7 @@ var _normal_view: bool
 var _coverage: bool
 var _surface_mode: int
 var _seam_diagnostic: int
+var _material_binding: MaterialBinding
 var _last_view: Array=[]
 var _stats: Dictionary={}
 
@@ -59,6 +62,7 @@ func configure(grid: Grid,origin: Vector2,step: float,dimensions: Vector2i,color
 				return false
 			var record:=PatchRecord.new()
 			record.origin=Vector3(origin.x+x*step,0,origin.y+z*step)
+			record.material_offset = Vector2(x * step, z * step)
 			var h:=patch.controls()
 			record.matrix=Projection(Vector4(h[0],h[1],h[2],h[3]),Vector4(h[4],h[5],h[6],h[7]),
 				Vector4(h[8],h[9],h[10],h[11]),Vector4(h[12],h[13],h[14],h[15]))
@@ -169,6 +173,7 @@ func _create(index: int,n: int) -> MultiMeshInstance3D:
 	material.shader=Source
 	material.set_shader_parameter("heights",_records[index].matrix)
 	material.set_shader_parameter("width",_step)
+	material.set_shader_parameter("material_patch_offset", _records[index].material_offset)
 	material.set_shader_parameter("terrain_color",_color)
 	material.set_shader_parameter("roughness",_roughness)
 	material.set_shader_parameter("metallic",_metallic)
@@ -181,6 +186,8 @@ func _create(index: int,n: int) -> MultiMeshInstance3D:
 	instance.custom_aabb=_bounds(index,n)
 	material.set_shader_parameter("resolution",n)
 	_apply_diagnostics(material)
+	if _material_binding != null:
+		_material_binding.apply(material)
 	add_child(instance)
 	return instance
 
@@ -221,6 +228,12 @@ func surface_options(mode: int, seam_diagnostic: int) -> void:
 	for instance: MultiMeshInstance3D in _active.values():
 		instance.material_override.set_shader_parameter("surface_mode", mode)
 		instance.material_override.set_shader_parameter("seam_diagnostic", seam_diagnostic)
+
+func material_options(binding: MaterialBinding) -> void:
+	if _material_binding != null or binding.enabled():
+		for instance: MultiMeshInstance3D in _active.values():
+			binding.apply(instance.material_override)
+	_material_binding = binding if binding.enabled() else null
 
 func counts() -> Dictionary:
 	return _stats.duplicate()

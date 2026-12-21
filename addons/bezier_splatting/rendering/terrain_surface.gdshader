@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://addons/bezier_splatting/geometry/bicubic.gdshaderinc"
 #include "res://addons/bezier_splatting/rendering/terrain_math.gdshaderinc"
+#include "res://addons/bezier_splatting/rendering/surface_material.gdshaderinc"
+#include "res://addons/bezier_splatting/rendering/terrain_layers.gdshaderinc"
 
 uniform mat4 heights;
 uniform float width = 4.0;
@@ -51,11 +53,28 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 local_normal = exact_normals ? terrain_normal(bezier_jet0(heights, chart_uv), width) : chart_normal;
+	vec4 jet = vec4(0.0);
+	if (exact_normals || layered_surface) {
+		jet = bezier_jet0(heights, chart_uv);
+	}
+	vec3 local_normal = exact_normals ? terrain_normal(jet, width) : chart_normal;
 	NORMAL = normalize(chart_normal_matrix * local_normal);
 	ALBEDO = terrain_color.rgb;
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
+	if (layered_surface && seam_diagnostic == 0 && !normal_view && !coverage_view) {
+		vec3 n = normalize(local_normal);
+		float slope = 1.0 - normalize(terrain_normal(jet, width)).y;
+		SurfaceSample shaded = terrain_layer_sample(material_patch_offset + chart_uv * width,
+			jet.x, slope, OUTPUT_IS_SRGB);
+		ALBEDO = OUTPUT_IS_SRGB ? surface_linear_to_srgb(shaded.color) : shaded.color;
+		ROUGHNESS = shaded.rough;
+		METALLIC = shaded.metal;
+		SPECULAR = shaded.specular;
+		vec3 tangent = normalize(vec3(n.y, -n.x, 0.0));
+		vec3 detail = mat3(tangent, cross(n, tangent), n) * shaded.tangent_normal;
+		NORMAL = normalize(chart_normal_matrix * (dot(detail, detail) > 0.00001 ? detail : n));
+	}
 	if (cell_boundaries) {
 		vec2 cell = abs(fract(chart_uv * float(resolution)) - 0.5);
 		float edge = smoothstep(0.40, 0.49, max(cell.x, cell.y));

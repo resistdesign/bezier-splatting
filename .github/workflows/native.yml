@@ -53,6 +53,9 @@ jobs:
       - name: LOD planner invariants
         run: |
           yarn lod:check "$BEZIER_EVIDENCE/toolchain/Godot_v4.7-stable_linux.x86_64" "$BEZIER_EVIDENCE/lod" core
+      - name: Terrain material contract and texture import
+        run: |
+          yarn terrain:check "$BEZIER_EVIDENCE/toolchain/Godot_v4.7-stable_linux.x86_64" "$BEZIER_EVIDENCE/materials" materials-core
       - name: Upload headless logs and reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

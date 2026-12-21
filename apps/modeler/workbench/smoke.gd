@@ -29,6 +29,12 @@ func _verify() -> void:
 		push_error("Workbench preview did not mount the shared native light, shadow and prop layers")
 		quit(1)
 		return
+	var patch := terrain.get_node("Patches").get_child(0).get_child(0) as GeometryInstance3D
+	var material := patch.material_override as ShaderMaterial
+	if material.get_shader_parameter("layered_surface") != true:
+		push_error("Workbench preview did not bind native terrain material layers")
+		quit(1)
+		return
 	var args := OS.get_cmdline_user_args()
 	var capture := args.find("--capture")
 	if capture >= 0:
