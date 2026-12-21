@@ -1,0 +1,86 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"api": "1.2.334",
+	"buffer_bytes": 9201296,
+	"depth": {
+		"max_view_units": 1.45120939644826,
+		"mean_view_units": 0.00126632101389957,
+		"pixels_over_0_02": 56,
+		"shared_pixels": 34368,
+		"silhouette_mismatch": 5
+	},
+	"failures": [],
+	"framebuffer": [
+		480,
+		320
+	],
+	"normal_rgb": {
+		"mean_rgb_255": 0.00585069444444444
+	},
+	"occlusion": {
+		"mesh_over_terrain": 797,
+		"terrain_over_mesh": 31
+	},
+	"renderer": "forward_plus",
+	"rgb": {
+		"mean_rgb_255": 0.00413628472222222
+	},
+	"silhouette": {
+		"mismatch": 5,
+		"shared": 34368
+	},
+	"splats": {
+		"carrier_triangles": 73728,
+		"coefficients": 576,
+		"moving": {
+			"cpu_median_ms": 0.142000004649162,
+			"cpu_p90_ms": 0.159999996423721,
+			"gpu_median_ms": 1.98599994182587,
+			"gpu_p90_ms": 2.34100008010864,
+			"post_draw_events_per_second": 297.633811200952,
+			"visible_draws": 36
+		},
+		"patch_submissions": 36,
+		"patches": 36,
+		"reference_triangles": 0,
+		"splats": 36864,
+		"static": {
+			"cpu_median_ms": 0.175999999046326,
+			"cpu_p90_ms": 0.244000002741814,
+			"gpu_median_ms": 2.23799991607666,
+			"gpu_p90_ms": 3.48399996757507,
+			"post_draw_events_per_second": 118.500962820323,
+			"visible_draws": 36
+		}
+	},
+	"texture_bytes": 4836608,
+	"triangles": {
+		"carrier_triangles": 0,
+		"coefficients": 576,
+		"moving": {
+			"cpu_median_ms": 0.10700000077486,
+			"cpu_p90_ms": 0.125,
+			"gpu_median_ms": 1.34700000286102,
+			"gpu_p90_ms": 1.36800003051758,
+			"post_draw_events_per_second": 538.237272931151,
+			"visible_draws": 36
+		},
+		"patch_submissions": 36,
+		"patches": 36,
+		"reference_triangles": 73728,
+		"splats": 0,
+		"static": {
+			"cpu_median_ms": 0.127000004053116,
+			"cpu_p90_ms": 0.193000003695488,
+			"gpu_median_ms": 1.34800004959106,
+			"gpu_p90_ms": 1.50499999523163,
+			"post_draw_events_per_second": 512.820512820513,
+			"visible_draws": 36
+		}
+	},
+	"vectors": {
+		"max_absolute_error": 0.000000616267260777903,
+		"pass": true,
+		"samples": 180
+	}
+}
