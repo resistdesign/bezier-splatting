@@ -22,6 +22,16 @@ var _columns: int
 var _rows: int
 var _patches: Array[Patch] = []
 var _ids: Array[String] = []
+var _bounds: PackedFloat64Array
+
+func dimensions() -> Vector2i:
+	return Vector2i(_columns, _rows)
+
+func patch_size() -> float:
+	return _step
+
+func patch_id(index: int) -> String:
+	return _ids[index] if index >= 0 and index < _ids.size() else ""
 
 
 static func create(geometry: Dictionary) -> RefCounted:
@@ -40,6 +50,7 @@ static func create(geometry: Dictionary) -> RefCounted:
 			return null
 		grid._patches.append(patch)
 		grid._ids.append(record["id"])
+	grid._bounds = grid._compute_bounds()
 	return grid
 
 
@@ -83,6 +94,9 @@ func query(x: float, z: float, horner: bool = false) -> Sample:
 
 
 func bounds() -> PackedFloat64Array:
+	return _bounds.duplicate()
+
+func _compute_bounds() -> PackedFloat64Array:
 	var lo: float = INF
 	var hi: float = -INF
 	for patch: Patch in _patches:

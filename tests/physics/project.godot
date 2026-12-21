@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+config/name="Native terrain physics proof"
+
+[display]
+window/size/viewport_width=640
+window/size/viewport_height=400
+window/vsync/vsync_mode=0
+
+[physics]
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
