@@ -19,7 +19,8 @@ func _verify() -> void:
 	var terrain := workbench.get_node("Preview/Viewport/Terrain") as Terrain
 	var toggle := workbench.find_child("PreviewToggle", true, false)
 	var preview := workbench.get_node("Preview") as SubViewportContainer
-	if terrain == null or terrain.patch_count != 36 or toggle == null or not preview.visible:
+	if (terrain == null or terrain.terrain.rendering_counts().get("patches", 0) != 36
+			or toggle == null or not preview.visible):
 		push_error("Workbench did not mount the GGX toolbar and the shared native preview")
 		quit(1)
 		return
@@ -29,7 +30,7 @@ func _verify() -> void:
 		push_error("Workbench preview did not mount the shared native light, shadow and prop layers")
 		quit(1)
 		return
-	var patch := terrain.get_node("Patches").get_child(0).get_child(0) as GeometryInstance3D
+	var patch := terrain.terrain.get_child(0).get_child(0) as GeometryInstance3D
 	var material := patch.material_override as ShaderMaterial
 	if material.get_shader_parameter("layered_surface") != true:
 		push_error("Workbench preview did not bind native terrain material layers")

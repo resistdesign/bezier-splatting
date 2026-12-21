@@ -11,6 +11,22 @@ const MAX_OVERLAYS: int = 2
 @export var shoreline_height: float = 0.0
 
 
+## Copy editable settings while sharing texture inputs as read-only resources.
+func copy_settings() -> BezierTerrainMaterial:
+	var snapshot := duplicate() as BezierTerrainMaterial
+	snapshot.base = base.duplicate() as BezierSurfaceMaterial if base != null else null
+	var layers: Array[BezierTerrainLayer] = []
+	for overlay in overlays:
+		if overlay == null:
+			layers.append(null)
+			continue
+		var layer := overlay.duplicate() as BezierTerrainLayer
+		layer.surface = overlay.surface.duplicate() as BezierSurfaceMaterial if overlay.surface != null else null
+		layers.append(layer)
+	snapshot.overlays = layers
+	return snapshot
+
+
 static func grass_and_sand(height: float = 0.0) -> BezierTerrainMaterial:
 	var stack := BezierTerrainMaterial.new()
 	stack.base = BezierSurfaceMaterial.new()

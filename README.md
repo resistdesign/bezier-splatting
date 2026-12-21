@@ -24,6 +24,7 @@ The editor will be a desktop Godot export built with [Estragon](https://github.c
 - [Terrain material layers and painted textures](docs/terrain-materials/README.md)
 - [Terrain collision and continuous surface queries](docs/terrain-physics/README.md)
 - [Native terrain draw grouping and GPU layout](docs/terrain-batching/README.md)
+- [Terrain runtime API, reload and ownership](docs/terrain-runtime/README.md)
 
 The production stack is native Godot with typed GDScript and shaders, and Estragon/Gogo/GGX for the standalone editor. Rust acceleration is conditional on measured benefit and owner approval. Contributor verification uses TypeScript ESM, Node 24.16.0 and Yarn 1.22.22. Follow the [native build guide](docs/build/README.md) for routine headless verification. The [golden guide](docs/goldens/README.md#current-contributor-workflow) covers browser and native EGL reproduction from a full checkout.
 

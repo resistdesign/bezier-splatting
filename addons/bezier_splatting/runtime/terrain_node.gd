@@ -4,31 +4,45 @@ extends Node3D
 ## A scene-owned terrain instance. Geometry consumers subscribe to terrain_changed.
 
 const Asset = preload("res://addons/bezier_splatting/runtime/terrain_asset.gd")
+const Import = preload("res://addons/bezier_splatting/runtime/terrain_import.gd")
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const Queries = preload("res://addons/bezier_splatting/geometry/terrain_queries.gd")
 const Collider = preload("res://addons/bezier_splatting/physics/terrain_collider.gd")
 
 signal terrain_changed
+signal material_changed(revision: int)
+
+enum Quality { FIXED, BALANCED, PERFORMANCE }
+
+var terrain_revision: int:
+	get: return _terrain_revision
+var material_revision: int:
+	get: return _material_revision
+
+var _terrain_revision: int
+var _material_revision: int
+var _published_material: Array = []
+var _asset: Asset
+var _placement_id: String
+var _source_path: String
+var _source_object: String
 var _query_grid: Grid
 var _collision: Collider
 var _collision_pending: bool
 
 @export var asset: Asset:
+	get: return _asset
 	set(value):
-		if asset == value:
+		if _asset == value:
 			return
-		_disconnect()
-		asset = value
-		if is_inside_tree():
-			_connect()
-		_invalidate()
+		_source_path = ""
+		_source_object = ""
+		_bind_asset(value, _placement_id)
 
 @export var placement_id: String:
+	get: return _placement_id
 	set(value):
-		if placement_id == value:
-			return
-		placement_id = value
-		_invalidate()
+		_bind_asset(_asset, value)
 
 @export var material_override: Material:
 	set(value):
@@ -36,17 +50,104 @@ var _collision_pending: bool
 			return
 		material_override = value
 		_schedule_rebuild()
+		_publish_material_change()
+
+
+## Process-local identity. Source scene, object and placement IDs live on the asset.
+func runtime_instance_id() -> int:
+	return get_instance_id()
+
+
+## Install a validated snapshot, including native resources and completed worker results.
+func install_terrain(snapshot: Asset, placement: String = "", expected_revision: int = -1) -> Error:
+	if expected_revision != -1 and expected_revision != terrain_revision:
+		return ERR_BUSY
+	if snapshot == null or not snapshot.has_placement(placement):
+		return ERR_INVALID_DATA
+	_source_path = ""
+	_source_object = ""
+	_bind_asset(snapshot, placement)
+	return OK
+
+
+## Read a portable or legacy file on the caller. Keep the previous terrain on failure.
+func load_terrain(path: String, object_id: String = "", placement: String = "",
+		expected_revision: int = -1) -> Import.Result:
+	if expected_revision != -1 and expected_revision != terrain_revision:
+		return Import.Result.failure("stale_revision", "/", "The terrain revision has changed.")
+	var result := Import.read_file(path, object_id)
+	if not result.ok():
+		return result
+	if not result.asset.has_placement(placement):
+		return Import.Result.failure("placement", "/scene/instances", "The terrain placement is absent.")
+	_source_path = path
+	_source_object = result.asset.metadata().objectId
+	_bind_asset(result.asset, placement)
+	return result
+
+
+func reload_terrain(expected_revision: int = -1) -> Import.Result:
+	if _source_path.is_empty():
+		return Import.Result.failure("no_source", "/", "This instance has no file source to reload.")
+	return load_terrain(_source_path, _source_object, _placement_id, expected_revision)
+
+
+func clear_terrain(expected_revision: int = -1) -> Error:
+	if expected_revision != -1 and expected_revision != terrain_revision:
+		return ERR_BUSY
+	_source_path = ""
+	_source_object = ""
+	_bind_asset(null, "")
+	return OK
+
+
+## Replace all listed patches atomically. Use both patch IDs when editing a shared edge.
+func apply_patch_edits(changes: Dictionary[String, PackedFloat64Array],
+		expected_revision: int = -1) -> Error:
+	if expected_revision != -1 and expected_revision != terrain_revision:
+		return ERR_BUSY
+	if not is_configured():
+		return ERR_UNCONFIGURED
+	var edited := _asset.with_patch_edits(changes)
+	if edited == null:
+		return ERR_INVALID_DATA
+	_bind_asset(edited, _placement_id)
+	return OK
+
+
+## Set the visual controls as a group. Collision settings and masks are independent.
+func apply_quality(tier: Quality) -> Error:
+	match tier:
+		Quality.FIXED:
+			adaptive_lod = false
+			density = 16
+			minimum_density = 16
+			pixel_error = 0.35
+		Quality.BALANCED:
+			adaptive_lod = true
+			density = 32
+			minimum_density = 4
+			pixel_error = 0.35
+		Quality.PERFORMANCE:
+			adaptive_lod = true
+			density = 16
+			minimum_density = 2
+			pixel_error = 0.8
+		_:
+			return ERR_INVALID_PARAMETER
+	reference_triangles = false
+	surface_mode = 0
+	projected_lod = adaptive_lod
+	view_culling = adaptive_lod
+	batch_submissions = true
+	return OK
 
 
 func _enter_tree() -> void:
-	_connect()
 	_schedule_rebuild()
 	set_notify_transform(true)
 	_schedule_collision()
 
-
-func _exit_tree() -> void:
-	_disconnect()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED:
@@ -70,22 +171,34 @@ func _get_configuration_warnings() -> PackedStringArray:
 	return PackedStringArray()
 
 
-func _connect() -> void:
-	if asset != null and not asset.changed.is_connected(_invalidate):
-		asset.changed.connect(_invalidate)
-
-
-func _disconnect() -> void:
-	if asset != null and asset.changed.is_connected(_invalidate):
-		asset.changed.disconnect(_invalidate)
+func _bind_asset(snapshot: Asset, placement: String) -> void:
+	if snapshot == _asset and placement == _placement_id:
+		return
+	if snapshot != _asset:
+		if _asset != null:
+			_asset.changed.disconnect(_invalidate)
+		_asset = snapshot
+		if _asset != null:
+			_asset.changed.connect(_invalidate)
+	_placement_id = placement
+	_invalidate()
 
 
 func _invalidate() -> void:
 	_query_grid = null
+	_terrain_revision += 1
+	var source := _portable_material_source(asset.metadata()) if is_configured() else []
+	var material_updated := source != _published_material
+	if material_updated:
+		_published_material = source
+		_material_revision += 1
+	var published_revision := _material_revision
 	update_configuration_warnings()
-	terrain_changed.emit()
 	_schedule_rebuild()
 	_schedule_collision()
+	terrain_changed.emit()
+	if material_updated and published_revision == _material_revision:
+		material_changed.emit(published_revision)
 
 
 @export_group("Terrain Collision")
@@ -220,8 +333,34 @@ var _material_source: Array = []
 ## Explicit Godot resource bindings for portable texture dependency IDs.
 @export var texture_bindings: Dictionary[String, Texture2D]:
 	set(value):
-		texture_bindings = value
+		texture_bindings = value.duplicate()
 		refresh_surface_material()
+
+
+## Publish independent material settings. Texture resource handles are shared read-only.
+func apply_terrain_material(stack: BezierTerrainMaterial, expected_revision: int = -1) -> Error:
+	if expected_revision != -1 and expected_revision != material_revision:
+		return ERR_BUSY
+	terrain_material = stack.copy_settings() if stack != null else null
+	return OK
+
+
+## Install a fresh texture so editing one instance cannot update another instance's mask.
+func replace_paint_mask(image: Image, expected_revision: int = -1) -> Error:
+	if expected_revision != -1 and expected_revision != material_revision:
+		return ERR_BUSY
+	if terrain_material == null:
+		return ERR_UNCONFIGURED
+	if (image == null or image.is_empty() or image.is_compressed()
+			or image.get_width() > MaterialBinding.MAX_TEXTURE_SIDE
+			or image.get_height() > MaterialBinding.MAX_TEXTURE_SIDE):
+		return ERR_INVALID_DATA
+	var snapshot := terrain_material.copy_settings()
+	snapshot.paint_mask = ImageTexture.create_from_image(image)
+	if snapshot.paint_mask == null:
+		return ERR_CANT_CREATE
+	terrain_material = snapshot
+	return OK
 
 @export_range(1,64) var density: int = 32:
 	set(value):
@@ -361,15 +500,15 @@ func _rebuild() -> void:
 	var evaluator := _evaluator()
 	var origin := Vector2(bounds[0],bounds[2])
 	var step := asset.patch_size_in_source_units()
-	var source: Array = [data.materials, data.get("terrainMaterial"), data.dependencies, data.get("sourceDirectory"),
-		data.materialId, asset.meters_per_unit(), material_override is StandardMaterial3D]
+	var source := _portable_material_source(data)
+	source.append(material_override is StandardMaterial3D)
 	if adaptive_lod and not reference_triangles and _batches is Adaptive:
 		if _batches.replace_grid(evaluator, origin, step, dimensions, color, roughness, metallic):
 			_batches.transform = asset.geometry_to_local(placement_id)
 			_update_lod_options()
 			if source != _material_source:
 				_material_source = source
-				refresh_surface_material()
+				_bind_surface_material()
 			return
 	_clear_renderer()
 	if adaptive_lod and not reference_triangles:
@@ -388,7 +527,7 @@ func _rebuild() -> void:
 	_flat_roughness = roughness
 	_flat_metallic = metallic
 	_material_source = source
-	refresh_surface_material()
+	_bind_surface_material()
 	_update_lod_options()
 	_update_diagnostics()
 	_update_scene_options()
@@ -412,6 +551,24 @@ func rendering_counts() -> Dictionary:
 
 ## Rebinds edited resources without replacing geometry or emitting terrain_changed.
 func refresh_surface_material() -> void:
+	if material_override is StandardMaterial3D:
+		_schedule_rebuild()
+	else:
+		_bind_surface_material()
+	_publish_material_change()
+
+
+func _publish_material_change() -> void:
+	_material_revision += 1
+	material_changed.emit(_material_revision)
+
+
+func _portable_material_source(data: Dictionary) -> Array:
+	return [data.materials, data.get("terrainMaterial"), data.dependencies, data.get("sourceDirectory"),
+		data.materialId, data.metersPerUnit]
+
+
+func _bind_surface_material() -> void:
 	if not is_instance_valid(_batches) or not is_configured():
 		return
 	var dimensions := Vector2(asset.grid_dimensions()) * asset.patch_size_in_source_units()

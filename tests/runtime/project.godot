@@ -1,0 +1,16 @@
+config_version=5
+
+[application]
+config/name="BezierTerrain"
+run/main_scene="res://check.tscn"
+
+[display]
+window/size/viewport_width=768
+window/size/viewport_height=300
+
+[physics]
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

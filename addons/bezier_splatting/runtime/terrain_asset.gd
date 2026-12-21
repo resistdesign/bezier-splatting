@@ -4,6 +4,7 @@ extends Resource
 ## Imported snapshot of one scalar object. Source units and binary64 controls are retained.
 
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
+const Semantics = preload("res://addons/bezier_splatting/contract/asset_semantics.gd")
 const STORAGE_VERSION: int = 1
 
 @export_storage var _storage: Dictionary:
@@ -47,7 +48,47 @@ func patch_heights(index: int) -> PackedFloat64Array:
 
 
 func bounds_in_source_units() -> PackedFloat64Array:
-	return _storage.bounds if is_valid() else PackedFloat64Array()
+	var bounds: PackedFloat64Array = _storage.get("bounds", PackedFloat64Array())
+	return bounds.duplicate() if is_valid() else PackedFloat64Array()
+
+
+## Create an isolated snapshot with the same topology, placements and source revision.
+func with_patch_edits(changes: Dictionary[String, PackedFloat64Array]) -> BezierTerrainAsset:
+	var count := patch_count()
+	if count == 0 or changes.size() > count:
+		return null
+	if changes.is_empty():
+		return self
+	var remaining := changes.size()
+	var ids: PackedStringArray = _storage.ids
+	var controls: PackedFloat64Array = _storage.heights.duplicate()
+	for index in count:
+		if not changes.has(ids[index]):
+			continue
+		var heights := changes[ids[index]]
+		if heights.size() != 16:
+			return null
+		for i in 16:
+			var height := heights[i]
+			if not is_finite(height) or absf(height) > Semantics.MAX_COORDINATE:
+				return null
+			controls[index * 16 + i] = height
+		remaining -= 1
+	if remaining != 0:
+		return null
+	var bounds := bounds_in_source_units()
+	bounds[1] = INF
+	bounds[4] = -INF
+	for height in controls:
+		bounds[1] = minf(bounds[1], height)
+		bounds[4] = maxf(bounds[4], height)
+	var snapshot := BezierTerrainAsset.new()
+	snapshot.resource_name = resource_name
+	var storage := _storage.duplicate()
+	storage.heights = controls
+	storage.bounds = bounds
+	snapshot._storage = storage
+	return snapshot
 
 
 func meters_per_unit() -> float:
