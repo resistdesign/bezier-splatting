@@ -1,0 +1,20 @@
+{
+  "engine": "4.7.stable.official.5b4e0cb0f",
+  "legacyFixture": "frozen large-world",
+  "worker": {
+    "elapsed_usec": 7626443,
+    "input_bytes": 5830544,
+    "patches": 9216,
+    "scene_frames": 1108,
+    "start_usec": 32
+  },
+  "checks": [
+    "canonical imports and coefficient bytes",
+    "scene save and reopen",
+    "unit transform",
+    "valid and rejected reimport",
+    "resource release and invalidation",
+    "adapter disable",
+    "standalone host"
+  ]
+}

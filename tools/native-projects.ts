@@ -145,7 +145,7 @@ platform="${target.platform}"
 runnable=true
 export_filter="all_resources"
 include_filter="addons/bezier_splatting/contract/*.json${license}"
-exclude_filter="addons/estragon/editor/*,workbench/compile.gd,workbench/smoke.gd,*.log"
+exclude_filter="addons/estragon/editor/*,addons/bezier_splatting/editor/*,addons/bezier_splatting/plugin.cfg,workbench/compile.gd,workbench/smoke.gd,*.log"
 
 [preset.0.options]
 custom_template/debug=${JSON.stringify(temp)}

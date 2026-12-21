@@ -1,0 +1,17 @@
+PASS adapter-disabled
+PASS native-import
+PASS prepare
+PASS scene-reopen
+PASS valid-reimport
+PASS reimport-reopen
+PASS invalid-reimport
+PASS restored-reimport
+PASS restored-reopen
+PASS large-editor-deferral
+PASS modeler-import
+PASS modeler-scene
+PASS game-without-adapter
+ERROR: res://fixtures/courtyard.bterrain: json /: Expected a valid quoted JSON string within the string limit at line 1, character 3.
+ERROR: res://fixtures/large.bterrain: large terrain requires the asynchronous terrain import API.
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+PASS exported scene restored exact terrain resource controls and game-only dependencies
