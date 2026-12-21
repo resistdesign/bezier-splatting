@@ -75,6 +75,8 @@ func _prepare() -> void:
 	node.add_child(other)
 	other.owner = node
 	root.add_child(node)
+	await process_frame
+	_check(node.rendering_counts().get("splats", 0) == 2048, "imported node creates fixed-density batches")
 	var transform := node.geometry_to_world()
 	_check(transform.origin.is_equal_approx(Vector3(11, 2.5, -5)), "translation is normalized to meters")
 	_check(transform.basis.x.is_equal_approx(Vector3(0.0, 0.0, -0.25))

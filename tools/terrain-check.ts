@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {join, resolve} from 'node:path';
+import {browser} from '../experiments/goldens/browser.ts';
+import {writePng} from '../experiments/goldens/png.ts';
+import scenes from '../experiments/goldens/scenes.json' with {type:'json'};
+import type {Scene, RenderControls} from '../experiments/goldens/types.ts';
+import pins from '../spikes/native-rendering/toolchain.json' with {type:'json'};
+const root=join(import.meta.dirname,'..');
+const [binary,destination]=process.argv.slice(2);
+assert(binary&&destination,'Usage: terrain:check GODOT NEW_OUTPUT');
+const engine=resolve(binary),out=resolve(destination);
+assert.equal(execFileSync(engine,['--version'],{encoding:'utf8'}).trim(),pins.godot.version);
+mkdirSync(out);
+function nativeRun(name: string, args: string[]): void {
+ const result=spawnSync(engine,args,{encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024});
+ const log=(result.stdout??'')+(result.stderr??'');
+ writeFileSync(join(out,name+'.log'),log);
+ assert(!result.error,result.error?.message);
+ assert.equal(result.status,0,log);
+ assert.doesNotMatch(log,/^(?:SCRIPT |USER )?ERROR:/m);
+}
+const project=join(out,'project');
+cpSync(join(root,'tests/terrain'),project,{recursive:true});
+cpSync(join(root,'addons'),join(project,'addons'),{recursive:true});
+const legacy=join(out,'legacy');
+execFileSync(process.execPath,[join(root,'experiments/goldens/run.ts'),'fixtures',legacy],{stdio:'inherit'});
+cpSync(join(legacy,'original-basin.json'),join(project,'original-basin.json'));
+nativeRun('import',['--headless','--path',project,'--import','--quit']);
+nativeRun('render',['--path',project,'--rendering-method','forward_plus','--rendering-driver','vulkan','--audio-driver','Dummy','--script','res://check.gd','--',out]);
+const report=JSON.parse(readFileSync(join(out,'report.json'),'utf8'));
+assert.deepEqual(report.failures,[]);
+if(process.env.CHROME){
+ const scene=scenes.scenes[0] as unknown as Scene;
+ const controls:RenderControls={...scenes.renderControls,mode:'adaptive',adaptive:false,cull:false,water:false,reflection:false,shadows:false,caustics:false,waveShadows:false,underwater:false,waterTint:false,fastNormals:false};
+ const result=browser(scene,controls,[480,320],false);
+ writePng(join(out,'v9-dry.png'),[480,320],result.rgba);
+ writeFileSync(join(out,'v9-report.json'),JSON.stringify(result.metrics,null,2));
+ nativeRun('compare',['--headless','--path',project,'--script','res://compare.gd','--',out]);
+}

@@ -1,0 +1,20 @@
+{
+  "engine": "4.7.stable.official.5b4e0cb0f",
+  "legacyFixture": "synthetic 96×96",
+  "worker": {
+    "elapsed_usec": 4250865,
+    "input_bytes": 1036323,
+    "patches": 9216,
+    "scene_frames": 618,
+    "start_usec": 36
+  },
+  "checks": [
+    "canonical imports and coefficient bytes",
+    "scene save and reopen",
+    "unit transform",
+    "valid and rejected reimport",
+    "resource release and invalidation",
+    "adapter disable",
+    "standalone host"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+	"approximate_overlap": 34373,
+	"approximate_silhouette_mismatch": 282,
+	"mean_rgb_255": 24.1465556658751,
+	"native_terrain_mean_rgb_255": 9.41408515604012,
+	"native_terrain_pixels": 34373
+}
