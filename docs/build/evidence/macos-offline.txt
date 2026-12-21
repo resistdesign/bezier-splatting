@@ -1,0 +1,38 @@
+yarn install v1.22.22
+[1/5] Validating package.json...
+[2/5] Resolving packages...
+[3/5] Fetching packages...
+[4/5] Linking dependencies...
+[5/5] Building fresh packages...
+Done in 1.36s.
+yarn run v1.22.22
+$ tsc --noEmit
+Done in 3.56s.
+yarn run v1.22.22
+$ node tools/native-projects.ts check /Applications/Godot.app/Contents/MacOS/Godot /tmp/bezier-spike-sdk/estragon-0.1.0-beta.70.zip <output>/checks
+PASS ../../../..<output>/checks/schema.log
+PASS ../../../..<output>/checks/geometry.log
+PASS ../../../..<output>/checks/example/import.log
+PASS ../../../..<output>/checks/example/smoke.log
+PASS ../../../..<output>/checks/modeler/sdk.log
+PASS ../../../..<output>/checks/modeler/sdk-import.log
+PASS ../../../..<output>/checks/modeler/gogo.log
+PASS ../../../..<output>/checks/modeler/import.log
+PASS ../../../..<output>/checks/modeler/workbench-smoke.log
+Done in 29.10s.
+yarn run v1.22.22
+$ node tools/native-projects.ts export /Applications/Godot.app/Contents/MacOS/Godot <output>/checks/modeler /tmp/bezier-spike-sdk/Godot_v4.7-stable_export_templates.tpz <output>/modeler-export
+PASS ../../../..<output>/modeler-export/export.log
+PASS ../../../..<output>/modeler-export/codesign.log
+Done in 13.33s.
+yarn run v1.22.22
+$ node tools/native-projects.ts export /Applications/Godot.app/Contents/MacOS/Godot <output>/checks/example /tmp/bezier-spike-sdk/Godot_v4.7-stable_export_templates.tpz <output>/example-export
+PASS ../../../..<output>/example-export/export.log
+PASS ../../../..<output>/example-export/codesign.log
+Done in 12.44s.
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+PASS shared terrain startup (36 native patch batches)
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+PASS shared terrain startup (36 native patch batches)

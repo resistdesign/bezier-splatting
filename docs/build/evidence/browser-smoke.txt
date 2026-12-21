@@ -1,0 +1,11 @@
+Bezier-Splat-Lab-Adaptive.html passed browser smoke test
+Bezier-Splat-Lab-Caustics.html passed browser smoke test
+Bezier-Splat-Lab-Grounded-Light.html passed browser smoke test
+Bezier-Splat-Lab-Optimized.html passed browser smoke test
+Bezier-Splat-Lab-Projected-Light.html passed browser smoke test
+Bezier-Splat-Lab-Resolved-Water.html passed browser smoke test
+Bezier-Splat-Lab-Splatted-Water.html passed browser smoke test
+Bezier-Splat-Lab-Terrain-Generator.html passed browser smoke test
+Bezier-Splat-Lab-Uncapped.html passed browser smoke test
+Bezier-Splat-Lab-World-Explorer.html passed browser smoke test
+Bezier-Splat-Lab.html passed browser smoke test

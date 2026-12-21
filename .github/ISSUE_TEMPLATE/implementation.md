@@ -21,5 +21,7 @@ assignees: ""
 - [ ] State exact test environments/commands, results, captures/measurements, limitations and follow-up; distinguish software vs physical GPU.
 - [ ] Preserve frozen labs/goldens and verify actual native behavior where required. Use approved tooling.
 
+- [ ] Record dependency, license, versioning or release implications when applicable. See the contributor guide.
+
 ## Checkpoint / handoff
 <!-- Branch/commit, status, decisions, next action. -->

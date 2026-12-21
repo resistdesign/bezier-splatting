@@ -18,7 +18,8 @@
     "asset:check": "node tools/asset-format.ts",
     "geometry:check": "node tools/geometry-check.ts",
     "general:check": "node tools/general-surface.ts",
-    "landscape:check": "node tools/landscape-check.ts"
+    "landscape:check": "node tools/landscape-check.ts",
+    "native:projects": "node tools/native-projects.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

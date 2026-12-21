@@ -1,0 +1,23 @@
+extends Node2D
+
+const Element = preload("../../addons/estragon/runtime/composition/element.gd")
+const Entry = preload("../../addons/estragon/runtime/node/estragon_2d.gd")
+const Row = preload("../../addons/estragon/runtime/node/hbox.gd")
+const Text = preload("../../addons/estragon/runtime/node/text.gd")
+const Button = preload("../../addons/estragon/runtime/node/button.gd")
+
+@bindable var preview_visible: bool = true
+
+@onready var preview: SubViewportContainer = $Preview
+
+func build_view() -> Element:
+    return <Entry name="Toolbar" width="100vw" position={Vector2(16, 12)}>
+        <Row name="Actions" gap={20.0}>
+            <Text text="Bézier Splatting" font_size={24} />
+            <Button name="PreviewToggle" text={"Hide terrain" if self.preview_visible else "Show terrain"} pressed={toggle_preview} />
+        </Row>
+    </Entry>
+
+func toggle_preview() -> void:
+    preview_visible = not preview_visible
+    preview.visible = preview_visible
