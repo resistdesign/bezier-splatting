@@ -28,7 +28,7 @@ func patch_count() -> int:
 	return _storage.ids.size() if is_valid() else 0
 
 
-func patch_grid() -> Vector2i:
+func grid_dimensions() -> Vector2i:
 	return Vector2i(_storage.columns, _storage.rows) if is_valid() else Vector2i.ZERO
 
 
@@ -104,7 +104,7 @@ func _get_property_list() -> Array[Dictionary]:
 func _get(property: StringName) -> Variant:
 	match property:
 		"source_object": return _storage.get("context", {}).get("objectId", "")
-		"patch_grid": return patch_grid()
+		"patch_grid": return grid_dimensions()
 		"patch_size_source_units": return patch_size_in_source_units()
 		"extent_source_units": return bounds_in_source_units()
 		"source_meters_per_unit": return meters_per_unit()
