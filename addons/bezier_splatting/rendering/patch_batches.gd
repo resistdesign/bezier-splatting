@@ -13,7 +13,8 @@ var _triangles: bool
 
 func configure(grid: Grid, origin: Vector2, step: float, dimensions: Vector2i, density: int,
 		color: Color, roughness: float = 0.95, metallic: float = 0.0, triangles: bool = false) -> bool:
-	if (grid == null or density < 1 or density > 64 or dimensions.x <= 0 or dimensions.y <= 0
+	var density_limit := 128 if triangles else 64
+	if (grid == null or density < 1 or density > density_limit or dimensions.x <= 0 or dimensions.y <= 0
 			or dimensions.x * dimensions.y * density * density > MAX_CELLS):
 		return false
 	_density = density
@@ -81,6 +82,11 @@ func diagnostics(exact: bool, cells: bool, normals: bool = false, coverage: bool
 		material.set_shader_parameter("cell_boundaries", cells)
 		material.set_shader_parameter("normal_view", normals)
 		material.set_shader_parameter("coverage_view", coverage)
+
+func surface_options(mode: int, seam_diagnostic: int) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter("surface_mode", mode)
+		material.set_shader_parameter("seam_diagnostic", seam_diagnostic)
 
 
 func counts() -> Dictionary:

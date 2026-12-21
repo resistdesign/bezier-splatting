@@ -104,6 +104,16 @@ var _rebuild_pending: bool
 		reference_triangles = value
 		_schedule_rebuild()
 
+@export_enum("Joined cells", "Tangent guard", "Narrow tangent guard") var surface_mode: int = 0:
+	set(value):
+		surface_mode = clampi(value, 0, 2)
+		_update_diagnostics()
+
+@export_enum("Off", "Footprint overlap", "Surface error", "Patch edges") var seam_diagnostic: int = 0:
+	set(value):
+		seam_diagnostic = clampi(value, 0, 3)
+		_update_diagnostics()
+
 
 @export var adaptive_lod: bool = false:
 	set(value):
@@ -209,6 +219,7 @@ func _rebuild() -> void:
 func _update_diagnostics() -> void:
 	if is_instance_valid(_batches):
 		_batches.diagnostics(exact_normals,cell_boundaries)
+		_batches.surface_options(surface_mode, seam_diagnostic)
 
 
 func rendering_counts() -> Dictionary:

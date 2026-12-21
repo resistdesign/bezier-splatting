@@ -1,0 +1,760 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"api": "1.2.334",
+	"buffer_bytes": 6120036,
+	"cases": {
+		"close": {
+			"counts": {
+				"budget_limited": 0,
+				"carrier_triangles": 15360,
+				"cells": 7680,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 576,
+				"created_batches": 30,
+				"culled_patches": 6,
+				"effective_min": 16,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 16,
+				"lod_min": 16,
+				"mixed_density_edges": 0,
+				"patch_submissions": 30,
+				"patch_tests": 36,
+				"patches": 36,
+				"planning_usec": 388,
+				"resized_batches": 0,
+				"splats": 7680,
+				"submitted_patches": 30,
+				"update_usec": 1466,
+				"visible_chunks": 1,
+				"visible_patches": 30
+			},
+			"framebuffer": [
+				480,
+				320
+			],
+			"guard": {
+				"depth": {
+					"extra": 219,
+					"interior_missing": 0,
+					"max": 14.4991252436705,
+					"mean": 0.0458639864638486,
+					"missing": 9,
+					"over_one_unit": 524,
+					"p95": 0.0276885267158669,
+					"shared": 130996
+				},
+				"timing": {
+					"cpu_ms": 0.11150000244379,
+					"cpu_p90_ms": 0.151999995112419,
+					"draws": 30,
+					"gpu_ms": 1.1085000038147,
+					"gpu_p90_ms": 1.21000003814697,
+					"post_draw_hz": 594.353640416048
+				}
+			},
+			"joined": {
+				"depth": {
+					"extra": 15,
+					"interior_missing": 0,
+					"max": 14.3173705695566,
+					"mean": 0.0132742972636467,
+					"missing": 39,
+					"over_one_unit": 103,
+					"p95": 0.0145784892568841,
+					"shared": 130966
+				},
+				"timing": {
+					"cpu_ms": 0.112500000745058,
+					"cpu_p90_ms": 0.178000003099442,
+					"draws": 30,
+					"gpu_ms": 0.885500013828278,
+					"gpu_p90_ms": 2.01600003242493,
+					"post_draw_hz": 374.216484236131
+				}
+			},
+			"narrow": {
+				"depth": {
+					"extra": 80,
+					"interior_missing": 60,
+					"max": 14.3337624599485,
+					"mean": 0.0170014851305835,
+					"missing": 66,
+					"over_one_unit": 198,
+					"p95": 0.0111334693809484,
+					"shared": 130939
+				},
+				"timing": {
+					"cpu_ms": 0.123499996960163,
+					"cpu_p90_ms": 0.175999999046326,
+					"draws": 30,
+					"gpu_ms": 0.970999985933304,
+					"gpu_p90_ms": 1.17599999904633,
+					"post_draw_hz": 563.671379585702
+				}
+			},
+			"reference": {
+				"carrier_triangles": 0,
+				"coefficients": 576,
+				"cpu_ms": 0.146999999880791,
+				"cpu_p90_ms": 0.174999997019768,
+				"draws": 29,
+				"gpu_ms": 3.77149999141693,
+				"gpu_p90_ms": 4.73999977111816,
+				"patch_submissions": 36,
+				"patches": 36,
+				"post_draw_hz": 142.733100995563,
+				"reference_triangles": 1179648,
+				"splats": 0
+			}
+		},
+		"far": {
+			"counts": {
+				"budget_limited": 0,
+				"carrier_triangles": 4608,
+				"cells": 2304,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 576,
+				"created_batches": 36,
+				"culled_patches": 0,
+				"effective_min": 8,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 8,
+				"lod_min": 8,
+				"mixed_density_edges": 0,
+				"patch_submissions": 36,
+				"patch_tests": 0,
+				"patches": 36,
+				"planning_usec": 415,
+				"resized_batches": 0,
+				"splats": 2304,
+				"submitted_patches": 36,
+				"update_usec": 1566,
+				"visible_chunks": 1,
+				"visible_patches": 36
+			},
+			"framebuffer": [
+				480,
+				320
+			],
+			"guard": {
+				"depth": {
+					"extra": 174,
+					"interior_missing": 0,
+					"max": 24.1923854016164,
+					"mean": 0.137472772430954,
+					"missing": 18,
+					"over_one_unit": 144,
+					"p95": 0.111669523756305,
+					"shared": 11988
+				},
+				"timing": {
+					"cpu_ms": 0.103000000119209,
+					"cpu_p90_ms": 0.11599999666214,
+					"draws": 36,
+					"gpu_ms": 0.711999982595444,
+					"gpu_p90_ms": 0.870000004768372,
+					"post_draw_hz": 953.970903887431
+				}
+			},
+			"joined": {
+				"depth": {
+					"extra": 17,
+					"interior_missing": 0,
+					"max": 24.3446019040757,
+					"mean": 0.0406748947345783,
+					"missing": 33,
+					"over_one_unit": 34,
+					"p95": 0.0590357736122868,
+					"shared": 11973
+				},
+				"timing": {
+					"cpu_ms": 0.110500000417233,
+					"cpu_p90_ms": 0.155000001192093,
+					"draws": 36,
+					"gpu_ms": 0.710999995470047,
+					"gpu_p90_ms": 0.888999998569489,
+					"post_draw_hz": 901.374596259295
+				}
+			},
+			"narrow": {
+				"depth": {
+					"extra": 47,
+					"interior_missing": 6,
+					"max": 24.3656048877908,
+					"mean": 0.0527560115918137,
+					"missing": 26,
+					"over_one_unit": 62,
+					"p95": 0.0507056811999789,
+					"shared": 11980
+				},
+				"timing": {
+					"cpu_ms": 0.0874999985098839,
+					"cpu_p90_ms": 0.103000000119209,
+					"draws": 36,
+					"gpu_ms": 0.569499999284744,
+					"gpu_p90_ms": 0.860000014305115,
+					"post_draw_hz": 580.916880476352
+				}
+			},
+			"reference": {
+				"carrier_triangles": 0,
+				"coefficients": 576,
+				"cpu_ms": 0.155000001192093,
+				"cpu_p90_ms": 0.177000001072884,
+				"draws": 36,
+				"gpu_ms": 3.18500006198883,
+				"gpu_p90_ms": 3.90400004386902,
+				"patch_submissions": 36,
+				"patches": 36,
+				"post_draw_hz": 189.015073952148,
+				"reference_triangles": 1179648,
+				"splats": 0
+			}
+		},
+		"grazing": {
+			"counts": {
+				"budget_limited": 0,
+				"carrier_triangles": 18432,
+				"cells": 9216,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 576,
+				"created_batches": 36,
+				"culled_patches": 0,
+				"effective_min": 16,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 16,
+				"lod_min": 16,
+				"mixed_density_edges": 0,
+				"patch_submissions": 36,
+				"patch_tests": 36,
+				"patches": 36,
+				"planning_usec": 348,
+				"resized_batches": 0,
+				"splats": 9216,
+				"submitted_patches": 36,
+				"update_usec": 1329,
+				"visible_chunks": 1,
+				"visible_patches": 36
+			},
+			"framebuffer": [
+				480,
+				320
+			],
+			"guard": {
+				"depth": {
+					"extra": 404,
+					"interior_missing": 0,
+					"max": 14.2919662719336,
+					"mean": 0.020342248959032,
+					"missing": 9,
+					"over_one_unit": 234,
+					"p95": 0.0180275776596659,
+					"shared": 110345
+				},
+				"timing": {
+					"cpu_ms": 0.124499998986721,
+					"cpu_p90_ms": 0.178000003099442,
+					"draws": 36,
+					"gpu_ms": 0.961499989032745,
+					"gpu_p90_ms": 1.7960000038147,
+					"post_draw_hz": 154.426242166085
+				}
+			},
+			"joined": {
+				"depth": {
+					"extra": 4,
+					"interior_missing": 0,
+					"max": 14.3373996232416,
+					"mean": 0.00661864036112168,
+					"missing": 69,
+					"over_one_unit": 54,
+					"p95": 0.00831234832506667,
+					"shared": 110285
+				},
+				"timing": {
+					"cpu_ms": 0.113500002771616,
+					"cpu_p90_ms": 0.158999994397163,
+					"draws": 36,
+					"gpu_ms": 0.817499995231628,
+					"gpu_p90_ms": 0.931999981403351,
+					"post_draw_hz": 866.425992779783
+				}
+			},
+			"narrow": {
+				"depth": {
+					"extra": 111,
+					"interior_missing": 0,
+					"max": 14.3313661260358,
+					"mean": 0.00786277054808598,
+					"missing": 14,
+					"over_one_unit": 84,
+					"p95": 0.00651175386922986,
+					"shared": 110340
+				},
+				"timing": {
+					"cpu_ms": 0.115499999374151,
+					"cpu_p90_ms": 0.144999995827675,
+					"draws": 36,
+					"gpu_ms": 0.946999996900558,
+					"gpu_p90_ms": 1.14400005340576,
+					"post_draw_hz": 636.098595282269
+				}
+			},
+			"reference": {
+				"carrier_triangles": 0,
+				"coefficients": 576,
+				"cpu_ms": 0.108500000089407,
+				"cpu_p90_ms": 0.135000005364418,
+				"draws": 36,
+				"gpu_ms": 2.19749999046326,
+				"gpu_p90_ms": 2.26200008392334,
+				"patch_submissions": 36,
+				"patches": 36,
+				"post_draw_hz": 393.056010481494,
+				"reference_triangles": 1179648,
+				"splats": 0
+			}
+		},
+		"transition": {
+			"counts": {
+				"budget_limited": 0,
+				"carrier_triangles": 64576,
+				"cells": 32288,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"coefficients": 576,
+				"created_batches": 36,
+				"culled_patches": 0,
+				"effective_min": 8,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 32,
+				"lod_min": 24,
+				"mixed_density_edges": 31,
+				"patch_submissions": 36,
+				"patch_tests": 36,
+				"patches": 36,
+				"planning_usec": 384,
+				"resized_batches": 0,
+				"splats": 32288,
+				"submitted_patches": 36,
+				"update_usec": 1823,
+				"visible_chunks": 1,
+				"visible_patches": 36
+			},
+			"framebuffer": [
+				480,
+				320
+			],
+			"guard": {
+				"depth": {
+					"extra": 138,
+					"interior_missing": 0,
+					"max": 7.17926192576567,
+					"mean": 0.0020667221058205,
+					"missing": 2,
+					"over_one_unit": 19,
+					"p95": 0.00546011892285492,
+					"shared": 97486
+				},
+				"timing": {
+					"cpu_ms": 0.159500002861023,
+					"cpu_p90_ms": 0.215000003576279,
+					"draws": 36,
+					"gpu_ms": 1.48449999094009,
+					"gpu_p90_ms": 1.80299997329712,
+					"post_draw_hz": 194.947607830396
+				}
+			},
+			"joined": {
+				"depth": {
+					"extra": 7,
+					"interior_missing": 0,
+					"max": 6.45718378397816,
+					"mean": 0.000866973817046489,
+					"missing": 11,
+					"over_one_unit": 3,
+					"p95": 0.00211183540557869,
+					"shared": 97477
+				},
+				"timing": {
+					"cpu_ms": 0.138000003993511,
+					"cpu_p90_ms": 0.172000005841255,
+					"draws": 36,
+					"gpu_ms": 1.43149995803833,
+					"gpu_p90_ms": 1.57200002670288,
+					"post_draw_hz": 159.096332829528
+				}
+			},
+			"narrow": {
+				"depth": {
+					"extra": 43,
+					"interior_missing": 1,
+					"max": 6.45618246102731,
+					"mean": 0.000792245243416164,
+					"missing": 6,
+					"over_one_unit": 5,
+					"p95": 0.00200031211168739,
+					"shared": 97482
+				},
+				"timing": {
+					"cpu_ms": 0.133000001311302,
+					"cpu_p90_ms": 0.158999994397163,
+					"draws": 36,
+					"gpu_ms": 1.3125,
+					"gpu_p90_ms": 1.89999997615814,
+					"post_draw_hz": 286.580851622764
+				}
+			},
+			"reference": {
+				"carrier_triangles": 0,
+				"coefficients": 576,
+				"cpu_ms": 0.135999999940395,
+				"cpu_p90_ms": 0.164000004529953,
+				"draws": 36,
+				"gpu_ms": 2.31400001049042,
+				"gpu_p90_ms": 3.99799990653992,
+				"patch_submissions": 36,
+				"patches": 36,
+				"post_draw_hz": 241.002570694087,
+				"reference_triangles": 1179648,
+				"splats": 0
+			},
+			"uncoordinated": {
+				"extra": 7,
+				"interior_missing": 2,
+				"max": 6.45718378397816,
+				"mean": 0.000866012651564059,
+				"missing": 13,
+				"over_one_unit": 3,
+				"p95": 0.00210686996087794,
+				"shared": 97475
+			}
+		},
+		"transition-next": {
+			"counts": {
+				"budget_limited": 0,
+				"carrier_triangles": 67808,
+				"cells": 33904,
+				"changed_lod": 6,
+				"chunk_tests": 1,
+				"coefficients": 576,
+				"created_batches": 0,
+				"culled_patches": 0,
+				"effective_min": 8,
+				"framebuffer": [
+					480.0,
+					320.0
+				],
+				"lod_max": 32,
+				"lod_min": 24,
+				"mixed_density_edges": 23,
+				"patch_submissions": 36,
+				"patch_tests": 36,
+				"patches": 36,
+				"planning_usec": 377,
+				"resized_batches": 6,
+				"splats": 33904,
+				"submitted_patches": 36,
+				"update_usec": 640,
+				"visible_chunks": 1,
+				"visible_patches": 36
+			},
+			"framebuffer": [
+				480,
+				320
+			],
+			"guard": {
+				"depth": {
+					"extra": 54,
+					"interior_missing": 0,
+					"max": 0.105183136975108,
+					"mean": 0.000730569737319675,
+					"missing": 0,
+					"over_one_unit": 0,
+					"p95": 0.00262884715908385,
+					"shared": 145439
+				},
+				"timing": {
+					"cpu_ms": 0.109000001102686,
+					"cpu_p90_ms": 0.122000001370907,
+					"draws": 36,
+					"gpu_ms": 0.915499985218048,
+					"gpu_p90_ms": 1.5,
+					"post_draw_hz": 588.350656991567
+				}
+			},
+			"joined": {
+				"depth": {
+					"extra": 2,
+					"interior_missing": 0,
+					"max": 0.0617441370021687,
+					"mean": 0.000441319587029531,
+					"missing": 1,
+					"over_one_unit": 0,
+					"p95": 0.00144078259119773,
+					"shared": 145438
+				},
+				"timing": {
+					"cpu_ms": 0.146999999880791,
+					"cpu_p90_ms": 0.171000003814697,
+					"draws": 36,
+					"gpu_ms": 1.24700003862381,
+					"gpu_p90_ms": 1.64300000667572,
+					"post_draw_hz": 462.873674059788
+				}
+			},
+			"narrow": {
+				"depth": {
+					"extra": 14,
+					"interior_missing": 0,
+					"max": 0.588511531039535,
+					"mean": 0.000357971512492131,
+					"missing": 0,
+					"over_one_unit": 0,
+					"p95": 0.00111752849368152,
+					"shared": 145439
+				},
+				"timing": {
+					"cpu_ms": 0.103499997407198,
+					"cpu_p90_ms": 0.116999998688698,
+					"draws": 36,
+					"gpu_ms": 0.71450001001358,
+					"gpu_p90_ms": 1.43599998950958,
+					"post_draw_hz": 570.857713714857
+				}
+			},
+			"reference": {
+				"carrier_triangles": 0,
+				"coefficients": 576,
+				"cpu_ms": 0.148500002920628,
+				"cpu_p90_ms": 0.203999996185303,
+				"draws": 36,
+				"gpu_ms": 2.19200003147125,
+				"gpu_p90_ms": 4.58699989318848,
+				"patch_submissions": 36,
+				"patches": 36,
+				"post_draw_hz": 217.03743895822,
+				"reference_triangles": 1179648,
+				"splats": 0
+			}
+		}
+	},
+	"failures": [],
+	"reference_convergence": {
+		"extra": 1,
+		"interior_missing": 0,
+		"max": 14.2782571419561,
+		"mean": 0.000443946142950301,
+		"missing": 4,
+		"over_one_unit": 3,
+		"p95": 0.000435564626016571,
+		"shared": 110350
+	},
+	"reflection": {
+		"counts": {
+			"budget_limited": 0,
+			"carrier_triangles": 70432,
+			"cells": 35216,
+			"changed_lod": 0,
+			"chunk_tests": 1,
+			"coefficients": 576,
+			"created_batches": 36,
+			"culled_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				400.0,
+				300.0
+			],
+			"lod_max": 32,
+			"lod_min": 24,
+			"mixed_density_edges": 15,
+			"patch_submissions": 36,
+			"patch_tests": 36,
+			"patches": 36,
+			"planning_usec": 381,
+			"resized_batches": 0,
+			"splats": 35216,
+			"submitted_patches": 36,
+			"update_usec": 1655,
+			"visible_chunks": 1,
+			"visible_patches": 36
+		},
+		"framebuffer": [
+			400,
+			300
+		],
+		"guard": {
+			"depth": {
+				"extra": 27,
+				"interior_missing": 0,
+				"max": 11.4682834370425,
+				"mean": 0.0127296572340838,
+				"missing": 2,
+				"over_one_unit": 102,
+				"p95": 0.00777581695520801,
+				"shared": 73953
+			},
+			"timing": {
+				"cpu_ms": 0.0764999985694885,
+				"cpu_p90_ms": 0.0879999995231628,
+				"draws": 35,
+				"gpu_ms": 1.3115000128746,
+				"gpu_p90_ms": 1.56700003147125,
+				"post_draw_hz": 512.908189434091
+			}
+		},
+		"joined": {
+			"depth": {
+				"extra": 0,
+				"interior_missing": 0,
+				"max": 11.2338066655636,
+				"mean": 0.00406985056099829,
+				"missing": 15,
+				"over_one_unit": 23,
+				"p95": 0.00471881366479465,
+				"shared": 73940
+			},
+			"timing": {
+				"cpu_ms": 0.0854999981820583,
+				"cpu_p90_ms": 0.104999996721745,
+				"draws": 35,
+				"gpu_ms": 1.18999999761581,
+				"gpu_p90_ms": 1.33800005912781,
+				"post_draw_hz": 657.570277823442
+			}
+		},
+		"narrow": {
+			"depth": {
+				"extra": 6,
+				"interior_missing": 7,
+				"max": 11.3990161048696,
+				"mean": 0.00490810586569485,
+				"missing": 9,
+				"over_one_unit": 35,
+				"p95": 0.00337902490327124,
+				"shared": 73946
+			},
+			"timing": {
+				"cpu_ms": 0.0729999989271164,
+				"cpu_p90_ms": 0.0890000015497208,
+				"draws": 35,
+				"gpu_ms": 1.21950000524521,
+				"gpu_p90_ms": 1.41999995708466,
+				"post_draw_hz": 642.535874919683
+			}
+		},
+		"reference": {
+			"carrier_triangles": 0,
+			"coefficients": 576,
+			"cpu_ms": 0.0810000002384186,
+			"cpu_p90_ms": 0.0839999988675117,
+			"draws": 35,
+			"gpu_ms": 1.71750003099442,
+			"gpu_p90_ms": 2.02699995040894,
+			"patch_submissions": 36,
+			"patches": 36,
+			"post_draw_hz": 452.420449404313,
+			"reference_triangles": 1179648,
+			"splats": 0
+		}
+	},
+	"seams": {
+		"c0": 0.0,
+		"c1": 0.00000000000000133226762955019,
+		"edges": 60
+	},
+	"shadow": {
+		"counts": {
+			"budget_limited": 0,
+			"carrier_triangles": 36384,
+			"cells": 18192,
+			"changed_lod": 0,
+			"chunk_tests": 1,
+			"coefficients": 576,
+			"created_batches": 36,
+			"culled_patches": 0,
+			"effective_min": 12,
+			"framebuffer": [
+				480.0,
+				320.0
+			],
+			"lod_max": 24,
+			"lod_min": 16,
+			"mixed_density_edges": 28,
+			"patch_submissions": 36,
+			"patch_tests": 36,
+			"patches": 36,
+			"planning_usec": 376,
+			"resized_batches": 0,
+			"splats": 18192,
+			"submitted_patches": 36,
+			"update_usec": 1566,
+			"visible_chunks": 1,
+			"visible_patches": 36
+		},
+		"guard": {
+			"draws": 36,
+			"pixels": {
+				"extra": 9,
+				"missing": 2,
+				"reference": 15930
+			},
+			"timing": {
+				"cpu_ms": 0.111999999731779,
+				"cpu_p90_ms": 0.138999998569489,
+				"draws": 1,
+				"gpu_ms": 1.41699999570847,
+				"gpu_p90_ms": 1.68400001525879,
+				"post_draw_hz": 463.660600440478
+			}
+		},
+		"joined": {
+			"draws": 36,
+			"pixels": {
+				"extra": 1,
+				"missing": 5,
+				"reference": 15930
+			},
+			"timing": {
+				"cpu_ms": 0.0920000001788139,
+				"cpu_p90_ms": 0.104000002145767,
+				"draws": 1,
+				"gpu_ms": 1.07500004768372,
+				"gpu_p90_ms": 1.16999995708466,
+				"post_draw_hz": 797.395175759187
+			}
+		},
+		"narrow": {
+			"draws": 36,
+			"pixels": {
+				"extra": 5,
+				"missing": 4,
+				"reference": 15930
+			},
+			"timing": {
+				"cpu_ms": 0.120000001043081,
+				"cpu_p90_ms": 0.150999993085861,
+				"draws": 1,
+				"gpu_ms": 1.3484999537468,
+				"gpu_p90_ms": 1.77400004863739,
+				"post_draw_hz": 581.902822228688
+			}
+		}
+	},
+	"texture_bytes": 38390784
+}

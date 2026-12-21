@@ -58,6 +58,7 @@ func run() -> void:
 	terrain = Terrain.new()
 	terrain.asset = imported.asset
 	terrain.density = 32
+	terrain.surface_mode = 1 # Reproduce the historical tangent reference.
 	viewport.add_child(terrain)
 	RenderingServer.viewport_set_measure_render_time(viewport.get_viewport_rid(),true)
 	await frames(5)

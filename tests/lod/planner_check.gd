@@ -97,9 +97,49 @@ func run() -> void:
 	var low:=Plan.projected_scale(camera,Vector2(480,320),10)
 	var high:=Plan.projected_scale(camera,Vector2(960,640),10)
 	check(is_equal_approx(high,low*2),"framebuffer sensitivity")
+	check_edge_updates(viewport)
 	report={"cases":cases,"rejected_carrier_vertices":witnesses,"failures":failures}
 	var file:=FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
 	file.store_string(JSON.stringify(report,"\t"))
 	file.close()
 	print(JSON.stringify(report))
 	quit(0 if failures.is_empty() else 1)
+
+
+func check_edge_updates(viewport: Viewport) -> void:
+	var flat: Array[float] = []
+	flat.resize(16)
+	flat.fill(0.0)
+	var raised := flat.duplicate()
+	raised[0] = 1.0
+	camera.position = Vector3(2, 4, 5)
+	camera.look_at(Vector3(1, 0, 0.5))
+	for continuous: bool in [true, false]:
+		var grid: Grid = Grid.create({"kind":"heightfield", "origin":[0,0], "patchSize":1,
+			"columns":2, "rows":1, "patches":[{"id":"left","heights":flat},
+				{"id":"right","heights":flat if continuous else raised}]})
+		var terrain := LOD.new()
+		terrain.configure(grid, Vector2.ZERO, 1, Vector2i(2,1), Color.WHITE, 1, 0)
+		terrain.minimum = 1
+		terrain.maximum = 7
+		terrain.adaptive = false
+		terrain.cull = false
+		terrain.budget = 58
+		viewport.add_child(terrain)
+		terrain.update_view(camera, Vector2(480,320))
+		var left: ShaderMaterial = terrain._active[0].material_override
+		var right: ShaderMaterial = terrain._active[1].material_override
+		var left_density: int = left.get_shader_parameter("resolution")
+		var right_density: int = right.get_shader_parameter("resolution")
+		check(mini(left_density,right_density)==3 and maxi(left_density,right_density)==7,"nondivisible edge density")
+		if continuous:
+			check(left.get_shader_parameter("edge_density")==Vector4i(0,3,0,0),"shared left edge density")
+			check(right.get_shader_parameter("edge_density")==Vector4i(3,0,0,0),"shared right edge density")
+		else:
+			check(terrain.counts().mixed_density_edges==0,"authored discontinuity remains independent")
+		terrain.budget = 98
+		terrain.update_view(camera, Vector2(480,320))
+		if continuous:
+			check(left.get_shader_parameter("edge_density")==Vector4i.ZERO,"left edge reset after transition")
+			check(right.get_shader_parameter("edge_density")==Vector4i.ZERO,"right edge reset after transition")
+		terrain.free()

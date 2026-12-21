@@ -86,6 +86,16 @@ func _prepare() -> void:
 	await process_frame
 	await process_frame
 	_check(node.rendering_counts().get("visible_patches",0) > 0, "imported node adaptive camera plan")
+	var adaptive_batch: MultiMeshInstance3D = node._batches.get_child(0)
+	_check(adaptive_batch.material_override.get_shader_parameter("surface_mode") == 0,
+		"imported node uses joined carriers")
+	node.surface_mode = 1
+	node.seam_diagnostic = 3
+	_check(adaptive_batch.material_override.get_shader_parameter("surface_mode") == 1
+		and adaptive_batch.material_override.get_shader_parameter("seam_diagnostic") == 3,
+		"imported node forwards live seam controls")
+	node.surface_mode = 0
+	node.seam_diagnostic = 0
 	node.projected_lod = false
 	node.view_culling = false
 	node.cell_budget = 8
