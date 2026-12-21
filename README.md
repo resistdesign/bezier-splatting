@@ -14,6 +14,7 @@ The editor will be a desktop Godot export built with [Estragon](https://github.c
 - [Portable scene, terrain and geometry contract](docs/asset-format/README.md)
 - [Shared bicubic evaluator and numeric verification](docs/geometry/README.md)
 - [General XYZ surface native proof](docs/general-surface/README.md)
+- [Deterministic native landscape generation](docs/landscape/README.md)
 
 The production stack is native Godot with typed GDScript and shaders, and Estragon/Gogo/GGX for the standalone editor. Rust acceleration is conditional on measured benefit and owner approval. Contributor verification uses TypeScript ESM, Node 24.16.0 and Yarn 1.22.22. Run `yarn install --frozen-lockfile`, `yarn typecheck` and `yarn golden:fixtures /tmp/bezier-fixtures` from a full Git checkout. See the [golden guide](docs/goldens/README.md#current-contributor-workflow) for browser and native EGL commands.
 

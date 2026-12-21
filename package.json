@@ -17,7 +17,8 @@
     "native:spike": "node tools/native-spike.ts",
     "asset:check": "node tools/asset-format.ts",
     "geometry:check": "node tools/geometry-check.ts",
-    "general:check": "node tools/general-surface.ts"
+    "general:check": "node tools/general-surface.ts",
+    "landscape:check": "node tools/landscape-check.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
