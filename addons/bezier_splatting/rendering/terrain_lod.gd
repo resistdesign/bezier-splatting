@@ -1,0 +1,178 @@
+extends Node3D
+## One plan per viewport camera. Native geometry handles final per-pass culling.
+const Plan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
+const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
+const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
+const Source = preload("res://addons/bezier_splatting/rendering/terrain_surface.gdshader")
+const CHUNK_SIZE: int = 6
+
+class PatchRecord:
+	var origin: Vector3
+	var matrix: Projection
+	var hull: AABB
+	var second: PackedFloat64Array
+
+var minimum: int=4
+var maximum: int=32
+var pixel_error: float=0.35
+var adaptive: bool=true
+var cull: bool=true
+var shadow_casters: bool=false
+var budget: int=Plan.MAX_CELLS
+var _plan:=Plan.new()
+var _records: Array[PatchRecord]=[]
+var _active: Dictionary={}
+var _resolutions: Dictionary={}
+var _quad:=QuadMesh.new()
+var _meshes: Dictionary = {}
+var _step: float
+var _color: Color
+var _roughness: float
+var _metallic: float
+var _exact: bool=true
+var _cells: bool
+var _normal_view: bool
+var _coverage: bool
+var _last_view: Array=[]
+var _stats: Dictionary={}
+
+func configure(grid: Grid,origin: Vector2,step: float,dimensions: Vector2i,color: Color,
+		roughness: float,metallic: float) -> bool:
+	if grid==null or dimensions.x<1 or dimensions.y<1 or step<=0:
+		return false
+	_step=step
+	_color=color
+	_roughness=roughness
+	_metallic=metallic
+	for z in dimensions.y:
+		for x in dimensions.x:
+			var patch:=grid.patch_at(z*dimensions.x+x)
+			if patch==null:
+				return false
+			var record:=PatchRecord.new()
+			record.origin=Vector3(origin.x+x*step,0,origin.y+z*step)
+			var h:=patch.controls()
+			record.matrix=Projection(Vector4(h[0],h[1],h[2],h[3]),Vector4(h[4],h[5],h[6],h[7]),
+				Vector4(h[8],h[9],h[10],h[11]),Vector4(h[12],h[13],h[14],h[15]))
+			var range_y:=patch.bounds()
+			record.hull=AABB(Vector3(0,range_y[0],0),Vector3(step,range_y[1]-range_y[0],step))
+			record.second=patch.second_bounds()
+			_records.append(record)
+	for z in range(0,dimensions.y,CHUNK_SIZE):
+		for x in range(0,dimensions.x,CHUNK_SIZE):
+			var chunk:=Plan.Chunk.new()
+			for j in range(z,mini(z+CHUNK_SIZE,dimensions.y)):
+				for i in range(x,mini(x+CHUNK_SIZE,dimensions.x)):
+					var index: int=j*dimensions.x+i
+					var record:=_records[index]
+					var chart:=Plan.Chart.new()
+					chart.index=index
+					chart.error=Scalar.tangent_error(record.second,0.8,0.8)
+					# The view planner expands the exact hull by the worst permitted Taylor remainder.
+					chart.bounds=record.hull
+					chart.bounds.position+=record.origin
+					chunk.charts.append(chart)
+			_plan.chunks.append(chunk)
+	_plan.chart_count=_records.size()
+	return true
+
+func _process(_delta: float) -> void:
+	var camera:=get_viewport().get_camera_3d()
+	if camera==null:
+		return
+	var size:=get_viewport().get_visible_rect().size*get_viewport().scaling_3d_scale
+	var signature: Array=[camera.get_instance_id(),camera.global_transform,camera.projection,camera.fov,camera.size,
+		camera.near,camera.far,camera.keep_aspect,camera.frustum_offset,camera.h_offset,camera.v_offset,
+		global_transform,size,minimum,maximum,pixel_error,adaptive,cull,shadow_casters,budget]
+	if signature==_last_view:
+		return
+	_last_view=signature
+	update_view(camera,size)
+
+func update_view(camera: Camera3D,size: Vector2) -> void:
+	var start:=Time.get_ticks_usec()
+	var plan:=_plan.plan(camera,global_transform,size,clampi(minimum,1,64),clampi(maximum,minimum,64),
+		maxf(pixel_error,0.01),adaptive,cull,shadow_casters,budget)
+	var planned_usec:=Time.get_ticks_usec()-start
+	var wanted: Dictionary={}
+	var created: int=0
+	var resized: int=0
+	for candidate: Plan.Candidate in plan.candidates:
+		wanted[candidate.chart.index]=candidate
+	for index: int in _active.keys():
+		if not wanted.has(index):
+			_active[index].free()
+			_active.erase(index)
+			_resolutions.erase(index)
+	for candidate: Plan.Candidate in plan.candidates:
+		var index:=candidate.chart.index
+		if not _active.has(index):
+			_active[index]=_create(index,candidate.resolution)
+			_resolutions[index]=candidate.resolution
+			created+=1
+		elif _resolutions[index]!=candidate.resolution:
+			_resize(_active[index],index,candidate.resolution)
+			_resolutions[index]=candidate.resolution
+			resized+=1
+		var instance: MultiMeshInstance3D=_active[index]
+		instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if shadow_casters:
+			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if candidate.camera_visible else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_stats=plan.stats
+	_stats.merge({"planning_usec":planned_usec,"update_usec":Time.get_ticks_usec()-start,
+		"created_batches":created,"resized_batches":resized,"splats":_stats.cells,
+		"carrier_triangles":_stats.cells*2,"coefficients":_records.size()*16,
+		"patch_submissions":_stats.submitted_patches})
+
+func _create(index: int,n: int) -> MultiMeshInstance3D:
+	var material:=ShaderMaterial.new()
+	material.shader=Source
+	material.set_shader_parameter("heights",_records[index].matrix)
+	material.set_shader_parameter("width",_step)
+	material.set_shader_parameter("terrain_color",_color)
+	material.set_shader_parameter("roughness",_roughness)
+	material.set_shader_parameter("metallic",_metallic)
+	var instance:=MultiMeshInstance3D.new()
+	instance.multimesh=_carrier(n)
+	instance.position=_records[index].origin
+	instance.material_override=material
+	instance.custom_aabb=_bounds(index,n)
+	material.set_shader_parameter("resolution",n)
+	_apply_diagnostics(material)
+	add_child(instance)
+	return instance
+
+func _resize(instance: MultiMeshInstance3D,index: int,n: int) -> void:
+	instance.multimesh=_carrier(n)
+	instance.custom_aabb=_bounds(index,n)
+	instance.material_override.set_shader_parameter("resolution",n)
+
+func _carrier(n: int) -> MultiMesh:
+	# Identical carrier IDs and transforms can be shared across charts at this density.
+	# Each instance overrides the shared mesh AABB with its own displaced hull.
+	if not _meshes.has(n):
+		_meshes[n]=Batches.carrier_mesh(_quad,n*n,AABB(Vector3(-1,-1,-1),Vector3(2,2,2)))
+	return _meshes[n]
+
+
+func _bounds(index: int,n: int) -> AABB:
+	var record:=_records[index]
+	return record.hull.grow(Scalar.tangent_error(record.second,0.8/n,0.8/n)+0.0001)
+
+func diagnostics(exact: bool,cells: bool,normals: bool=false,coverage: bool=false) -> void:
+	_exact=exact
+	_cells=cells
+	_normal_view=normals
+	_coverage=coverage
+	for instance: MultiMeshInstance3D in _active.values():
+		_apply_diagnostics(instance.material_override)
+
+func _apply_diagnostics(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("exact_normals",_exact)
+	material.set_shader_parameter("cell_boundaries",_cells)
+	material.set_shader_parameter("normal_view",_normal_view)
+	material.set_shader_parameter("coverage_view",_coverage)
+
+func counts() -> Dictionary:
+	return _stats.duplicate()

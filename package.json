@@ -21,7 +21,8 @@
     "landscape:check": "node tools/landscape-check.ts",
     "native:projects": "node tools/native-projects.ts",
     "addon:check": "node tools/addon-check.ts",
-    "terrain:check": "node tools/terrain-check.ts"
+    "terrain:check": "node tools/terrain-check.ts",
+    "lod:check": "node tools/lod-check.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

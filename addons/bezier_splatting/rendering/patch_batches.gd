@@ -57,6 +57,12 @@ func configure(grid: Grid, origin: Vector2, step: float, dimensions: Vector2i, d
 
 
 static func carrier_batch(carrier: Mesh, sample_count: int, bounds: AABB) -> MultiMeshInstance3D:
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = carrier_mesh(carrier, sample_count, bounds)
+	return instance
+
+
+static func carrier_mesh(carrier: Mesh, sample_count: int, bounds: AABB) -> MultiMesh:
 	# Geometry-specific callers provide a conservative bound and shader; the
 	# submission itself only needs a carrier and number of sample IDs.
 	var batch := MultiMesh.new()
@@ -66,9 +72,7 @@ static func carrier_batch(carrier: Mesh, sample_count: int, bounds: AABB) -> Mul
 	for i in sample_count:
 		batch.set_instance_transform(i, Transform3D.IDENTITY)
 	batch.custom_aabb = bounds
-	var instance := MultiMeshInstance3D.new()
-	instance.multimesh = batch
-	return instance
+	return batch
 
 
 func diagnostics(exact: bool, cells: bool, normals: bool = false, coverage: bool = false) -> void:

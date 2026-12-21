@@ -77,6 +77,24 @@ func _prepare() -> void:
 	root.add_child(node)
 	await process_frame
 	_check(node.rendering_counts().get("splats", 0) == 2048, "imported node creates fixed-density batches")
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(12,10,9)
+	camera.look_at(Vector3(10,2,-4))
+	camera.current = true
+	node.adaptive_lod = true
+	await process_frame
+	await process_frame
+	_check(node.rendering_counts().get("visible_patches",0) > 0, "imported node adaptive camera plan")
+	node.projected_lod = false
+	node.view_culling = false
+	node.cell_budget = 8
+	await process_frame
+	await process_frame
+	_check(node.rendering_counts().get("cells",0) == 8, "imported node applies cell budget and live controls")
+	node.adaptive_lod = false
+	await process_frame
+	camera.free()
 	var transform := node.geometry_to_world()
 	_check(transform.origin.is_equal_approx(Vector3(11, 2.5, -5)), "translation is normalized to meters")
 	_check(transform.basis.x.is_equal_approx(Vector3(0.0, 0.0, -0.25))
