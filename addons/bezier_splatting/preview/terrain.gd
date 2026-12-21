@@ -21,9 +21,12 @@ func _ready() -> void:
 		push_error("Preview submission failed")
 		return
 	$Patches.add_child(batches)
+	batches.scene_options(1, true)
 	patch_count = batches.counts().patches
 	$Camera.look_at(Vector3.ZERO)
 	$Sun.rotation_degrees = Vector3(-55,-35,0)
+	var sample := terrain.query(2.0, -1.0)
+	$Prop.position = Vector3(2.0, sample.height + 0.5, -1.0)
 	if "--smoke" in OS.get_cmdline_user_args():
 		await get_tree().process_frame
 		if patch_count != 36 or terrain.query(0,0) == null or not FileAccess.file_exists("res://addons/bezier_splatting/contract/bezier-assets-v1.schema.json"):

@@ -5,6 +5,7 @@ const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
 const Source = preload("res://addons/bezier_splatting/rendering/terrain_surface.gdshader")
+const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
 const CHUNK_SIZE: int = 6
 
 class PatchRecord:
@@ -20,6 +21,8 @@ var pixel_error: float=0.35
 var adaptive: bool=true
 var cull: bool=true
 var shadow_casters: bool=false
+var render_layers: int = 1
+var cast_shadows: bool = true
 var budget: int=Plan.MAX_CELLS
 var _plan:=Plan.new()
 var _records: Array[PatchRecord]=[]
@@ -98,7 +101,7 @@ func _process(_delta: float) -> void:
 	var size:=get_viewport().get_visible_rect().size*get_viewport().scaling_3d_scale
 	var signature: Array=[camera.get_instance_id(),camera.global_transform,camera.projection,camera.fov,camera.size,
 		camera.near,camera.far,camera.keep_aspect,camera.frustum_offset,camera.h_offset,camera.v_offset,
-		global_transform,size,minimum,maximum,pixel_error,adaptive,cull,shadow_casters,budget]
+		global_transform,size,minimum,maximum,pixel_error,adaptive,cull,shadow_casters,cast_shadows,render_layers,budget]
 	if signature==_last_view:
 		return
 	_last_view=signature
@@ -107,12 +110,13 @@ func _process(_delta: float) -> void:
 func update_view(camera: Camera3D,size: Vector2) -> void:
 	var start:=Time.get_ticks_usec()
 	var plan:=_plan.plan(camera,global_transform,size,clampi(minimum,1,64),clampi(maximum,minimum,64),
-		maxf(pixel_error,0.01),adaptive,cull,shadow_casters,budget)
+		maxf(pixel_error,0.01),adaptive,cull,cast_shadows and shadow_casters,budget)
 	var planned_usec:=Time.get_ticks_usec()-start
 	var wanted: Dictionary={}
 	var created: int=0
 	var resized: int=0
 	var coordinated_edges: int = 0
+	var shadow_only: int = 0
 	for candidate: Plan.Candidate in plan.candidates:
 		wanted[candidate.chart.index]=candidate.resolution
 	for index: int in _active.keys():
@@ -142,14 +146,23 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 		if _edge_densities.get(index, Vector4i.ZERO) != edge_density:
 			instance.material_override.set_shader_parameter("edge_density", edge_density)
 			_edge_densities[index] = edge_density
-		instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if shadow_casters:
-			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if candidate.camera_visible else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var shadow_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if cast_shadows:
+			shadow_mode = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if not candidate.camera_visible:
+				shadow_mode = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				shadow_only += 1
+		NativeScene.apply_geometry(instance, render_layers, shadow_mode)
 	_stats=plan.stats
 	_stats.merge({"planning_usec":planned_usec,"update_usec":Time.get_ticks_usec()-start,
 		"created_batches":created,"resized_batches":resized,"splats":_stats.cells,
 		"carrier_triangles":_stats.cells*2,"coefficients":_records.size()*16,
-		"patch_submissions":_stats.submitted_patches,"mixed_density_edges":coordinated_edges})
+		"patch_submissions":_stats.submitted_patches,"mixed_density_edges":coordinated_edges,
+		"shadow_only_patches":shadow_only})
+
+func scene_options(layers: int, enabled: bool) -> void:
+	render_layers = layers
+	cast_shadows = enabled
 
 func _create(index: int,n: int) -> MultiMeshInstance3D:
 	var material:=ShaderMaterial.new()

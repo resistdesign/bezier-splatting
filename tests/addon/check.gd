@@ -77,6 +77,12 @@ func _prepare() -> void:
 	root.add_child(node)
 	await process_frame
 	_check(node.rendering_counts().get("splats", 0) == 2048, "imported node creates fixed-density batches")
+	node.render_layers = 8
+	node.cast_shadows = false
+	var fixed_instance: GeometryInstance3D = node._batches.get_child(0)
+	_check(fixed_instance.layers == 8 and fixed_instance.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		"fixed terrain applies native render and caster settings")
+	node.cast_shadows = true
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(12,10,9)
@@ -87,6 +93,12 @@ func _prepare() -> void:
 	await process_frame
 	_check(node.rendering_counts().get("visible_patches",0) > 0, "imported node adaptive camera plan")
 	var adaptive_batch: MultiMeshInstance3D = node._batches.get_child(0)
+	_check(adaptive_batch.layers == 8 and adaptive_batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		"adaptive terrain preserves layers and visible shadow casting")
+	var capabilities := node.lighting_diagnostics()
+	_check(capabilities.terrain_layers == 8 and capabilities.diagnostics.has("off_camera_terrain_casters_culled"),
+		"adaptive terrain diagnoses partial caster visibility")
+	node.render_layers = 1
 	_check(adaptive_batch.material_override.get_shader_parameter("surface_mode") == 0,
 		"imported node uses joined carriers")
 	node.surface_mode = 1

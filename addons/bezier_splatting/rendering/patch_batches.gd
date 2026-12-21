@@ -3,6 +3,7 @@ extends Node3D
 const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const ShaderSource = preload("res://addons/bezier_splatting/rendering/terrain_surface.gdshader")
+const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
 
 const MAX_CELLS: int = 1_048_576
 var _materials: Array[ShaderMaterial] = []
@@ -87,6 +88,11 @@ func surface_options(mode: int, seam_diagnostic: int) -> void:
 	for material: ShaderMaterial in _materials:
 		material.set_shader_parameter("surface_mode", mode)
 		material.set_shader_parameter("seam_diagnostic", seam_diagnostic)
+
+func scene_options(layers: int, cast_shadows: bool) -> void:
+	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for instance: GeometryInstance3D in get_children():
+		NativeScene.apply_geometry(instance, layers, mode)
 
 
 func counts() -> Dictionary:

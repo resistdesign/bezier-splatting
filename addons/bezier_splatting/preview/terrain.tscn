@@ -1,4 +1,4 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://addons/bezier_splatting/preview/terrain.gd" id="1"]
 
@@ -8,6 +8,14 @@ background_color = Color(0.11, 0.16, 0.22, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.87, 0.91, 1, 1)
 ambient_light_energy = 0.55
+
+[sub_resource type="StandardMaterial3D" id="PropMaterial"]
+albedo_color = Color(0.66, 0.39, 0.23, 1)
+roughness = 0.7
+
+[sub_resource type="BoxMesh" id="PropMesh"]
+material = SubResource("PropMaterial")
+size = Vector3(1.4, 1.0, 1.4)
 
 [node name="Terrain" type="Node3D"]
 script = ExtResource("1")
@@ -21,6 +29,18 @@ size = 36.0
 current = true
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
+light_cull_mask = 3
+shadow_caster_mask = 3
+shadow_enabled = true
+shadow_bias = 0.14
+shadow_normal_bias = 1.5
+directional_shadow_mode = 0
+directional_shadow_max_distance = 55.0
+sky_mode = 1
+
+[node name="Prop" type="MeshInstance3D" parent="."]
+layers = 2
+mesh = SubResource("PropMesh")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")
