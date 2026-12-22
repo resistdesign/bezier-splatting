@@ -1,84 +1,111 @@
 extends Node3D
-## Bounded foundation scene shared by the example and modeler.
+## Shared native scene for the app and ordinary game.
 const Job = preload("res://addons/bezier_splatting/generation/landscape_job.gd")
+const Reference = preload("res://addons/bezier_splatting/preview/world_explorer.gd")
 
 @onready var terrain: BezierTerrain3D = $Patches
+@onready var camera: Camera3D = $Camera
+@onready var sun: DirectionalLight3D = $Sun
+@onready var world: WorldEnvironment = $WorldEnvironment
+var water: BezierWater3D
+var projector: BezierProjectedLight3D
+var builtin: String = "basin"
+var view_pivot := Vector3(0,0.1,0)
 var _inspection: bool
+var _basin: BezierTerrainAsset
 
 func set_preview_visible(active: bool) -> void:
 	visible = active
-	var projector := get_node_or_null("ProjectedLight") as BezierProjectedLight3D
 	if projector != null:
 		projector.inspect_ground = active and _inspection
 
 func apply_quality_profile(profile: BezierQualityProfile) -> Error:
-	var water := get_node_or_null("Water") as BezierWater3D
-	var projector := get_node_or_null("ProjectedLight") as BezierProjectedLight3D
 	return profile.apply(terrain, water, projector) if profile != null else ERR_INVALID_PARAMETER
 
 func _ready() -> void:
-	var options := {"preset":"hills","seed":312,"relief":1.0,"scale":1.0,"detail":0.4,"size":24,"grid":6}
-	var job := Job.new(Job.VERSION,options,"grass")
-	if job.advance(15) != Job.Status.COMPLETE:
-		push_error("Preview generation failed")
-		return
-	var source := {"format": "bezier-runtime", "version": 1, "scene": {
-		"id": "terrain-preview", "revision": 0, "coordinateSystem": "rh-y-up-xz", "metersPerUnit": 1,
-		"layers": [{"id": "landscape", "name": "Landscape", "enabled": true}],
-		"dependencies": [], "instances": [], "water": [],
-		"materials": [{"id": "grass", "name": "Grass", "baseColor": [0.19, 0.43, 0.24, 1.0],
-			"roughness": 0.95, "metallic": 0.0}],
-		"objects": [{"id": "hills", "name": "Hills", "geometry": job.geometry()}],
-	}}
-	var imported := BezierTerrainImport.from_data(source)
-	if not imported.ok():
-		push_error(imported.diagnostic())
-		return
-	terrain.apply_quality(BezierTerrain3D.Quality.FIXED)
-	terrain.terrain_material = BezierTerrainMaterial.grass_and_sand(0.25)
-	if terrain.install_terrain(imported.asset) != OK:
-		push_error("Preview submission failed")
-		return
-	var water := BezierWater3D.new()
+	water = BezierWater3D.new()
 	water.body_id = "preview-lake"
 	water.name = "Water"
-	water.extent = Rect2(-12, -12, 24, 24)
-	water.grid = Vector2i(12, 12)
 	water.terrain = terrain
-	water.reflection_enabled = true
 	water.reflection_meshes.assign([$Prop])
-	water.reflection_lights.assign([$Sun])
+	water.reflection_lights.assign([sun])
 	add_child(water)
-	var projector := BezierProjectedLight3D.new()
+	projector = BezierProjectedLight3D.new()
 	projector.name = "ProjectedLight"
 	projector.water = water
-	projector.sun = $Sun
-	projector.filter_receivers = true
+	projector.sun = sun
 	add_child(projector)
-	var inspect := "--inspect-light" in OS.get_cmdline_user_args()
-	_inspection = inspect
-	projector.inspect_ground = inspect
-	var profile := BezierQualityProfile.preset(BezierQualityProfile.recommended_tier())
-	if apply_quality_profile(profile) != OK:
-		push_error("Preview quality application failed")
+	var args := OS.get_cmdline_user_args()
+	_inspection = args.has("--inspect-light")
+	var selection := args.find("--reference")
+	var requested := args[selection+1] if selection>=0 and selection+1<args.size() else "basin"
+	if open_builtin(requested) != OK:
+		push_error("Could not open native preview: " + requested)
 		return
-	if inspect:
-		water.hide()
-	$Camera.look_at(Vector3.ZERO)
-	$Sun.rotation_degrees = Vector3(-55,-35,0)
-	var sample := terrain.sample_geometry(2.0, -1.0)
-	$Prop.position = sample.position + Vector3.UP * 0.5
-	if "--smoke" in OS.get_cmdline_user_args():
+	var frozen := args.find("--reference-time")
+	if frozen>=0 and frozen+1<args.size() and args[frozen+1].is_valid_float():
+		var phase := args[frozen+1].to_float()
+		if is_finite(phase):
+			water.animated = false
+			water.wave_time = phase
+	if args.has("--smoke"):
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var pass_ready: bool = projector.projection_stats().get("ground_bound", false) \
-			and (inspect or not profile.reflection or water.reflection_stats().get("updates", 0) > 0)
-		if (terrain.rendering_counts().get("patches", 0) != 36 or terrain.sample_geometry(0, 0) == null
-				or (not inspect and water.rendering_counts().get("splats", 0) <= 0)
-				or not pass_ready
+		var reflection_ready: bool = _inspection or not water.reflection_enabled or water.reflection_stats().get("updates",0)>0
+		if (terrain.rendering_counts().get("patches", 0) != (144 if builtin=="lake" else 36)
+				or terrain.sample_geometry(0, 0) == null or not projector.projection_stats().get("ground_bound",false)
+				or (not _inspection and water.rendering_counts().get("splats",0)<=0)
+			or not reflection_ready
 				or not FileAccess.file_exists("res://addons/bezier_splatting/contract/bezier-assets-v1.schema.json")):
 			push_error("Terrain startup failed")
 			get_tree().quit(1)
 			return
-		print("PASS shared terrain startup (36 native patch batches)")
+		print("PASS shared terrain startup ("+builtin+")")
 		get_tree().quit()
+
+func open_builtin(id: String) -> Error:
+	if id not in ["basin","lake","hills"]:
+		return ERR_INVALID_PARAMETER
+	var snapshot := _basin if id=="basin" else null
+	if snapshot == null and id!="hills":
+		var file := "original-basin.json" if id=="basin" else "seeded-lake.json"
+		var fixture := BezierTerrainImport.read_file("res://addons/bezier_splatting/preview/fixtures/"+file)
+		if not fixture.ok():
+			push_error(fixture.diagnostic())
+			return ERR_INVALID_DATA
+		snapshot = fixture.asset
+	if snapshot == null:
+		var options := {"preset":"hills","seed":312,"relief":1.0,"scale":1.0,"detail":0.4,"size":24,"grid":6}
+		var job := Job.new(Job.VERSION,options,"grass")
+		if job.advance(15) != Job.Status.COMPLETE:
+			return ERR_INVALID_DATA
+		var source := {"format":"bezier-runtime","version":1,"scene":{
+			"id":"terrain-preview","revision":0,"coordinateSystem":"rh-y-up-xz","metersPerUnit":1,
+			"layers":[{"id":"landscape","name":"Landscape","enabled":true}],
+			"dependencies":[],"instances":[],"water":[],
+			"materials":[{"id":"grass","name":"Grass","baseColor":[0.19,0.43,0.24,1.0],"roughness":0.95,"metallic":0.0}],
+			"objects":[{"id":"hills","name":"Hills","geometry":job.geometry()}]}}
+		var imported := BezierTerrainImport.from_data(source)
+		if not imported.ok():
+			return ERR_INVALID_DATA
+		snapshot = imported.asset
+	var installed := terrain.install_terrain(snapshot)
+	if installed != OK:
+		return installed
+	if id=="basin":
+		_basin = snapshot
+	builtin = id
+	var distance := 34.0 if id=="lake" else 37.0
+	view_pivot = Vector3(0,0.1,0)
+	Reference.camera_pose(camera,view_pivot,0.8,0.57,distance,12.0)
+	Reference.configure(terrain,water,projector,camera,world.environment,distance,2.5 if id=="lake" else 1.25)
+	if OS.get_cmdline_user_args().has("--reference-shore") and id!="hills":
+		view_pivot = Reference.shore_pivot(id=="lake")
+		Reference.camera_pose(camera,view_pivot,-0.8,0.05,3.2,12.0)
+	var prop := $Prop as MeshInstance3D
+	prop.visible = id=="hills"
+	if prop.visible:
+		prop.position = terrain.sample_geometry(2.0,-1.0).position+Vector3.UP*0.5
+	water.visible = not _inspection
+	projector.inspect_ground = _inspection
+	return OK

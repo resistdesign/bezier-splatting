@@ -6,8 +6,9 @@ const Navigation = preload("../camera_navigation.gd")
 const Guides = preload("../scene_guides.gd")
 const Chrome = preload("../workbench_theme.gd")
 const Proof = preload("../verification.gd")
+const ViewportDelivery = preload("ViewportDelivery.gd")
 
-@bindable var document_title: String = "Hills"
+@bindable var document_title: String = "Original basin"
 @bindable var source_label: String = "Built-in landscape"
 @bindable var selected: String = "Terrain"
 @bindable var inspector: String = ""
@@ -33,7 +34,6 @@ var nav := Navigation.new()
 var guides := Guides.new()
 var selection_bounds: AABB
 var world_bounds: AABB
-var sample_asset: BezierTerrainAsset
 var import_job: BezierTerrainImport
 var import_path: String
 var dialog: FileDialog
@@ -76,7 +76,9 @@ func build_view() -> Element:
             <VBoxContainer>
               <Label text="DOCUMENT" theme_type_variation="Muted" />
               <Label text={self.source_label} autowrap_mode={TextServer.AUTOWRAP_WORD_SMART} custom_minimum_size={Vector2(145,0)} />
-              <Button name="BuiltIn" text="Hills (built-in)" disabled={self.importing} pressed={restore_hills} />
+              <Button name="BuiltIn" text="Original basin" disabled={self.importing} pressed={open_builtin.bind("basin")} />
+              <Button name="ReferenceLake" text="Seeded lake" disabled={self.importing} pressed={open_builtin.bind("lake")} />
+              <Button name="Hills" text="Hills" disabled={self.importing} pressed={open_builtin.bind("hills")} />
               <HSeparator />
               <Label text="SCENE" theme_type_variation="Muted" />
               <Button name="SelectTerrain" text="Terrain" pressed={select_terrain} />
@@ -123,7 +125,10 @@ func build_view() -> Element:
         </PanelContainer>
         <PanelContainer>
           <VBoxContainer>
-            <Label name="Status" text={self.status} tooltip_text={self.status} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} theme_type_variation="Accent" />
+            <HBoxContainer>
+              <Label name="Status" text={self.status} tooltip_text={self.status} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} theme_type_variation="Accent" size_flags_horizontal={Control.SIZE_EXPAND_FILL} />
+              <ViewportDelivery name="ViewportDelivery" custom_minimum_size={Vector2(265,20)} />
+            </HBoxContainer>
             <Label text="Orbit: middle/right drag  ·  Pan: Shift+drag / trackpad  ·  Zoom: wheel / pinch  ·  F: frame  ·  Home: world  ·  P: projection" text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} theme_type_variation="Muted" />
           </VBoxContainer>
         </PanelContainer>
@@ -131,8 +136,7 @@ func build_view() -> Element:
     </Control>
 
 func _ready() -> void:
-    sample_asset = scene.terrain.asset
-    nav.attach(scene.get_node("Camera") as Camera3D)
+    sync_builtin_camera()
     scene.add_child(guides)
     guides.hide()
     persistent = DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--workbench-test") and not OS.get_cmdline_user_args().has("--workbench-proof")
@@ -301,27 +305,32 @@ func _process(_delta: float) -> void:
     frame_world()
     status = "Opened "+document_title+" · read-only"
 
-func restore_hills() -> void:
+func open_builtin(id: String) -> void:
     if importing:
+        return
+    if scene.open_builtin(id) != OK:
+        status = "Could not open built-in scene"
         return
     imported = false
     nav.bookmarks.clear()
     bookmark_label = "No bookmarks"
-    scene.terrain.install_terrain(sample_asset)
-    scene.terrain.terrain_material = BezierTerrainMaterial.grass_and_sand(0.25)
-    (scene.get_node("Prop") as Node3D).show()
-    document_title = "Hills"
-    source_label = "Built-in landscape"
+    sync_builtin_camera()
     set_mode("Lit")
     refresh_bounds()
     select_terrain()
-    frame_world()
     status = "Built-in landscape"
+
+func sync_builtin_camera() -> void:
+    nav.attach(scene.get_node("Camera") as Camera3D,scene.view_pivot)
+    projection_label = "Perspective"
+    document_title = "Original basin" if scene.builtin == "basin" else ("Seeded lake" if scene.builtin == "lake" else "Hills")
+    source_label = "Built-in landscape"
 
 func refresh_bounds() -> void:
     var bounds := scene.terrain.asset.bounds_in_source_units()
     var local := AABB(Vector3(bounds[0],bounds[1],bounds[2]),Vector3(bounds[3]-bounds[0],bounds[4]-bounds[1],bounds[5]-bounds[2]))
     world_bounds = scene.terrain.geometry_to_world()*local
+    nav.world_bounds = world_bounds
     selection_bounds = world_bounds
     guides.rebuild(world_bounds)
 
@@ -408,6 +417,9 @@ func toggle_preview() -> void:
     var projector := scene.get_node("ProjectedLight") as BezierProjectedLight3D
     projector.inspect_ground = preview_visible and not imported and mode == "Sunlight"
     viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if preview_visible else SubViewport.UPDATE_DISABLED
+    var delivery := find_child("ViewportDelivery",true,false) as ViewportDelivery
+    if delivery != null:
+        delivery.set_active(preview_visible)
 
 func save_bookmark(index: int) -> void:
     nav.store(index)

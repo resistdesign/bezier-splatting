@@ -2,6 +2,8 @@
 
 The shared `BezierWater3D` node now defaults to resolved optical composition. The standalone Estragon workbench and ordinary game mount the same native geometry and optical shaders. See [#17 geometry and queries](../water-geometry/README.md) for the accepted wave field, bounds, adaptive chart grid and historical opaque-geometry evidence.
 
+Use the matched original-browser shoreline views, signed height and native opaque-depth probes when changing wave displacement, clipping or optics. [World Explorer regression guide](../visual-parity/README.md).
+
 ## Native pass architecture
 
 Each visible chart shares its GPU-evaluated carrier mesh, wave state, edge lattice and transform between two Godot spatial materials. The first material executes in the transparent queue at priority −100 with native depth writes enabled. Its zero-alpha blend preserves scene color while the Godot depth buffer retains the nearest water sample or any closer opaque geometry. This is a depth-only operation in terms of its effect on the framebuffer. The public spatial shader path still submits a color blend, and its cost is measured.

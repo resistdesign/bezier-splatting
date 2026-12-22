@@ -116,7 +116,7 @@ func _valid() -> bool:
 		and optical_mode >= BezierWater3D.OpticalMode.OPAQUE and optical_mode <= BezierWater3D.OpticalMode.RESOLVED \
 		and is_finite(reflection_scale) and reflection_scale >= 0.1 and reflection_scale <= 1.0 \
 		and reflection_interval >= 1 and reflection_interval <= 120 \
-		and rays >= 8 and rays <= 160 and irradiance_resolution >= 32 and irradiance_resolution <= 512 \
+		and rays >= 8 and rays <= 320 and irradiance_resolution >= 32 and irradiance_resolution <= 512 \
 		and receiver_resolution >= 17 and receiver_resolution <= 257 \
 		and is_finite(light_radius) and light_radius >= 1.0 and light_radius <= 256.0 \
 		and sunlight_absorption == sunlight_absorption.clamp(Vector3.ZERO,Vector3.ONE*10.0) \

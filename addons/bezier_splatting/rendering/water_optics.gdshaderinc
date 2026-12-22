@@ -14,6 +14,7 @@ uniform bool reflection_available = false;
 uniform mat4 reflection_from_world;
 uniform mat4 water_to_world;
 uniform float reflection_distortion = 1.0;
+uniform vec3 optical_sun;
 
 vec3 reconstruct_view(vec2 uv, float raw_depth, mat4 inverse_projection) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -81,7 +82,9 @@ void fragment() {
 		if (has_receiver) {
 			vec3 local = local_position(p, INV_VIEW_MATRIX);
 			float thickness = max(0.0, (from_below ? local.y - jet.x : jet.x - local.y));
-			vec2 shift = normal.xy * (0.012 * refraction_amount * smoothstep(0.03, 0.7, thickness));
+			// v9 defines distortion in source X/Z, with upward image V.
+			vec2 slope = jet.yz * vec2(1.0, -1.0);
+			vec2 shift = slope * (0.012 * refraction_amount * smoothstep(0.03, 0.7, thickness));
 			vec2 shifted = SCREEN_UV + shift;
 			vec3 candidate;
 			vec3 candidate_color;
@@ -109,13 +112,18 @@ void fragment() {
 			vec4 projected = reflection_from_world * water_to_world * vec4(point.x, water_level, point.y, 1.0);
 			if (projected.w > 0.00001) {
 				vec2 uv = projected.xy / projected.w * vec2(0.5, -0.5) + 0.5;
-				uv += normal.xy * vec2(1.0, -1.0) * (0.008 * reflection_distortion);
+			uv += jet.yz * vec2(1.0, -1.0) * (0.008 * reflection_distortion);
 				vec2 edge = min(uv, 1.0 - uv);
 				float coverage = smoothstep(0.0, 0.02, min(edge.x, edge.y));
 				reflected = mix(reflected, texture(planar_reflection, uv).rgb, coverage);
 			}
 		}
-		ALBEDO = mix(transmitted, reflected, fresnel);
+		vec3 composed = mix(transmitted, reflected, fresnel);
+		if (dot(optical_sun, optical_sun) > 0.5) {
+			vec3 sun_view = normalize(mat3(VIEW_MATRIX) * optical_sun);
+			composed += vec3(1.0, 0.88, 0.59) * (0.12 * pow(max(dot(reflect(-sun_view, normal), eye), 0.0), 100.0));
+		}
+		ALBEDO = composed;
 	}
 	// Write composed color exactly once at the surviving surface, with no
 	// blending of the already sampled opaque color and no shader depth writes.

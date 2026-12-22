@@ -9,6 +9,29 @@ const MAX_OVERLAYS: int = 2
 @export var overlays: Array[BezierTerrainLayer] = []
 @export var paint_mask: Texture2D
 @export var shoreline_height: float = 0.0
+## Optional procedural World Explorer palette for a source-matched terrain preset.
+@export var landscape_grain: Texture2D
+
+static var _reference_grain: Texture2D
+
+static func world_explorer(height: float) -> BezierTerrainMaterial:
+	var stack := BezierTerrainMaterial.new()
+	stack.shoreline_height = height
+	if _reference_grain == null:
+		var data := PackedByteArray()
+		data.resize(128*128)
+		var seed: int = 312
+		for y in 128:
+			for x in 128:
+				seed = (seed*1664525+1013904223) & 0xffffffff
+				var noise := 90.0*(float(seed)/4294967296.0-0.5)
+				var wave := 40.0*sin(float(x)*TAU*3.0/128.0)*cos(float(y)*TAU*4.0/128.0)
+				data[y*128+x] = int(clampf(112.0+wave+noise+25.0*sin(float(x+y)*PI/8.0),0.0,255.0))
+		var image := Image.create_from_data(128,128,false,Image.FORMAT_L8,data)
+		image.generate_mipmaps()
+		_reference_grain = ImageTexture.create_from_image(image)
+	stack.landscape_grain = _reference_grain
+	return stack
 
 
 ## Copy editable settings while sharing texture inputs as read-only resources.
