@@ -26,8 +26,9 @@ func _verify() -> void:
 		return
 	var water := terrain.get_node("Water") as BezierWater3D
 	var projector := terrain.get_node_or_null("ProjectedLight") as BezierProjectedLight3D
-	var pass_ready: bool = (bool(projector.projection_stats().get("ground_bound", false)) if projector != null
-		else water != null and water.reflection_stats().get("updates", 0) > 0)
+	var args := OS.get_cmdline_user_args()
+	var pass_ready: bool = projector != null and projector.projection_stats().get("ground_bound", false) \
+		and (args.has("--inspect-light") or (water != null and water.reflection_stats().get("updates", 0) > 0))
 	if (water == null or water.rendering_counts().get("splats", 0) <= 0
 			or water.rendering_counts().get("depth_submissions", 0) <= 0
 			or not pass_ready):
@@ -46,7 +47,6 @@ func _verify() -> void:
 		push_error("Workbench preview did not bind native terrain material layers")
 		quit(1)
 		return
-	var args := OS.get_cmdline_user_args()
 	var capture := args.find("--capture")
 	if capture >= 0:
 		if capture + 1 >= args.size() or DisplayServer.get_name() == "headless":

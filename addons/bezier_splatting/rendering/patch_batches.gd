@@ -106,7 +106,7 @@ func reflection_clip(plane: Vector4) -> void:
 
 func projected_light_options(binding: LightBinding) -> void:
 	for material: ShaderMaterial in _materials:
-		binding.apply(material)
+		binding.apply_terrain(material)
 
 func material_options(binding: MaterialBinding) -> void:
 	if _layered_surface or binding.enabled():

@@ -11,6 +11,13 @@ const PACKED_GAIN := 4.0
 @export var enabled := true
 ## Publish the additive diagnostic on the native terrain. Water visibility is independent.
 @export var inspect_ground := false
+## Modulate native direct lighting in both water-visible and inspection views.
+@export var filter_receivers := false
+@export var receiver_tint := true
+@export var concentration := true
+@export var depletion := true
+@export var sunlight_absorption := Vector3(0.40, 0.15, 0.09)
+@export var mesh_receivers: Array[BezierWetReceiverMaterial] = []
 @export_range(0.0, 1.0) var strength := 0.22
 @export_range(8, 160) var rays_per_axis := 64
 @export_range(32, 512) var map_resolution := 256
@@ -33,6 +40,8 @@ var _frame_key: Array = []
 var _stats: Dictionary = {}
 var _updates: int
 var _builds: int
+var _bound_meshes: Dictionary[BezierWetReceiverMaterial, bool] = {}
+var _receiver_state: Array = []
 
 func _ready() -> void:
 	process_priority = 70
@@ -42,6 +51,10 @@ func _exit_tree() -> void:
 	_frame_key.clear()
 
 func _release_receiver() -> void:
+	for material: BezierWetReceiverMaterial in _bound_meshes:
+		material.release_projector(self)
+	_bound_meshes.clear()
+	_receiver_state.clear()
 	if is_instance_valid(_terrain):
 		_terrain.publish_projected_light(self, null)
 	_terrain = null
@@ -103,20 +116,10 @@ func _process(_delta: float) -> void:
 		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_updates += 1
 	var gain := clampf(strength,0.0,1.0) if is_finite(strength) else 0.0
-	var display_changed := _binding.strength != gain or _binding.to_source != water.global_transform.affine_inverse()
-	if inspect_ground and gain > 0.0:
-		var binding_update := _terrain != terrain or display_changed or _binding.revision != _updates
-		if binding_update:
-			_binding.texture = _view.get_texture()
-			_binding.region = region
-			_binding.extent = water.extent
-			_binding.to_source = water.global_transform.affine_inverse()
-			_binding.decode_scale = PACKED_GAIN if packed else 1.0
-			_binding.strength = gain
-			_binding.water = water
-			_binding.revision = _updates
-			if terrain.publish_projected_light(self, _binding):
-				_terrain = terrain
+	var per_pixel := not bool(ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
+	var direct := filter_receivers and per_pixel
+	if direct or (inspect_ground and not filter_receivers and gain > 0.0):
+		_publish_receiver(terrain, region, gain, PACKED_GAIN if packed else 1.0, direct)
 	else:
 		_release_receiver()
 	_stats = {"status":"active","rays":rays*rays,"carrier_triangles":2*rays*rays,
@@ -127,7 +130,45 @@ func _process(_delta: float) -> void:
 		"decode_scale":PACKED_GAIN if packed else 1.0,
 		"region":[region.position.x,region.position.y,region.size.x,region.size.y],
 		"updates":_updates,"ground_bound":_terrain == terrain,
+		"receiver_mode":"direct" if direct else ("vertex shading fallback" if filter_receivers else "map or inspection"),
+		"mesh_receivers":_bound_meshes.size(),
 		"cpu_update_usec":Time.get_ticks_usec()-started}
+
+func _publish_receiver(terrain: BezierTerrain3D, region: Rect2, gain: float, decode: float, direct: bool) -> void:
+	var transform := water.global_transform.affine_inverse()
+	var solar := sun.global_basis.z.normalized()
+	var absorption := sunlight_absorption.clamp(Vector3.ZERO,Vector3.ONE*10.0) \
+		if sunlight_absorption.is_finite() else Vector3.ZERO
+	var state := [_updates, direct, gain, transform, solar, receiver_tint, concentration, depletion, absorption]
+	var refresh := _terrain != terrain or state != _receiver_state
+	if refresh:
+		_receiver_state = state
+		_binding.texture = _view.get_texture()
+		_binding.region = region
+		_binding.extent = water.extent
+		_binding.to_source = transform
+		_binding.decode_scale = decode
+		_binding.strength = gain
+		_binding.water = water
+		_binding.direct = direct
+		_binding.sun_direction = solar
+		_binding.world_scale = water.global_basis.y.length()
+		_binding.tint = receiver_tint
+		_binding.concentration = concentration
+		_binding.depletion = depletion
+		_binding.absorption = absorption
+		if terrain.publish_projected_light(self, _binding):
+			_terrain = terrain
+	var bound: Dictionary[BezierWetReceiverMaterial, bool] = {}
+	if direct and _terrain == terrain:
+		for index in mini(mesh_receivers.size(), 128):
+			var material := mesh_receivers[index]
+			if material != null and not bound.has(material) and material.bind_projector(self, _binding, refresh):
+				bound[material] = true
+	for material: BezierWetReceiverMaterial in _bound_meshes:
+		if not bound.has(material):
+			material.release_projector(self)
+	_bound_meshes = bound
 
 func _supported(terrain: BezierTerrain3D, camera: Camera3D) -> bool:
 	return is_instance_valid(water) and water.is_inside_tree() and is_instance_valid(terrain) \
