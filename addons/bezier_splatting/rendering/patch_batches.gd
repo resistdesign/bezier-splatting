@@ -6,6 +6,7 @@ const ShaderSource = preload("res://addons/bezier_splatting/rendering/terrain_su
 const ReflectionShader = preload("res://addons/bezier_splatting/rendering/terrain_reflection.gdshader")
 const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
 const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain_material_binding.gd")
+const LightBinding = preload("res://addons/bezier_splatting/rendering/projected_light_binding.gd")
 
 const MAX_CELLS: int = 1_048_576
 var _materials: Array[ShaderMaterial] = []
@@ -102,6 +103,10 @@ func scene_options(layers: int, cast_shadows: bool) -> void:
 func reflection_clip(plane: Vector4) -> void:
 	for material: ShaderMaterial in _materials:
 		material.set_shader_parameter("reflection_clip_plane", plane)
+
+func projected_light_options(binding: LightBinding) -> void:
+	for material: ShaderMaterial in _materials:
+		binding.apply(material)
 
 func material_options(binding: MaterialBinding) -> void:
 	if _layered_surface or binding.enabled():

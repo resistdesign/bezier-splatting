@@ -1,0 +1,9 @@
+{
+	"adapter": "",
+	"backend": "gl_compatibility",
+	"failures": [],
+	"graphical": false,
+	"grid_pair_usec": 35856,
+	"packaged": false,
+	"receiver_quantization_max": 0.00000151395799985465
+}

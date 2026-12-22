@@ -1,0 +1,147 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"backend": "mobile",
+	"brightened_pixels": 122126,
+	"dense_flat_flux": {
+		"max": 1.0,
+		"mean": 0.99940869510335,
+		"min": 0.998046875
+	},
+	"depth_change": 64642,
+	"dry_peak": 0.0,
+	"failures": [],
+	"flat_flux": {
+		"max": 1.0,
+		"mean": 1.0,
+		"min": 1.0
+	},
+	"float_or_default": {
+		"fps": 60.0783271189814,
+		"frame_ms": {
+			"p50": 16.581,
+			"p95": 17.558
+		},
+		"projection": {
+			"carrier_triangles": 8192,
+			"cpu_update_usec": 263,
+			"decode_scale": 1.0,
+			"ground_bound": true,
+			"map_resolution": 256,
+			"packed_irradiance": false,
+			"packed_receiver": false,
+			"rays": 4096,
+			"receiver_builds": 6,
+			"receiver_bytes": 16900,
+			"receiver_resolution": 65,
+			"region": [
+				-4.0,
+				-4.0,
+				8.0,
+				8.0
+			],
+			"splat_batches": 1,
+			"status": "active",
+			"target_bytes": 524288,
+			"updates": 55,
+			"viewport_cpu_ms": 0.0410000011324883,
+			"viewport_gpu_ms": 0.823000013828278
+		},
+		"target_cpu_ms": {
+			"p50": 0.0399999991059303,
+			"p95": 0.0570000000298023
+		},
+		"target_gpu_ms": {
+			"p50": 0.968999981880188,
+			"p95": 1.16299998760223
+		},
+		"video_bytes": 26640544.0
+	},
+	"graphical": true,
+	"grid_pair_usec": 39038,
+	"packaged": false,
+	"packed": {
+		"fps": 60.08238797451,
+		"frame_ms": {
+			"p50": 16.629,
+			"p95": 17.785
+		},
+		"projection": {
+			"carrier_triangles": 8192,
+			"cpu_update_usec": 232,
+			"decode_scale": 4.0,
+			"ground_bound": true,
+			"map_resolution": 256,
+			"packed_irradiance": true,
+			"packed_receiver": false,
+			"rays": 4096,
+			"receiver_builds": 6,
+			"receiver_bytes": 16900,
+			"receiver_resolution": 65,
+			"region": [
+				-4.0,
+				-4.0,
+				8.0,
+				8.0
+			],
+			"splat_batches": 1,
+			"status": "active",
+			"target_bytes": 262144,
+			"updates": 88,
+			"viewport_cpu_ms": 0.0320000015199184,
+			"viewport_gpu_ms": 0.809000015258789
+		},
+		"target_cpu_ms": {
+			"p50": 0.0390000008046627,
+			"p95": 0.0610000006854534
+		},
+		"target_gpu_ms": {
+			"p50": 1.0110000371933,
+			"p95": 1.15199995040894
+		},
+		"video_bytes": 26378400.0
+	},
+	"packed_receiver_error": {
+		"mean": 0.00000428035855293274,
+		"peak": 0.001953125
+	},
+	"packed_saturated_texels": 981,
+	"packed_target_error": {
+		"mean": 0.00707354368083202,
+		"peak": 0.044485330581665
+	},
+	"receiver_quantization_max": 0.00000151395799985465,
+	"strong_target_error": {
+		"mean": 0.0219435786429187,
+		"peak": 4.40625
+	},
+	"sun_changes": 128138,
+	"time_changes": 120175,
+	"trace_hits": {
+		"flat": [
+			0.00490203499794006,
+			-0.995097994804382,
+			0.00490203499794006
+		],
+		"oblique": [
+			-0.504901945590973,
+			-0.995097994804382,
+			0.00490203499794006
+		],
+		"wave": [
+			-0.182352960109711,
+			-0.995097994804382,
+			-0.216666609048843
+		],
+		"wave_expected": [
+			-0.185350298881531,
+			-1.0,
+			-0.21646049618721
+		]
+	},
+	"wave_flux": {
+		"max": 8.40625,
+		"mean": 0.992097039039616,
+		"min": 0.00314903259277344
+	},
+	"wet_peak": 8.0703125
+}

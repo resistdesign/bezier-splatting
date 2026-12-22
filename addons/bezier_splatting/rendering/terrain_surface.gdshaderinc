@@ -2,6 +2,9 @@
 #include "res://addons/bezier_splatting/rendering/terrain_math.gdshaderinc"
 #include "res://addons/bezier_splatting/rendering/surface_material.gdshaderinc"
 #include "res://addons/bezier_splatting/rendering/terrain_layers.gdshaderinc"
+#ifndef TERRAIN_REFLECTION
+#include "res://addons/bezier_splatting/rendering/projected_light_receiver.gdshaderinc"
+#endif
 
 uniform mat4 heights;
 uniform float width = 4.0;
@@ -74,6 +77,9 @@ void vertex() {
 		vec3 position = tangent ? terrain_carrier(coefficients, center, uv, width) : vec3(uv.x * width, jet.x, uv.y * width);
 	#endif
 	VERTEX = position;
+	#ifndef TERRAIN_REFLECTION
+		projected_position = (MODEL_MATRIX * vec4(position, 1.0)).xyz;
+	#endif
 	#ifdef TERRAIN_REFLECTION
 		reflection_plane_distance = dot(MODEL_MATRIX * vec4(position, 1.0), reflection_clip_plane);
 	#endif
@@ -152,4 +158,9 @@ void fragment() {
 		ALBEDO = vec3(0.0);
 		EMISSION = coverage_view ? vec3(1.0) : normalize(local_normal) * 0.5 + 0.5;
 	}
+	#ifndef TERRAIN_REFLECTION
+		if (!normal_view && !coverage_view && seam_diagnostic == 0) {
+			EMISSION += projected_bed_light();
+		}
+	#endif
 }

@@ -317,6 +317,7 @@ const Adaptive = preload("res://addons/bezier_splatting/rendering/terrain_lod.gd
 const ViewPlan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
 const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
 const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain_material_binding.gd")
+const LightBinding = preload("res://addons/bezier_splatting/rendering/projected_light_binding.gd")
 var _batches: Node3D
 var _rebuild_pending: bool
 var _material_binding: MaterialBinding
@@ -325,6 +326,18 @@ var _flat_roughness: float
 var _flat_metallic: float
 var _material_source: Array = []
 var _reflection_plane := Vector4.ZERO
+var _projected_light_owner: Node
+var _projected_light: LightBinding
+
+## One inspection projector owns this receiver. Dry reflection clones never bind it.
+func publish_projected_light(owner: Node, binding: LightBinding) -> bool:
+	if is_instance_valid(_projected_light_owner) and _projected_light_owner != owner:
+		return false
+	_projected_light_owner = owner if binding != null else null
+	_projected_light = binding
+	if is_instance_valid(_batches) and _reflection_plane == Vector4.ZERO:
+		_batches.projected_light_options(binding if binding != null else LightBinding.new())
+	return true
 
 ## Used by the fixed-density mirror view of this snapshot.
 func set_reflection_clip(plane: Vector4) -> void:
@@ -541,6 +554,8 @@ func _rebuild() -> void:
 	_bind_surface_material()
 	if batch is Batches and _reflection_plane != Vector4.ZERO:
 		batch.reflection_clip(_reflection_plane)
+	elif _projected_light != null:
+		batch.projected_light_options(_projected_light)
 	_update_lod_options()
 	_update_diagnostics()
 	_update_scene_options()

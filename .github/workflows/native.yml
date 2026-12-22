@@ -71,6 +71,9 @@ jobs:
       - name: Native planar reflection lifecycle
         run: |
           yarn water:reflection-check "$BEZIER_EVIDENCE/toolchain/Godot_v4.7-stable_linux.x86_64" "$BEZIER_EVIDENCE/water-reflection"
+      - name: Projected sunlight receiver and lifecycle
+        run: |
+          yarn water:light-check "$BEZIER_EVIDENCE/toolchain/Godot_v4.7-stable_linux.x86_64" "$BEZIER_EVIDENCE/projected-light"
       - name: Upload headless logs and reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -90,3 +93,4 @@ jobs:
             ${{ runner.temp }}/bezier-evidence/water/report.json
             ${{ runner.temp }}/bezier-evidence/water-optics/report.json
             ${{ runner.temp }}/bezier-evidence/water-reflection/report.json
+            ${{ runner.temp }}/bezier-evidence/projected-light/report.json
