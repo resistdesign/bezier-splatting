@@ -16,6 +16,8 @@ These layouts are defined by the pinned [Terrain Generator v8](https://github.co
 
 ## Shared editable and runtime scene
 
+Issue #25 extends the existing scene with optional reusable terrain material stacks, instance material overrides, scalar shared-edge constraints, directional lights, environment settings and water effect assignments. These fields use the same native validation and runtime projection. Existing documents without the fields retain their established interpretation. See the [document and composition guide](../document-model/README.md) for ownership, supported runtime features and migration behavior.
+
 Both formats have a numeric `version: 1` and the same `scene` object. `bezier-document` additionally permits a document-only `editor.activeLayerId`. `bezier-runtime` contains the portable payload. Undo history, preferences, autosave state and GPU caches belong to editor/session storage. Render samples, carrier vertices and physics proxies are derived at runtime or in explicitly typed cache dependencies.
 
 | Field | Contract |

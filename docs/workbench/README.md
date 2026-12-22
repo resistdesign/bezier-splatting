@@ -2,7 +2,7 @@
 
 The modeler is a native Godot desktop application. Its retained Estragon Gogo/GGX composition hosts a native SubViewport with the same terrain scene and addon as the ordinary example game. Godot owns the camera, depth, shadows, water passes, window, dialogs, focus and input. The standalone application starts directly from its exported executable.
 
-The workbench opens on **Original basin** with animated water and projected sunlight. Choose **Seeded lake** for the second World Explorer reference or **Hills** for the earlier scene with demo water and a prop. Use **Sample** to open the bundled shore JSON fixture or **Open…** to select a local Bézier terrain JSON file. **Reopen last file** is available after opening an external file. Import validates a scalar terrain snapshot before installing it. Canceling a picker or opening an invalid file leaves the active document visible. Read-only inspection supports legacy terrain and portable documents with one matching scalar terrain object. Imported terrain is shown in source space with the native terrain material and the workbench sun. Instance editing, multi-object document navigation, authored water editing and save/undo are later roadmap work.
+The workbench opens on **Original basin** with animated water and projected sunlight. Choose **Seeded lake** for the second World Explorer reference or **Hills** for the earlier scene with demo water and a preview prop. Use **Sample** to import the bundled shore JSON fixture or **Open…** to select a local Bézier document or runtime file. **Reopen last file** is available after opening an external file. Import validates the entire portable scene before installing its supported native composition. Canceling a picker or opening an invalid file leaves the active document visible. **Save**, **Save As…**, **Export runtime…**, **Undo**, **Redo** and **Recover…** operate on the editable document. **Enable/Disable authored caustics** demonstrates an independent effect command. The preview supports one placed scalar object, one water body and one directional light. Multi-object authoring, general geometry and dedicated material, water and placement tools remain roadmap work. [Document model and workflow](../document-model/README.md).
 
 The toolbar displays host-rendered FPS and mean frame time over roughly 400 ms. **Preview** pauses/resumes scene rendering and the readout. Use the paired actual browser and native captures for changes to terrain, water, lighting or camera coverage. [World Explorer regression guide and signed launch commands](../visual-parity/README.md).
 
@@ -13,6 +13,8 @@ The left panel lists the active document and scene participants. Click terrain i
 | Action | Input |
 | --- | --- |
 | Open terrain | Ctrl+O or Command+O |
+| Save / Save As | Ctrl/Cmd+S / Ctrl/Cmd+Shift+S |
+| Undo / Redo | Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z |
 | Inspect patch | Left click |
 | Orbit | Middle or right drag, or arrow keys with viewport focus |
 | Pan | Shift+middle/right drag, trackpad pan, or Shift+arrow keys with viewport focus |

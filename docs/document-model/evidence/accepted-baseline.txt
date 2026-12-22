@@ -1,0 +1,2 @@
+basin accepted #87 vs exported document (different pixels): 0 (0)
+lake accepted #87 vs exported document (different pixels): 0 (0)

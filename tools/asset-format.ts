@@ -50,6 +50,11 @@ mkdirSync(inputs);
 mkdirSync(results);
 cpSync(join(root, 'tests/asset-format'), project, {recursive: true, filter: path => !path.includes('/.godot')});
 cpSync(join(root, 'addons/bezier_splatting/contract'), join(project, 'addons/bezier_splatting/contract'), {recursive: true});
+const geometry = join(project, 'addons/bezier_splatting/geometry');
+mkdirSync(geometry);
+for (const file of ['heightfield.gd', 'bicubic.gd']) {
+  cpSync(join(root, 'addons/bezier_splatting/geometry', file), join(geometry, file));
+}
 
 const fixtureDir = join(out, 'legacy');
 if (!coreOnly) execFileSync(process.execPath, [join(root, 'experiments/goldens/run.ts'), 'fixtures', fixtureDir], {stdio: 'inherit'});

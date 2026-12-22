@@ -1,6 +1,5 @@
 extends RefCounted
 ## Matched scene settings for the shared native workbench and ordinary game.
-const SkyShader = preload("res://addons/bezier_splatting/rendering/world_explorer_sky.gdshader")
 const SUN := Vector3(-0.65,0.75,-0.42)
 
 static func shore_pivot(lake: bool) -> Vector3:
@@ -36,13 +35,7 @@ static func configure(terrain: BezierTerrain3D, water: BezierWater3D, light: Bez
 	light.sun.light_energy = 0.78
 	light.sun.directional_shadow_max_distance = camera.far
 	environment.background_mode = Environment.BG_SKY
-	if environment.sky == null:
-		var sky_material := ShaderMaterial.new()
-		sky_material.shader = SkyShader
-		var sky := Sky.new()
-		sky.radiance_size = Sky.RADIANCE_SIZE_32
-		sky.sky_material = sky_material
-		environment.sky = sky
+	BezierSceneComposition.configure_sky(environment)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color.WHITE
 	environment.ambient_light_energy = 0.40

@@ -2,6 +2,7 @@ extends RefCounted
 ## Cross-field rules shared by editor and game. Runs after structural validation.
 
 const MAX_COORDINATE: float = 1e6
+const Heightfield = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const DOMAIN_EPSILON: float = 1e-10
 const REGULARITY_MARGIN: float = 1e-12
 const SIDES: Array[String] = ["u0", "u1", "v0", "v1"]
@@ -71,7 +72,7 @@ func _scene(asset: Dictionary) -> bool:
 	var scene: Dictionary = asset["scene"]
 	var ids: Dictionary = {scene["id"]: true}
 	var tables: Dictionary = {}
-	for collection: String in ["dependencies", "layers", "materials", "objects", "instances", "water", "derived"]:
+	for collection: String in ["dependencies", "layers", "materials", "objects", "instances", "water", "derived", "lights", "effects"]:
 		var table: Dictionary = {}
 		var rows: Array = scene.get(collection, [])
 		for i in rows.size():
@@ -82,8 +83,16 @@ func _scene(asset: Dictionary) -> bool:
 		tables[collection] = table
 	if not _dependencies(scene["dependencies"]):
 		return false
+	for light: Dictionary in scene.get("lights", []):
+		if Vector3(light.direction[0],light.direction[1],light.direction[2]).length_squared() < 0.000001:
+			return _reject("/scene/lights", "Directional light requires a nonzero direction.")
+	for effect: Dictionary in scene.get("effects", []):
+		if not _reference(tables["lights"],effect.lightId,"/scene/effects/lightId","light"):
+			return false
 	var materials: Array = scene["materials"]
 	for i in materials.size():
+		if materials[i].has("terrainMaterial") and not _terrain_material(materials[i].terrainMaterial,tables,"/scene/materials/%d/terrainMaterial"%i):
+			return false
 		for field: String in ["baseColorTextureId", "normalTextureId"]:
 			if materials[i].has(field) and not _dependency_kind(tables, materials[i][field], "texture",
 					"/scene/materials/%d/%s" % [i, field]):
@@ -109,6 +118,8 @@ func _scene(asset: Dictionary) -> bool:
 			return false
 		if not _reference(tables["layers"], instance["layerId"], at + "/layerId", "layer"):
 			return false
+		if instance.has("materialOverrideId") and not _reference(tables["materials"],instance.materialOverrideId,at+"/materialOverrideId","material"):
+			return false
 		if not _basis(instance["transform"]["basis"], at + "/transform/basis"):
 			return false
 		if not _world_bounds(hulls[instance["objectId"]], instance["transform"], at + "/transform"):
@@ -121,6 +132,8 @@ func _scene(asset: Dictionary) -> bool:
 		if not _reference(tables["layers"], item["layerId"], at + "/layerId", "layer"):
 			return false
 		if not _reference(tables["materials"], item["materialId"], at + "/materialId", "material"):
+			return false
+		if item.has("effectId") and not _reference(tables["effects"],item.effectId,at+"/effectId","effect"):
 			return false
 		if not _reference(tables["instances"], item["terrainInstanceId"], at + "/terrainInstanceId", "instance"):
 			return false
@@ -196,6 +209,12 @@ func _heightfield(geometry: Dictionary, materials: Dictionary, at: String) -> bo
 	for i in patches.size():
 		if not _register(seen, patches[i]["id"], at + "/patches/%d/id" % i):
 			return false
+	var continuity: String = geometry.get("continuity","unconstrained")
+	if continuity!="unconstrained":
+		var grid := Heightfield.create(geometry)
+		var errors: Dictionary = grid.seam_errors()
+		if errors.c0>1e-9 or (continuity=="c1" and errors.c1>1e-6):
+			return _reject(at+"/continuity","Shared terrain edge constraints are violated.")
 	return true
 
 

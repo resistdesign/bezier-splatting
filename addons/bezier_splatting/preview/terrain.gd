@@ -2,6 +2,7 @@ extends Node3D
 ## Shared native scene for the app and ordinary game.
 const Job = preload("res://addons/bezier_splatting/generation/landscape_job.gd")
 const Reference = preload("res://addons/bezier_splatting/preview/world_explorer.gd")
+const Codec = preload("res://addons/bezier_splatting/contract/asset_contract.gd")
 
 @onready var terrain: BezierTerrain3D = $Patches
 @onready var camera: Camera3D = $Camera
@@ -13,6 +14,10 @@ var builtin: String = "basin"
 var view_pivot := Vector3(0,0.1,0)
 var _inspection: bool
 var _basin: BezierTerrainAsset
+var authored_document: Dictionary = {}
+var authored_water: bool = true
+var authored_projection: bool = true
+var composition_error: String = ""
 
 func set_preview_visible(active: bool) -> void:
 	visible = active
@@ -42,6 +47,14 @@ func _ready() -> void:
 	if open_builtin(requested) != OK:
 		push_error("Could not open native preview: " + requested)
 		return
+	var document_arg := args.find("--scene")
+	if document_arg>=0 and document_arg+1<args.size():
+		var path := args[document_arg+1]
+		var parsed := Codec.new().read_file(path)
+		if not parsed.ok() or install_composition(parsed.data,path.get_base_dir())!=OK:
+			push_error("Could not open portable scene")
+			get_tree().quit(1)
+			return
 	var frozen := args.find("--reference-time")
 	if frozen>=0 and frozen+1<args.size() and args[frozen+1].is_valid_float():
 		var phase := args[frozen+1].to_float()
@@ -66,29 +79,34 @@ func _ready() -> void:
 func open_builtin(id: String) -> Error:
 	if id not in ["basin","lake","hills"]:
 		return ERR_INVALID_PARAMETER
-	var snapshot := _basin if id=="basin" else null
-	if snapshot == null and id!="hills":
+	var document: Dictionary
+	if id!="hills":
 		var file := "original-basin.json" if id=="basin" else "seeded-lake.json"
-		var fixture := BezierTerrainImport.read_file("res://addons/bezier_splatting/preview/fixtures/"+file)
-		if not fixture.ok():
-			push_error(fixture.diagnostic())
+		var parsed := Codec.new().read_file("res://addons/bezier_splatting/preview/fixtures/"+file)
+		if not parsed.ok():
 			return ERR_INVALID_DATA
-		snapshot = fixture.asset
-	if snapshot == null:
+		document = BezierSceneComposition.reference_document(parsed.data,id)
+	else:
 		var options := {"preset":"hills","seed":312,"relief":1.0,"scale":1.0,"detail":0.4,"size":24,"grid":6}
 		var job := Job.new(Job.VERSION,options,"grass")
 		if job.advance(15) != Job.Status.COMPLETE:
 			return ERR_INVALID_DATA
-		var source := {"format":"bezier-runtime","version":1,"scene":{
+		var source := {"format":"bezier-document","version":1,"scene":{
 			"id":"terrain-preview","revision":0,"coordinateSystem":"rh-y-up-xz","metersPerUnit":1,
 			"layers":[{"id":"landscape","name":"Landscape","enabled":true}],
-			"dependencies":[],"instances":[],"water":[],
-			"materials":[{"id":"grass","name":"Grass","baseColor":[0.19,0.43,0.24,1.0],"roughness":0.95,"metallic":0.0}],
+			"dependencies":[],
+			"instances":[{"id":"terrain-placement","objectId":"hills","layerId":"landscape",
+				"transform":{"basis":[1,0,0,0,1,0,0,0,1],"translation":[0,0,0]}}],
+			"water":[{"id":"lake","terrainInstanceId":"terrain-placement","layerId":"landscape","materialId":"water-color","level":0.15,"waveAmplitude":1.0}],
+			"materials":[{"id":"grass","name":"Grass","baseColor":[0.19,0.43,0.24,1.0],"roughness":0.95,"metallic":0.0},
+				{"id":"water-color","name":"Water","baseColor":[0.12,0.36,0.40,1],"roughness":0.25,"metallic":0}],
 			"objects":[{"id":"hills","name":"Hills","geometry":job.geometry()}]}}
-		var imported := BezierTerrainImport.from_data(source)
-		if not imported.ok():
-			return ERR_INVALID_DATA
-		snapshot = imported.asset
+		document = BezierSceneComposition.with_reference_settings(source,id)
+	var prepared := BezierSceneComposition.prepare(document,"")
+	if prepared.has("error"):
+		return ERR_INVALID_DATA
+	var snapshot: BezierTerrainAsset = _basin if id=="basin" and _basin!=null else prepared.asset
+	prepared.asset = snapshot
 	var installed := terrain.install_terrain(snapshot)
 	if installed != OK:
 		return installed
@@ -99,6 +117,10 @@ func open_builtin(id: String) -> Error:
 	view_pivot = Vector3(0,0.1,0)
 	Reference.camera_pose(camera,view_pivot,0.8,0.57,distance,12.0)
 	Reference.configure(terrain,water,projector,camera,world.environment,distance,2.5 if id=="lake" else 1.25)
+	var composed := BezierSceneComposition.apply(prepared,terrain,water,projector,world.environment)
+	if composed!=OK:
+		return composed
+	authored_document = document
 	if OS.get_cmdline_user_args().has("--reference-shore") and id!="hills":
 		view_pivot = Reference.shore_pivot(id=="lake")
 		Reference.camera_pose(camera,view_pivot,-0.8,0.05,3.2,12.0)
@@ -106,6 +128,22 @@ func open_builtin(id: String) -> Error:
 	prop.visible = id=="hills"
 	if prop.visible:
 		prop.position = terrain.sample_geometry(2.0,-1.0).position+Vector3.UP*0.5
-	water.visible = not _inspection
+	authored_water = water.visible
+	authored_projection = projector.enabled
+	water.visible = authored_water and not _inspection
 	projector.inspect_ground = _inspection
 	return OK
+
+func install_composition(data: Dictionary, directory: String) -> Error:
+	var prepared := BezierSceneComposition.prepare(data,directory)
+	if prepared.has("error"):
+		composition_error = prepared.error
+		return ERR_INVALID_DATA
+	var status := BezierSceneComposition.apply(prepared,terrain,water,projector,world.environment)
+	composition_error = "" if status==OK else error_string(status)
+	if status==OK:
+		authored_document = data.duplicate(true)
+		authored_water = water.visible
+		authored_projection = projector.enabled
+		$Prop.hide()
+	return status

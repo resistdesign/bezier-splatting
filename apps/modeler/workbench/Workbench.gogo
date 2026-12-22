@@ -7,8 +7,14 @@ const Guides = preload("../scene_guides.gd")
 const Chrome = preload("../workbench_theme.gd")
 const Proof = preload("../verification.gd")
 const ViewportDelivery = preload("ViewportDelivery.gd")
+const Document = preload("res://document/document.gd")
 
 @bindable var document_title: String = "Original basin"
+@bindable var document_dirty: bool = false
+@bindable var undo_available: bool = false
+@bindable var redo_available: bool = false
+@bindable var has_caustics: bool = false
+@bindable var authored_caustics: bool = false
 @bindable var source_label: String = "Built-in landscape"
 @bindable var selected: String = "Terrain"
 @bindable var inspector: String = ""
@@ -34,14 +40,19 @@ var nav := Navigation.new()
 var guides := Guides.new()
 var selection_bounds: AABB
 var world_bounds: AABB
-var import_job: BezierTerrainImport
 var import_path: String
+var incoming_document: Document
 var dialog: FileDialog
+var document := Document.new()
+var save_dialog: FileDialog
+var file_action: String
+var discard_dialog: ConfirmationDialog
+var pending_action: Callable
+var autosave_timer: Timer
 var preferences := ConfigFile.new()
 var interface_zoom: float = 1.0
 var dpi_scale: float = 1.0
 var persistent: bool
-var imported: bool
 var dragging: int = 0
 
 func build_view() -> Element:
@@ -52,11 +63,18 @@ func build_view() -> Element:
             <HBoxContainer>
               <Label text="BÉZIER  /  MODELER" theme_type_variation="Heading" />
               <Label text={self.document_title} theme_type_variation="Accent" size_flags_horizontal={Control.SIZE_EXPAND_FILL} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} />
+              <Label text={"Modified" if self.document_dirty else "Unmodified"} />
               <Button name="OpenFile" text="Open…" disabled={self.importing} pressed={choose_file} tooltip_text="Open terrain JSON (Ctrl/Cmd+O)" />
               <Button name="Sample" text="Sample" disabled={self.importing} pressed={open_sample} />
               <Button name="Preferences" text="Settings" button_pressed={self.preferences_open} toggle_mode={true} pressed={toggle_preferences} />
             </HBoxContainer>
             <HFlowContainer>
+              <Button name="SaveDocument" text="Save" disabled={self.importing} pressed={save_document} />
+              <Button name="SaveAs" text="Save As…" disabled={self.importing} pressed={choose_save.bind("save")} />
+              <Button name="ExportRuntime" text="Export runtime…" disabled={self.importing} pressed={choose_save.bind("export")} />
+              <Button name="Undo" text="Undo" disabled={not self.undo_available} pressed={undo_document} />
+              <Button name="Redo" text="Redo" disabled={not self.redo_available} pressed={redo_document} />
+              <Button name="Recover" text="Recover…" pressed={choose_recovery} />
               <Button name="Lit" text="Lit" toggle_mode={true} button_pressed={self.mode == "Lit"} pressed={set_mode.bind("Lit")} />
               <Button name="Seams" text="Patch edges" toggle_mode={true} button_pressed={self.mode == "Patch edges"} pressed={set_mode.bind("Patch edges")} />
               <Button name="Light" text="Sunlight" toggle_mode={true} button_pressed={self.mode == "Sunlight"} pressed={set_mode.bind("Sunlight")} />
@@ -94,6 +112,7 @@ func build_view() -> Element:
               <Label text="INSPECTOR" theme_type_variation="Muted" />
               <Label text={self.selected} theme_type_variation="Heading" />
               <RichTextLabel name="Properties" text={self.inspector} selection_enabled={true} size_flags_vertical={Control.SIZE_EXPAND_FILL} custom_minimum_size={Vector2(218,80)} />
+              <Button name="ToggleCaustics" text={"Disable authored caustics" if self.authored_caustics else "Enable authored caustics"} disabled={not self.has_caustics} pressed={toggle_caustics} />
               <HSeparator />
               <Label text="CAMERA BOOKMARKS" theme_type_variation="Muted" />
               <Label text={self.bookmark_label} theme_type_variation="Accent" />
@@ -137,6 +156,9 @@ func build_view() -> Element:
 
 func _ready() -> void:
     sync_builtin_camera()
+    document.load_data(scene.authored_document)
+    document.changed.connect(document_changed)
+    document_changed()
     scene.add_child(guides)
     guides.hide()
     persistent = DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--workbench-test") and not OS.get_cmdline_user_args().has("--workbench-proof")
@@ -166,6 +188,25 @@ func _ready() -> void:
     dialog.file_selected.connect(open_file)
     dialog.canceled.connect(cancel_open)
     add_child(dialog)
+    save_dialog = FileDialog.new()
+    save_dialog.access = FileDialog.ACCESS_FILESYSTEM
+    save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+    save_dialog.filters = PackedStringArray(["*.json ; Bézier scene"])
+    save_dialog.use_native_dialog = true
+    save_dialog.file_selected.connect(save_selected)
+    add_child(save_dialog)
+    discard_dialog = ConfirmationDialog.new()
+    discard_dialog.dialog_text = "Discard unsaved document changes?"
+    discard_dialog.confirmed.connect(confirm_discard)
+    add_child(discard_dialog)
+    autosave_timer = Timer.new()
+    autosave_timer.wait_time = 30
+    autosave_timer.timeout.connect(write_autosave)
+    add_child(autosave_timer)
+    if persistent:
+        autosave_timer.start()
+        get_tree().auto_accept_quit = false
+        get_window().close_requested.connect(close_document)
     refresh_bounds()
     select_terrain()
     if OS.get_cmdline_user_args().has("--inspect-light"):
@@ -262,11 +303,18 @@ func reopen_last() -> void:
         open_file(recent_path)
 
 func open_file(path: String) -> void:
+    if document.dirty():
+        pending_action = load_file.bind(path)
+        discard_dialog.popup_centered()
+        return
+    load_file(path)
+
+func load_file(path: String) -> void:
     if importing:
         return
-    import_job = BezierTerrainImport.new()
-    if import_job.start(path) != OK:
-        status = "Could not start import"
+    incoming_document = Document.new()
+    if incoming_document.start_open(path)!=OK:
+        status = "Could not start document read"
         return
     import_path = path
     importing = true
@@ -276,25 +324,26 @@ func open_file(path: String) -> void:
 func _process(_delta: float) -> void:
     if not importing:
         return
-    var result := import_job.poll()
-    if result == null:
+    var result := incoming_document.poll_open()
+    if result==ERR_BUSY:
         return
     importing = false
-    import_job = null
     set_process(false)
-    if not result.ok():
-        status = result.diagnostic()
+    var candidate := incoming_document
+    incoming_document = null
+    if result != OK:
+        status = candidate.diagnostic
         return
-    if scene.terrain.install_terrain(result.asset) != OK:
-        status = "Could not install terrain"
+    var data := candidate.snapshot()
+    if scene.install_composition(data,import_path.get_base_dir()) != OK:
+        status = scene.composition_error
         return
-    imported = true
+    replace_document(candidate)
     nav.bookmarks.clear()
     bookmark_label = "No bookmarks"
-    scene.terrain.terrain_material = null
     (scene.get_node("Prop") as Node3D).hide()
     document_title = import_path.get_file()
-    source_label = String(result.asset.metadata().objectName)
+    source_label = String(scene.terrain.asset.metadata().objectName)
     if not import_path.begins_with("res://"):
         recent_path = import_path
         dialog.current_dir = import_path.get_base_dir()
@@ -303,15 +352,22 @@ func _process(_delta: float) -> void:
     refresh_bounds()
     select_terrain()
     frame_world()
-    status = "Opened "+document_title+" · read-only"
+    status = "Opened "+document_title
 
 func open_builtin(id: String) -> void:
+    if document.dirty():
+        pending_action = load_builtin.bind(id)
+        discard_dialog.popup_centered()
+        return
+    load_builtin(id)
+
+func load_builtin(id: String) -> void:
     if importing:
         return
     if scene.open_builtin(id) != OK:
         status = "Could not open built-in scene"
         return
-    imported = false
+    document.load_data(scene.authored_document)
     nav.bookmarks.clear()
     bookmark_label = "No bookmarks"
     sync_builtin_camera()
@@ -345,7 +401,7 @@ func select_water() -> void:
     selected = "Water"
     selection_bounds = world_bounds
     var water := scene.get_node("Water") as BezierWater3D
-    inspector = "Preview water\nLevel %.3f\nWave amplitude %.3f\n\n%s" % [water.level,water.amplitude,"Built-in scene only" if imported else "Native optical surface"]
+    inspector = "Authored water\nLevel %.3f\nWave amplitude %.3f\n\n%s" % [water.level,water.amplitude,"Disabled or absent" if not scene.authored_water else "Native water surface"]
 
 func select_sun() -> void:
     selected = "Directional light"
@@ -389,9 +445,9 @@ func set_mode(value: String) -> void:
     scene.terrain.reference_triangles = value == "Triangles"
     var water := scene.get_node("Water") as BezierWater3D
     var projector := scene.get_node("ProjectedLight") as BezierProjectedLight3D
-    water.visible = not imported and value == "Lit"
-    projector.inspect_ground = not imported and value == "Sunlight" and preview_visible
-    projector.enabled = not imported and (value == "Lit" or value == "Sunlight")
+    water.visible = scene.authored_water and value == "Lit"
+    projector.inspect_ground = scene.authored_projection and value == "Sunlight" and preview_visible
+    projector.enabled = scene.authored_projection and (value == "Lit" or value == "Sunlight")
     status = value+" view"
 
 func frame_world() -> void:
@@ -415,7 +471,7 @@ func toggle_preview() -> void:
     preview.visible = preview_visible
     scene.set_preview_visible(preview_visible)
     var projector := scene.get_node("ProjectedLight") as BezierProjectedLight3D
-    projector.inspect_ground = preview_visible and not imported and mode == "Sunlight"
+    projector.inspect_ground = preview_visible and scene.authored_projection and mode == "Sunlight"
     viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if preview_visible else SubViewport.UPDATE_DISABLED
     var delivery := find_child("ViewportDelivery",true,false) as ViewportDelivery
     if delivery != null:
@@ -469,6 +525,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
         return
     if event.keycode == KEY_O and (event.ctrl_pressed or event.meta_pressed):
         choose_file()
+    elif event.keycode == KEY_S and (event.ctrl_pressed or event.meta_pressed):
+        if event.shift_pressed:
+            choose_save("save")
+        else:
+            save_document()
+    elif event.keycode == KEY_Z and (event.ctrl_pressed or event.meta_pressed):
+        if event.shift_pressed:
+            redo_document()
+        else:
+            undo_document()
     elif event.keycode == KEY_F:
         frame_selection()
     elif event.keycode == KEY_HOME:
@@ -494,3 +560,133 @@ func _unhandled_key_input(event: InputEvent) -> void:
     else:
         return
     get_viewport().set_input_as_handled()
+
+func document_changed() -> void:
+    document_dirty = document.dirty()
+    undo_available = document.can_undo()
+    redo_available = document.can_redo()
+    var effect := assigned_effect()
+    has_caustics = not effect.is_empty()
+    authored_caustics = has_caustics and effect.concentration
+
+func replace_document(candidate: Document) -> void:
+    document.changed.disconnect(document_changed)
+    document = candidate
+    document.changed.connect(document_changed)
+    document_changed()
+
+func assigned_effect() -> Dictionary:
+    var data: Dictionary = document.snapshot().get("scene",{})
+    var bodies: Array = data.get("water",[])
+    if bodies.is_empty():
+        return {}
+    return BezierSceneComposition.find(data.get("effects",[]),bodies[0].get("effectId",""))
+
+func confirm_discard() -> void:
+    if pending_action.is_valid():
+        var action := pending_action
+        pending_action = Callable()
+        action.call()
+
+func choose_save(action: String) -> void:
+    if importing:
+        return
+    file_action = action
+    save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+    save_dialog.filters = PackedStringArray(["*.json ; Bézier scene"])
+    save_dialog.title = "Export portable runtime" if action == "export" else "Save Bézier document"
+    save_dialog.current_file = "scene.runtime.json" if action == "export" else "scene.document.json"
+    save_dialog.popup_centered_ratio(0.75)
+
+func save_document() -> void:
+    if importing:
+        return
+    if document.path.is_empty():
+        choose_save("save")
+    else:
+        var result := document.save(document.path)
+        status = "Saved document" if result==OK else "Write failed: "+error_string(result)+" "+document.diagnostic
+
+func save_selected(filename: String) -> void:
+    if file_action == "recover":
+        if document.dirty():
+            pending_action = recover_document.bind(filename)
+            discard_dialog.popup_centered()
+        else:
+            recover_document(filename)
+        return
+    var result := document.export_runtime(filename,true) if file_action=="export" else document.save(filename,true)
+    status = "Exported runtime" if file_action=="export" and result==OK else ("Saved document" if result==OK else "Write failed: "+error_string(result)+" "+document.diagnostic)
+    if result==OK and file_action=="save":
+        document_title = filename.get_file()
+
+func choose_recovery() -> void:
+    if importing:
+        return
+    file_action = "recover"
+    save_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+    save_dialog.title = "Open autosave or interrupted document"
+    save_dialog.filters = PackedStringArray(["*.json,*.pending ; Recovery files"])
+    save_dialog.current_dir = document.source_path.get_base_dir() if not document.source_path.is_empty() and not document.source_path.begins_with("res://") else ProjectSettings.globalize_path("user://")
+    save_dialog.popup_centered_ratio(0.75)
+
+func recover_document(filename: String) -> void:
+    var candidate := Document.new()
+    if candidate.recover(filename)!=OK:
+        status = candidate.diagnostic
+        return
+    if scene.install_composition(candidate.snapshot(),filename.get_base_dir())!=OK:
+        status = scene.composition_error
+        return
+    replace_document(candidate)
+    set_mode("Lit")
+    refresh_bounds()
+    select_terrain()
+    status = "Recovered unsaved document"
+
+func write_autosave() -> void:
+    if not document.dirty():
+        return
+    var base := document.path if not document.path.is_empty() else document.source_path
+    var filename := base+".autosave.json" if not base.is_empty() and not base.begins_with("res://") else "user://document-autosave.json"
+    var result := document.autosave(filename)
+    if result!=OK:
+        status = "Autosave failed: "+error_string(result)
+
+func close_document() -> void:
+    if document.dirty():
+        pending_action = get_tree().quit
+        discard_dialog.popup_centered()
+    else:
+        get_tree().quit()
+
+func refresh_document_preview() -> void:
+    var directory := document.source_path.get_base_dir()
+    if scene.install_composition(document.snapshot(),directory)!=OK:
+        status = scene.composition_error
+        return
+    set_mode(mode)
+    refresh_bounds()
+    select_terrain()
+
+func undo_document() -> void:
+    if not document.can_undo():
+        return
+    document.undo()
+    refresh_document_preview()
+
+func redo_document() -> void:
+    if not document.can_redo():
+        return
+    document.redo()
+    refresh_document_preview()
+
+func toggle_caustics() -> void:
+    var effect := assigned_effect()
+    if effect.is_empty():
+        status = "No authored projected-light effect"
+        return
+    effect.concentration = not effect.concentration
+    if document.begin()==OK and document.put("effects",effect)==OK and document.commit()==OK:
+        refresh_document_preview()
+        status = "Authored caustics enabled" if effect.concentration else "Authored caustics disabled"
