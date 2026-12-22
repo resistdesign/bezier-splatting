@@ -1,0 +1,23 @@
+{
+	"adapter": "",
+	"engine": "4.7-stable (official)",
+	"failures": [],
+	"graphical": false,
+	"msaa": {
+		"backend": "gl_compatibility",
+		"effective_mode": 2,
+		"opaque_depth_available": true,
+		"reason": "",
+		"requested_mode": 2
+	},
+	"packaged": false,
+	"renderer": "gl_compatibility",
+	"scale": {
+		"framebuffer": [
+			332.799987792969,
+			249.599990844727
+		],
+		"requested": 0.65,
+		"viewport_scale": 0.649999976158142
+	}
+}
