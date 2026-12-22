@@ -13,6 +13,7 @@ const MAX_CHARTS := 4096
 enum OpticalMode { OPAQUE, DIRECT, RESOLVED }
 const DEPTH_PRIORITY := -100
 const OPTICAL_PRIORITY := -99
+const INSTANCE_FLOATS := 16
 
 @export var body_id: String = "water"
 @export var material_id: String = "water-color"
@@ -60,8 +61,10 @@ const OPTICAL_PRIORITY := -99
 var _plan := Plan.new()
 var _active: Dictionary[int, GeometryInstance3D] = {}
 var _densities: Dictionary[int, int] = {}
-var _quad := QuadMesh.new()
 var _reference_meshes: Dictionary[int, ArrayMesh] = {}
+var _group_members: Dictionary[int, PackedInt32Array] = {}
+var _quad_corners: PackedVector2Array
+var _submitted: int
 var _stats: Dictionary = {}
 var _configuration: Array = []
 var _view: Array = []
@@ -224,7 +227,7 @@ func _update_reflection(camera: Camera3D, framebuffer: Vector2) -> void:
 	var state: Array = []
 	if reflection_enabled:
 		reason = "no visible optical water"
-		if camera != null and is_visible_in_tree() and not _active.is_empty() and _effective_mode != OpticalMode.OPAQUE:
+		if camera != null and is_visible_in_tree() and _submitted > 0 and _effective_mode != OpticalMode.OPAQUE:
 			var up := (global_transform.basis.inverse().transposed()*Vector3.UP).normalized()
 			var plane := Plane(up, global_transform*Vector3(0.0,level,0.0))
 			var eye := camera.get_camera_transform().origin
@@ -273,6 +276,8 @@ func _rebuild(valid: bool, can_dry: bool) -> void:
 	_active.clear()
 	_densities.clear()
 	_reference_meshes.clear()
+	_group_members.clear()
+	_submitted = 0
 	_view.clear()
 	_plan = Plan.new()
 	_dry = 0
@@ -324,18 +329,109 @@ func _dry_chart(rect: Rect2, maximum_height: float) -> bool:
 	return true
 
 func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
+	var started := Time.get_ticks_usec()
 	var maximum := clampi(maximum_density, 1, 64)
 	var planned := _plan.plan(camera, global_transform, framebuffer, clampi(minimum_density, 1, maximum),
 		maximum, maxf(pixel_error, 0.01), adaptive, view_culling, false, cell_budget)
+	var planning_usec := Time.get_ticks_usec() - started
+	var candidates: Array[Plan.Candidate] = planned.candidates
 	var wanted: Dictionary[int, int] = {}
-	for candidate: Plan.Candidate in planned.candidates:
+	for candidate in candidates:
 		wanted[candidate.chart.index] = candidate.resolution
+	var mesh_stats: Dictionary
+	if reference_triangles:
+		_submit_reference(candidates, wanted)
+		_submitted = _active.size()
+	else:
+		mesh_stats = _submit_groups(wanted)
+	_stats = planned.stats
+	_stats.merge({"status":"ready", "patches":grid.x*grid.y, "dry_patches":_dry,
+		"frustum_culled_patches":_stats.culled_patches, "splats":0 if reference_triangles else _stats.cells,
+		"carrier_triangles":0 if reference_triangles else _stats.cells*2,
+		"reference_triangles":_stats.cells*2 if reference_triangles else 0, "batch_submissions":_submitted}, true)
+	var depth_draws := _submitted if _effective_mode == OpticalMode.RESOLVED else 0
+	_stats.merge({"optical_mode":_effective_mode, "depth_submissions":depth_draws,
+		"optical_submissions":_submitted if _effective_mode != OpticalMode.OPAQUE else 0,
+		"total_submissions":_submitted+depth_draws,
+		"total_raster_triangles":_stats.cells*2*(2 if depth_draws > 0 else 1),
+		"planning_usec":planning_usec, "submission_usec":Time.get_ticks_usec()-started-planning_usec})
+	_stats.merge(mesh_stats)
+
+func _edge_densities(index: int, n: int, wanted: Dictionary[int, int]) -> Vector4i:
+	var x := index % grid.x
+	return Vector4i(mini(n, wanted.get(index-1, n)) if x > 0 else n,
+		mini(n, wanted.get(index+1, n)) if x < grid.x-1 else n,
+		mini(n, wanted.get(index-grid.x, n)), mini(n, wanted.get(index+grid.x, n)))
+
+func _submit_groups(wanted: Dictionary[int, int]) -> Dictionary:
+	var bins: Dictionary[int, Array] = {}
+	var indices := wanted.keys()
+	indices.sort()
+	for index in indices:
+		var density := wanted[index]
+		if not bins.has(density):
+			bins[density] = []
+		var payload := bins[density]
+		var edges := _edge_densities(index, density, wanted)
+		for side in 4:
+			payload.append(((index >> (side*4)) & 15)*128 + edges[side])
+	for density in _active:
+		if not bins.has(density):
+			(_active[density] as MultiMeshInstance3D).visible = false
+	_submitted = bins.size()
+	var allocated := 0
+	var uploaded := 0
+	for density in bins:
+		if not _active.has(density):
+			_active[density] = _create_group(density)
+		var instance := _active[density] as MultiMeshInstance3D
+		instance.visible = true
+		var payload := PackedInt32Array(bins[density])
+		if _group_members.get(density) == payload:
+			continue
+		var batch := instance.multimesh
+		@warning_ignore("integer_division")
+		var count := payload.size()/4
+		if batch.instance_count < count:
+			batch.instance_count = nearest_po2(count)
+			allocated += batch.instance_count * INSTANCE_FLOATS * 4
+		var buffer := PackedFloat32Array()
+		buffer.resize(batch.instance_count * INSTANCE_FLOATS)
+		for i in count:
+			var column := i * INSTANCE_FLOATS
+			buffer[column] = 1.0
+			buffer[column + 5] = 1.0
+			buffer[column + 10] = 1.0
+			for side in 4:
+				buffer[column + 12 + side] = payload[i*4 + side]
+		batch.buffer = buffer
+		batch.visible_instance_count = count
+		uploaded += buffer.size() * 4
+		_group_members[density] = payload
+	return {"instance_upload_bytes": uploaded, "instance_allocation_bytes": allocated}
+
+func _create_group(density: int) -> MultiMeshInstance3D:
+	if _quad_corners.is_empty():
+		_quad_corners = Batches.quad_corners()
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_custom_data = true
+	batch.mesh = Batches._reference_grid(density, _quad_corners)
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = batch
+	instance.custom_aabb = local_bounds().grow(0.0001)
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.material_override = _make_chart_material(extent.position, density, grid.x)
+	add_child(instance)
+	return instance
+
+func _submit_reference(candidates: Array[Plan.Candidate], wanted: Dictionary[int, int]) -> void:
 	for index: int in _active.keys():
 		if not wanted.has(index):
 			_active[index].free()
 			_active.erase(index)
 			_densities.erase(index)
-	for candidate: Plan.Candidate in planned.candidates:
+	for candidate in candidates:
 		var chart := candidate.chart
 		var index := chart.index
 		var n := candidate.resolution
@@ -343,43 +439,24 @@ func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
 			if _active.has(index):
 				_active[index].free()
 			var hull := chart.bounds.grow(0.0001)
-			var instance: GeometryInstance3D
-			if reference_triangles:
-				var reference := MeshInstance3D.new()
-				if not _reference_meshes.has(n):
-					_reference_meshes[n] = Batches._reference_grid(n)
-				reference.mesh = _reference_meshes[n]
-				instance = reference
-			else:
-				instance = Batches.carrier_batch(_quad, n*n, hull)
+			var instance := MeshInstance3D.new()
+			if not _reference_meshes.has(n):
+				_reference_meshes[n] = Batches._reference_grid(n)
+			instance.mesh = _reference_meshes[n]
 			instance.custom_aabb = hull
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var material := _make_chart_material(chart, n)
+			var material := _make_chart_material(Vector2(chart.bounds.position.x, chart.bounds.position.z), n, 0)
 			instance.material_override = material
 			add_child(instance)
 			_active[index] = instance
 			_densities[index] = n
-		var edges := Vector4i.ZERO
-		var x := index % grid.x
-		var adjacent := [index-1 if x>0 else -1, index+1 if x<grid.x-1 else -1, index-grid.x, index+grid.x]
-		for side in 4:
-			edges[side] = mini(n, wanted.get(adjacent[side], n))
+		var edges := _edge_densities(index, n, wanted)
 		var material := _active[index].material_override as ShaderMaterial
 		material.set_shader_parameter("edge_density", edges)
 		if material.next_pass != null:
 			(material.next_pass as ShaderMaterial).set_shader_parameter("edge_density", edges)
-	_stats = planned.stats
-	_stats.merge({"status":"ready", "patches":grid.x*grid.y, "dry_patches":_dry,
-		"frustum_culled_patches":_stats.culled_patches, "splats":0 if reference_triangles else _stats.cells,
-		"carrier_triangles":0 if reference_triangles else _stats.cells*2,
-		"reference_triangles":_stats.cells*2 if reference_triangles else 0, "batch_submissions":_active.size()}, true)
-	var depth_draws := _active.size() if _effective_mode == OpticalMode.RESOLVED else 0
-	_stats.merge({"optical_mode":_effective_mode, "depth_submissions":depth_draws,
-		"optical_submissions":_active.size() if _effective_mode != OpticalMode.OPAQUE else 0,
-		"total_submissions":_active.size()+depth_draws,
-		"total_raster_triangles":_stats.cells*2*(2 if depth_draws > 0 else 1)})
 
-func _make_chart_material(chart: Plan.Chart, n: int) -> ShaderMaterial:
+func _make_chart_material(origin: Vector2, n: int, columns: int) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	match _effective_mode:
 		OpticalMode.RESOLVED:
@@ -399,10 +476,11 @@ func _make_chart_material(chart: Plan.Chart, n: int) -> ShaderMaterial:
 		passes.append(material.next_pass as ShaderMaterial)
 	for pass_material in passes:
 		bind_wave_state(pass_material)
-		pass_material.set_shader_parameter("chart_origin", Vector2(chart.bounds.position.x, chart.bounds.position.z))
+		pass_material.set_shader_parameter("chart_origin", origin)
+		pass_material.set_shader_parameter("chart_columns", columns)
 		pass_material.set_shader_parameter("chart_extent", _chart_size)
 		pass_material.set_shader_parameter("resolution", n)
-		pass_material.set_shader_parameter("splats", not reference_triangles)
+		pass_material.set_shader_parameter("splats", false)
 		if pass_material.shader == DirectSurface or pass_material.shader == ResolvedSurface:
 			pass_material.set_shader_parameter("world_to_water", global_transform.affine_inverse())
 			pass_material.set_shader_parameter("water_extent", Vector4(extent.position.x, extent.position.y, extent.end.x, extent.end.y))

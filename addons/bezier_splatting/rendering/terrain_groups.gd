@@ -38,6 +38,8 @@ var _selection: Dictionary[int, int] = {}
 var _meshes: Dictionary[int, ArrayMesh] = {}
 var _corner_layout: PackedVector2Array
 var _mesh_bytes: int
+var _last_scene_options := Vector2i(-1, -1)
+var _stable_stats: Dictionary
 
 
 static func edge_densities(patch: Patch, density: int, wanted: Dictionary) -> Vector4i:
@@ -72,33 +74,50 @@ func clear_groups() -> void:
 	_dirty_atlases.clear()
 	_dirty_bounds.clear()
 	_dirty_seams.clear()
+	_stable_stats.clear()
 
 
 func sync(owner: Node3D, candidates: Array[Plan.Candidate], wanted: Dictionary, layers: int,
 		cast_shadows: bool, make_material: Callable) -> Dictionary:
-	var bins: Dictionary[Vector3i, Array] = {}
+	var scene_options := Vector2i(layers, int(cast_shadows))
+	if not _stable_stats.is_empty() and candidates.size() == _selection.size() and _last_scene_options == scene_options \
+			and _dirty_bounds.is_empty() and _dirty_seams.is_empty():
+		var unchanged := true
+		for candidate in candidates:
+			if _selection.get(candidate.chart.index, 0) != candidate.resolution * 2 + int(cast_shadows and not candidate.camera_visible):
+				unchanged = false
+				break
+		if unchanged:
+			return _stable_stats.duplicate()
 	var selection: Dictionary[int, int] = {}
 	var dirty := _dirty_seams.duplicate()
 	var shadow_count := 0
 	for candidate in candidates:
 		var index := candidate.chart.index
 		var shadow_only := cast_shadows and not candidate.camera_visible
-		var key := Vector3i(patches[index].chunk, candidate.resolution, int(shadow_only))
 		var signature := candidate.resolution * 2 + int(shadow_only)
 		selection[index] = signature
 		if _selection.get(index,0) != signature:
 			_touch_neighbors(index, dirty)
-		if not bins.has(key):
-			bins[key] = []
-		bins[key].append(index)
 		shadow_count += int(shadow_only)
 	for index: int in _selection:
 		if not selection.has(index):
 			_touch_neighbors(index, dirty)
 	_selection = selection
+	# Rebin only chunks with changed membership, coefficients or connected edges.
+	var bins: Dictionary[Vector3i, Array] = {}
+	for candidate in candidates:
+		var index := candidate.chart.index
+		var chunk := patches[index].chunk
+		if not dirty.has(chunk):
+			continue
+		var key := Vector3i(chunk, candidate.resolution, int(cast_shadows and not candidate.camera_visible))
+		if not bins.has(key):
+			bins[key] = []
+		bins[key].append(index)
 	var removed := 0
 	for key: Vector3i in groups.keys():
-		if not bins.has(key):
+		if dirty.has(key.x) and not bins.has(key):
 			groups[key].instance.free()
 			groups.erase(key)
 			removed += 1
@@ -108,57 +127,59 @@ func sync(owner: Node3D, candidates: Array[Plan.Candidate], wanted: Dictionary, 
 	var instance_bytes := 0
 	var allocation_bytes := 0
 	var atlas_bytes := 0
-	var edge_count := 0
 	var mesh_before := _mesh_bytes
 	for key: Vector3i in bins:
 		if not _atlases.has(key.x) or _dirty_atlases.has(key.x):
 			upload_atlas(key.x)
 			atlas_bytes += COEFFICIENT_BYTES
 		var members: Array = bins[key]
-		var needs_pack := dirty.has(key.x) or not groups.has(key)
 		if not groups.has(key):
 			groups[key] = _create(owner, key, make_material)
 			created += 1
 		var group := groups[key]
 		var batch := group.instance.multimesh
-		var different := false
-		if needs_pack:
-			repacked += 1
-			var payload := _pack(group, members, wanted, key.y)
-			different = group.payload != payload
-			if different:
-				if batch.instance_count < members.size():
-					var capacity := 1
-					while capacity < members.size():
-						capacity *= 2
-					batch.instance_count = capacity
-					allocation_bytes += capacity * INSTANCE_FLOATS * 4
-				var buffer := _buffer(payload, batch.instance_count)
-				batch.buffer = buffer
-				batch.visible_instance_count = members.size()
-				instance_bytes += buffer.size() * 4
-				group.payload = payload
-				updated += 1
-		edge_count += group.mixed_edges
+		repacked += 1
+		var payload := _pack(group, members, wanted, key.y)
+		var different := group.payload != payload
+		if different:
+			if batch.instance_count < members.size():
+				batch.instance_count = nearest_po2(members.size())
+				allocation_bytes += batch.instance_count * INSTANCE_FLOATS * 4
+			var buffer := _buffer(payload, batch.instance_count)
+			batch.buffer = buffer
+			batch.visible_instance_count = members.size()
+			instance_bytes += buffer.size() * 4
+			group.payload = payload
+			updated += 1
 		if different or _dirty_bounds.has(key.x):
 			var hull := _bounds(members)
 			batch.custom_aabb = hull
 			group.instance.custom_aabb = hull
-		var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if cast_shadows:
-			mode = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if key.z else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		NativeScene.apply_geometry(group.instance, layers, mode)
 	_dirty_bounds.clear()
 	_dirty_seams.clear()
 	var resident := 0
-	for group in groups.values():
+	var edge_count := 0
+	for key in groups:
+		var group := groups[key]
+		if scene_options != _last_scene_options or bins.has(key):
+			var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if cast_shadows:
+				mode = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if key.z else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			NativeScene.apply_geometry(group.instance, layers, mode)
+		edge_count += group.mixed_edges
 		resident += group.instance.multimesh.instance_count * INSTANCE_FLOATS * 4
-	return {"grouped":true, "batch_submissions":groups.size(), "created_batches":created,
+	var stats := {"grouped":true, "batch_submissions":groups.size(), "created_batches":created,
 		"removed_batches":removed, "updated_batches":updated, "repacked_batches":repacked, "mixed_density_edges":edge_count,
 		"shadow_only_patches":shadow_count, "instance_upload_bytes":instance_bytes,
 		"instance_allocation_bytes":allocation_bytes, "coefficient_upload_bytes":atlas_bytes,
 		"carrier_creation_bytes":_mesh_bytes-mesh_before, "carrier_payload_bytes":_mesh_bytes,
 		"instance_payload_bytes":resident, "coefficient_payload_bytes":_atlases.size()*COEFFICIENT_BYTES}
+	_last_scene_options = scene_options
+	_stable_stats = stats.duplicate()
+	for key in ["created_batches", "removed_batches", "updated_batches", "repacked_batches", "instance_upload_bytes",
+			"instance_allocation_bytes", "coefficient_upload_bytes", "carrier_creation_bytes"]:
+		_stable_stats[key] = 0
+	return stats
 
 func _touch_neighbors(index: int, dirty: Dictionary) -> void:
 	var patch := patches[index]
@@ -203,10 +224,7 @@ func _create(owner: Node3D, key: Vector3i, make_material: Callable) -> Group:
 func _carrier(density: int) -> ArrayMesh:
 	if _corner_layout.is_empty():
 		# Reuse the exact native quad's winding and diagonal.
-		var surface := QuadMesh.new().get_mesh_arrays()
-		for index: int in surface[Mesh.ARRAY_INDEX]:
-			var point: Vector3 = surface[Mesh.ARRAY_VERTEX][index]
-			_corner_layout.append(Vector2(float(point.x > 0.0), float(point.y < 0.0)))
+		_corner_layout = Batches.quad_corners()
 	if not _meshes.has(density):
 		_meshes[density] = Batches._reference_grid(density, _corner_layout)
 		_mesh_bytes += (density+1)*(density+1)*20 + density*density*24

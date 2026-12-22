@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 
 type Sample = Record<string, unknown>;
 type Phases = Record<string, Sample[]>;
@@ -20,9 +21,11 @@ const fields = [
   'terrain.cells', 'terrain.batch_submissions', 'terrain.update_usec', 'terrain.planning_usec',
   'terrain.instance_upload_bytes', 'terrain.created_batches', 'terrain.removed_batches',
   'water.cells', 'water.total_submissions', 'water.cpu_update_usec', 'water.planning_usec',
+  'water.submission_usec', 'water.instance_allocation_bytes',
   'water.instance_upload_bytes', 'water.created_batches', 'water.retired_batches', 'water.material_updates',
   'reflection.cpu_update_usec', 'reflection.viewport_cpu_ms', 'reflection.viewport_gpu_ms',
   'reflection.draw_calls', 'reflection.primitives', 'projected_light.cpu_update_usec',
+  'reflection.terrain.planning_usec', 'reflection.terrain.update_usec', 'reflection.terrain.cells',
 ];
 
 function summarize(phases: Phases) {
@@ -42,7 +45,8 @@ function summarize(phases: Phases) {
 const paths = process.argv.slice(2);
 assert(paths.length, 'Usage: node tools/performance-summary.ts REPORT [REPORT ...]');
 for (const path of paths) {
-  const {workloads, phases, ...metadata} = JSON.parse(readFileSync(path, 'utf8')) as Report;
+  const data = readFileSync(path);
+  const {workloads, phases, ...metadata} = JSON.parse((path.endsWith('.gz') ? gunzipSync(data) : data).toString()) as Report;
   const runs = workloads ? Object.fromEntries(Object.entries(workloads).map(([name, work]) =>
     [name, {framebuffer: work.framebuffer, phases: summarize(work.phases)}])) : summarize(phases ?? {});
   console.log(JSON.stringify({path, ...metadata, runs}));

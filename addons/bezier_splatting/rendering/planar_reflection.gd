@@ -88,6 +88,7 @@ func refresh(source: Camera3D, plane: Plane, framebuffer: Vector2, scale: float,
 		camera.cull_mask = source.cull_mask
 		camera.environment = environment
 		camera.attributes = source.attributes
+		_terrain.sync_render_view()
 		_previous = signature
 		_previous_pose = reflected
 		_dirty = false
@@ -96,7 +97,7 @@ func refresh(source: Camera3D, plane: Plane, framebuffer: Vector2, scale: float,
 		render_target_update_mode = UPDATE_ONCE
 	_stats = {"status":("live" if not cache else "refreshed") if redraw else ("cadence hold" if pose_changed or not cache else "cached"),
 		"updates":_generation, "resolution":[target.x,target.y], "omitted_meshes":omissions,
-		"cpu_update_usec":Time.get_ticks_usec()-started}
+		"cpu_update_usec":Time.get_ticks_usec()-started,"terrain":_terrain.rendering_counts()}
 
 func projection_from_world() -> Projection:
 	return camera.get_camera_projection() * Projection(camera.global_transform.affine_inverse())
@@ -126,7 +127,9 @@ func _sync_terrain(source: BezierTerrain3D, main: Camera3D, clip: Vector4,
 	var limit := maxi(1, floori(sqrt(1048576.0 / (dimensions.x*dimensions.y))))
 	var density := mini(source.density, mini(limit, 16))
 	var layout := [source.get_instance_id(), source.terrain_revision, source.material_revision, density,
-		source.material_override, source.terrain_material, source.texture_bindings, source.exact_normals]
+		source.material_override, source.terrain_material, source.texture_bindings, source.exact_normals,
+		source.adaptive_lod, source.projected_lod, source.minimum_density, source.pixel_error,
+		source.preserve_shadow_casters, source.cell_budget]
 	signature.append_array(layout)
 	signature.append_array([source.global_transform, source.render_layers, source.cast_shadows])
 	_watch(watched, source.material_override)
@@ -145,6 +148,12 @@ func _sync_terrain(source: BezierTerrain3D, main: Camera3D, clip: Vector4,
 		_terrain.cast_shadows = source.cast_shadows
 	if layout != _terrain_key or _dirty:
 		_terrain_key = layout
+		_terrain.adaptive_lod = source.adaptive_lod
+		_terrain.projected_lod = source.projected_lod
+		_terrain.minimum_density = source.minimum_density
+		_terrain.pixel_error = source.pixel_error
+		_terrain.preserve_shadow_casters = source.preserve_shadow_casters
+		_terrain.cell_budget = source.cell_budget
 		_terrain.density = density
 		_terrain.exact_normals = source.exact_normals
 		_terrain.material_override = source.material_override

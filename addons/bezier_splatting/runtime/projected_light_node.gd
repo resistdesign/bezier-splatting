@@ -39,6 +39,7 @@ var _draw: MultiMeshInstance2D
 var _material: ShaderMaterial
 var _grid := Grid.new()
 var _binding := Binding.new()
+var _receiver_phase := NAN
 var _terrain: BezierTerrain3D
 var _receiver_key: Array = []
 var _draw_key: Array = []
@@ -174,10 +175,12 @@ func _publish_receiver(terrain: BezierTerrain3D, region: Rect2, gain: float, dec
 	var absorption := sunlight_absorption.clamp(Vector3.ZERO,Vector3.ONE*10.0) \
 		if sunlight_absorption.is_finite() else Vector3.ZERO
 	var target: Texture2D = _view.get_texture() if is_instance_valid(_view) else null
-	var state := [_updates, target, direct, gain, transform, solar, receiver_tint, concentration, depletion, absorption,
-		water.wave_time, water.level, water.effective_amplitude(), water.extent]
-	var refresh := _terrain != terrain or state != _receiver_state
-	if refresh:
+	var state := [target, region, decode, direct, gain, transform, solar, receiver_tint, concentration, depletion,
+		absorption, water, water.level, water.effective_amplitude(), water.extent]
+	var settings_changed := _terrain != terrain or state != _receiver_state
+	var phase_changed := _receiver_phase != water.wave_time
+	_receiver_phase = water.wave_time
+	if settings_changed:
 		_receiver_state = state
 		_binding.texture = target
 		_binding.region = region
@@ -195,11 +198,13 @@ func _publish_receiver(terrain: BezierTerrain3D, region: Rect2, gain: float, dec
 		_binding.absorption = absorption
 		if terrain.publish_projected_light(self, _binding):
 			_terrain = terrain
+	elif phase_changed:
+		terrain.update_projected_light_phase(self, _receiver_phase)
 	var bound: Dictionary[BezierWetReceiverMaterial, bool] = {}
 	if direct and _terrain == terrain:
 		for index in mini(mesh_receivers.size(), 128):
 			var material := mesh_receivers[index]
-			if material != null and not bound.has(material) and material.bind_projector(self, _binding, refresh):
+			if material != null and not bound.has(material) and material.bind_projector(self, _binding, settings_changed or phase_changed):
 				bound[material] = true
 	for material: BezierWetReceiverMaterial in _bound_meshes:
 		if not bound.has(material):

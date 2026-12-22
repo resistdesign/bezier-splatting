@@ -10,6 +10,8 @@ const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain
 const LightBinding = preload("res://addons/bezier_splatting/rendering/projected_light_binding.gd")
 const Grouped = preload("res://addons/bezier_splatting/rendering/terrain_groups.gd")
 const GroupedShader = preload("res://addons/bezier_splatting/rendering/terrain_grouped.gdshader")
+const ReflectionShader = preload("res://addons/bezier_splatting/rendering/terrain_reflection.gdshader")
+const GroupedReflectionShader = preload("res://addons/bezier_splatting/rendering/terrain_grouped_reflection.gdshader")
 const CHUNK_SIZE: int = Grouped.CHUNK_SIZE
 
 var minimum: int=4
@@ -44,6 +46,7 @@ var _surface_mode: int
 var _seam_diagnostic: int
 var _material_binding: MaterialBinding
 var _projected_light: LightBinding
+var _reflection_plane: Vector4
 var _last_view: Array=[]
 var _stats: Dictionary={}
 var _reference_carrier_bytes: int
@@ -145,6 +148,9 @@ func _link_edge(grid: Grid, index: int, side: int, opposite: int, edge: String, 
 		_records[neighbor].neighbors[opposite] = index if continuous else -1
 
 func _process(_delta: float) -> void:
+	sync_view()
+
+func sync_view() -> void:
 	var camera:=get_viewport().get_camera_3d()
 	if camera==null:
 		return
@@ -239,7 +245,7 @@ func scene_options(layers: int, enabled: bool) -> void:
 	cast_shadows = enabled
 
 func _create(index: int,n: int) -> MultiMeshInstance3D:
-	var material := _make_material(n, Source)
+	var material := _make_material(n, Source if _reflection_plane == Vector4.ZERO else ReflectionShader)
 	material.set_shader_parameter("heights",_records[index].matrix)
 	material.set_shader_parameter("material_patch_offset", _records[index].material_offset)
 	var instance:=MultiMeshInstance3D.new()
@@ -251,7 +257,7 @@ func _create(index: int,n: int) -> MultiMeshInstance3D:
 	return instance
 
 func _group_material(n: int, atlas: Texture2D) -> ShaderMaterial:
-	var material := _make_material(n, GroupedShader)
+	var material := _make_material(n, GroupedShader if _reflection_plane == Vector4.ZERO else GroupedReflectionShader)
 	material.set_shader_parameter("chart_coefficients", atlas)
 	material.set_shader_parameter("chart_columns", _dimensions.x)
 	return material
@@ -259,6 +265,8 @@ func _group_material(n: int, atlas: Texture2D) -> ShaderMaterial:
 func _make_material(n: int, shader: Shader) -> ShaderMaterial:
 	var material:=ShaderMaterial.new()
 	material.shader=shader
+	if _reflection_plane != Vector4.ZERO:
+		material.set_shader_parameter("reflection_clip_plane", _reflection_plane)
 	material.set_shader_parameter("width",_step)
 	material.set_shader_parameter("terrain_color",_color)
 	material.set_shader_parameter("roughness",_roughness)
@@ -321,7 +329,16 @@ func material_options(binding: MaterialBinding) -> void:
 func counts() -> Dictionary:
 	return _stats.duplicate()
 
+func reflection_clip(plane: Vector4) -> void:
+	_reflection_plane = plane
+	for instance: MultiMeshInstance3D in get_children():
+		instance.material_override.set_shader_parameter("reflection_clip_plane", plane)
+
 func projected_light_options(binding: LightBinding) -> void:
 	_projected_light = binding if binding.texture != null or binding.direct else null
 	for instance: MultiMeshInstance3D in get_children():
 		binding.apply_terrain(instance.material_override)
+
+func projected_light_phase(phase: float) -> void:
+	for instance: MultiMeshInstance3D in get_children():
+		(instance.material_override as ShaderMaterial).set_shader_parameter("wave_time", phase)

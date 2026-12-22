@@ -394,7 +394,7 @@ func _coverage_capture(fixture: Fixture, name: String) -> Image:
 		var material := ShaderMaterial.new()
 		material.shader = preload("res://overdraw.gdshader")
 		fixture.water.bind_wave_state(material)
-		for parameter in ["chart_origin","chart_extent","resolution","splats","edge_density"]:
+		for parameter in ["chart_origin","chart_extent","chart_columns","resolution","splats","edge_density"]:
 			material.set_shader_parameter(parameter,original.get_shader_parameter(parameter))
 		child.material_override = material
 	await _frames()

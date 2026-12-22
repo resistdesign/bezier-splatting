@@ -9,6 +9,9 @@ class Chart:
 	var index: int
 	var bounds: AABB
 	var error: float # Local positional error at resolution 1.
+	var world_center: Vector3
+	var world_half_size: Vector3
+	var cull_tolerance: float
 
 class Chunk:
 	var charts: Array[Chart] = []
@@ -19,15 +22,17 @@ class Candidate:
 	var desired: int
 	var resolution: int
 	var camera_visible: bool
+	var previous_resolution: int
+	var last_plan: int = -1
 
 var chunks: Array[Chunk] = []
 var chart_count: int
-var _previous: Dictionary = {}
 var _view_id: int
+var _plan_id: int
 var _cached_transform: Transform3D
 var _cached_min: int = 0
-var _world_hulls: Dictionary = {}
 var _chunk_hulls: Array[AABB] = []
+var _candidate_pool: Dictionary[int, Candidate] = {}
 
 func invalidate_bounds() -> void:
 	_cached_min = 0
@@ -53,6 +58,15 @@ static func classify(bounds: AABB, planes: Array[Plane]) -> int:
 static func outside(bounds: AABB, planes: Array[Plane]) -> bool:
 	return classify(bounds,planes)<0
 
+static func _chart_outside(chart: Chart, planes: Array[Plane], axes: Array[Vector3], tolerances: PackedFloat64Array) -> bool:
+	var center := chart.world_center
+	var half_size := chart.world_half_size
+	var tolerance := chart.cull_tolerance
+	for i in planes.size():
+		if planes[i].distance_to(center) > axes[i].dot(half_size) + tolerance + tolerances[i]:
+			return true
+	return false
+
 static func near_depth(bounds: AABB, camera: Transform3D) -> float:
 	var forward := -camera.basis.z.normalized()
 	var half := bounds.size * 0.5
@@ -74,7 +88,6 @@ func _prepare_bounds(transform: Transform3D, safe_min: int) -> void:
 		return
 	_cached_min=safe_min
 	_cached_transform=transform
-	_world_hulls.clear()
 	_chunk_hulls.clear()
 	for chunk: Chunk in chunks:
 		var combined: AABB
@@ -82,19 +95,28 @@ func _prepare_bounds(transform: Transform3D, safe_min: int) -> void:
 		for chart: Chart in chunk.charts:
 			var expanded:=chart.bounds.grow(chart.error/(safe_min*safe_min)+0.0001)
 			var world: AABB=transform*expanded
-			_world_hulls[chart.index]=world
+			chart.world_center = world.get_center()
+			chart.world_half_size = world.size * 0.5
+			chart.cull_tolerance = 0.0001 + chart.world_center.length() * 0.0000005
 			combined=world if first else combined.merge(world)
 			first=false
 		_chunk_hulls.append(combined)
 
 
+## Consume candidate records before the next plan. The planner retains and updates them in place.
 func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, minimum: int,
 		maximum: int, pixel_error: float, adaptive: bool, cull: bool, shadow_casters: bool, budget: int) -> Dictionary:
 	budget = clampi(budget, chart_count, MAX_CELLS)
+	_plan_id += 1
 	if _view_id != camera.get_instance_id():
-		_previous.clear()
+		_plan_id += 1
 		_view_id=camera.get_instance_id()
 	var planes := camera.get_frustum()
+	var plane_axes: Array[Vector3] = []
+	var plane_tolerances := PackedFloat64Array()
+	for plane in planes:
+		plane_axes.append(plane.normal.abs())
+		plane_tolerances.append(absf(plane.d) * 0.0000005)
 	var safe_min: int=mini(minimum,maxi(1,floori(sqrt(float(budget)/maxi(chart_count,1)))))
 	_prepare_bounds(local_to_world,safe_min)
 	var camera_transform:=camera.get_camera_transform()
@@ -110,10 +132,12 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 	var by_index: Dictionary = {}
 	var near_order: Array[Vector2] = []
 	var shadow_order: Array[Vector2] = []
+	var minimum_shadows: Array[Candidate] = []
 	var visible_chunks: int = 0
 	var visible_charts: int = 0
 	var chunk_tests: int = 0
 	var patch_tests: int = 0
+	var requested_cells := 0
 	for chunk_index in chunks.size():
 		var chunk:=chunks[chunk_index]
 		chunk_tests+=1
@@ -123,36 +147,46 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 		if not chunk_visible and not shadow_casters:
 			continue
 		for chart: Chart in chunk.charts:
-			var world_bounds: AABB=_world_hulls[chart.index]
 			var visible: bool=chunk_visible
 			if classification==0:
 				patch_tests+=1
-				visible=not outside(world_bounds,planes)
+				visible=not _chart_outside(chart,planes,plane_axes,plane_tolerances)
 			if not visible and not shadow_casters:
 				continue
 			visible_charts+=int(visible)
-			var candidate:=Candidate.new()
-			candidate.chart=chart
+			if not _candidate_pool.has(chart.index):
+				_candidate_pool[chart.index] = Candidate.new()
+			var candidate := _candidate_pool[chart.index]
+			candidate.chart = chart
 			candidate.camera_visible=visible
-			candidate.depth = forward.dot(world_bounds.get_center() - camera_transform.origin)
-			candidate.depth -= abs_forward.dot(world_bounds.size * 0.5)
+			candidate.previous_resolution = candidate.resolution if candidate.last_plan == _plan_id-1 else 0
+			candidate.last_plan = _plan_id
+			if not visible and safe_min == minimum:
+				# Every caster already has its full minimum reserved. No projection or ordering is needed.
+				candidate.desired = minimum
+				minimum_shadows.append(candidate)
+				requested_cells += minimum*minimum
+				continue
+			var depth := forward.dot(chart.world_center - camera_transform.origin) - abs_forward.dot(chart.world_half_size)
+			candidate.depth = depth
 			var want: float=float(maximum)
 			if adaptive:
 				# v9's square-root projected Taylor error heuristic and safety multiplier.
-				want=sqrt(maxf(0.0,chart.error*world_scale*focal*1.5/(pixel_error*(1.0 if orthographic else maxf(candidate.depth,near)))))
-				if not orthographic and candidate.depth<=near:
+				want=sqrt(maxf(0.0,chart.error*world_scale*focal*1.5/(pixel_error*(1.0 if orthographic else maxf(depth,near)))))
+				if not orthographic and depth<=near:
 					want=maximum
 			var n: int=clampi(ceili(want/4.0)*4,minimum,maximum) if adaptive else maximum
 			if not visible:
 				n=minimum
-			var old: int=_previous.get(chart.index,n)
-			if adaptive and visible and old>=minimum and old<=maximum and (orthographic or candidate.depth>near):
+			var old := candidate.previous_resolution if candidate.previous_resolution != 0 else n
+			if adaptive and visible and old>=minimum and old<=maximum and (orthographic or depth>near):
 				# Increase promptly when the error grows; decrease only after crossing a band.
 				if (n>old and want<=old*(1.0+HYSTERESIS)) or (n<old and want>=maxf(0.0,old-4.0)*(1.0-HYSTERESIS)):
 					n=old
 			candidate.desired=n
+			requested_cells += n*n
 			by_index[chart.index]=candidate
-			var priority:=Vector2(candidate.depth,chart.index)
+			var priority:=Vector2(depth,chart.index)
 			if visible:
 				near_order.append(priority)
 			else:
@@ -166,6 +200,7 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 		candidates.append(by_index[int(priority.y)])
 	for priority: Vector2 in shadow_order:
 		candidates.append(by_index[int(priority.y)])
+	candidates.append_array(minimum_shadows)
 	# Reserve minimum coverage for every surviving chart, then spend from near to far.
 	# If the requested minimum cannot fit, lower it uniformly instead of dropping charts.
 	var effective_min: int=minimum
@@ -173,26 +208,25 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 		effective_min=mini(minimum,maxi(1,floori(sqrt(float(budget)/candidates.size()))))
 	var remaining: int=budget-candidates.size()*effective_min*effective_min
 	var cells: int=0
-	var selected: Dictionary={}
 	var changed: int=0
 	var limited: int=0
 	var low: int=maximum
 	var high: int=0
 	for candidate: Candidate in candidates:
-		var n: int=mini(candidate.desired,floori(sqrt(float(maxi(remaining,0)+effective_min*effective_min))))
-		if n<candidate.desired and adaptive:
-			@warning_ignore("integer_division")
-			n=n/4*4
+		var n := candidate.desired
+		if requested_cells > budget and n*n > remaining+effective_min*effective_min:
+			n = mini(n, floori(sqrt(float(maxi(remaining,0)+effective_min*effective_min))))
+			if n < candidate.desired and adaptive:
+				@warning_ignore("integer_division")
+				n = n/4*4
 		n=maxi(n,effective_min)
 		remaining-=n*n-effective_min*effective_min
 		cells+=n*n
 		limited+=int(n<candidate.desired)
-		changed+=int(_previous.get(candidate.chart.index,n)!=n)
+		changed+=int(candidate.previous_resolution != 0 and candidate.previous_resolution != n)
 		low=mini(low,n)
 		high=maxi(high,n)
 		candidate.resolution=n
-		selected[candidate.chart.index]=n
-	_previous=selected
 	return {"candidates":candidates,"stats":{"patches":chart_count,"visible_patches":visible_charts,
 		"visible_chunks":visible_chunks,"chunk_tests":chunk_tests,"patch_tests":patch_tests,
 		"culled_patches":chart_count-visible_charts,"submitted_patches":candidates.size(),

@@ -123,6 +123,7 @@ func _run() -> void:
 	var counts := water.rendering_counts()
 	report.shore = counts
 	_check(counts.dry_patches == 16 and counts.splats>0, "conservative chart culling retains maximum wave shoreline")
+	_check(counts.batch_submissions == 1 and counts.submitted_patches > 1, "equal-density charts share a water batch")
 	var culled := await _capture("shore-culled")
 	water.dry_culling = false
 	await _frames()

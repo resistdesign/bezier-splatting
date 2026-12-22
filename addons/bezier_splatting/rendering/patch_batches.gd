@@ -108,6 +108,10 @@ func projected_light_options(binding: LightBinding) -> void:
 	for material: ShaderMaterial in _materials:
 		binding.apply_terrain(material)
 
+func projected_light_phase(phase: float) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter("wave_time", phase)
+
 func material_options(binding: MaterialBinding) -> void:
 	if _layered_surface or binding.enabled():
 		for material: ShaderMaterial in _materials:
@@ -120,6 +124,15 @@ func counts() -> Dictionary:
 	return {"patches": _count, "coefficients": _count * 16, "splats": 0 if _triangles else cells,
 		"carrier_triangles": 0 if _triangles else cells * 2,
 		"reference_triangles": cells * 2 if _triangles else 0, "patch_submissions": _count}
+
+
+static func quad_corners() -> PackedVector2Array:
+	var corners := PackedVector2Array()
+	var surface := QuadMesh.new().get_mesh_arrays()
+	for index: int in surface[Mesh.ARRAY_INDEX]:
+		var point: Vector3 = surface[Mesh.ARRAY_VERTEX][index]
+		corners.append(Vector2(float(point.x > 0.0), float(point.y < 0.0)))
+	return corners
 
 
 static func _reference_grid(n: int, cell_indices: PackedVector2Array = PackedVector2Array()) -> ArrayMesh:

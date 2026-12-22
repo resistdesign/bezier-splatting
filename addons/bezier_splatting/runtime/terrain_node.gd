@@ -339,14 +339,24 @@ func publish_projected_light(owner: Node, binding: LightBinding) -> bool:
 		_batches.projected_light_options(binding if binding != null else LightBinding.new())
 	return true
 
-## Used by the fixed-density mirror view of this snapshot.
+func update_projected_light_phase(owner: Node, phase: float) -> void:
+	if _projected_light_owner == owner and is_instance_valid(_batches) and _reflection_plane == Vector4.ZERO:
+		_batches.projected_light_phase(phase)
+
+## Clips the mirrored view in world space.
 func set_reflection_clip(plane: Vector4) -> void:
 	var changed_variant := (_reflection_plane == Vector4.ZERO) != (plane == Vector4.ZERO)
 	_reflection_plane = plane
 	if changed_variant:
+		if _batches is Adaptive:
+			_clear_renderer()
 		_schedule_rebuild()
-	elif _batches is Batches and plane != Vector4.ZERO:
+	elif is_instance_valid(_batches) and plane != Vector4.ZERO:
 		_batches.reflection_clip(plane)
+
+func sync_render_view() -> void:
+	if _batches is Adaptive and is_visible_in_tree():
+		_batches.sync_view()
 
 @export var terrain_material: BezierTerrainMaterial:
 	set(value):
@@ -552,7 +562,7 @@ func _rebuild() -> void:
 	_flat_metallic = metallic
 	_material_source = source
 	_bind_surface_material()
-	if batch is Batches and _reflection_plane != Vector4.ZERO:
+	if _reflection_plane != Vector4.ZERO:
 		batch.reflection_clip(_reflection_plane)
 	elif _projected_light != null:
 		batch.projected_light_options(_projected_light)
