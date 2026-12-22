@@ -7,6 +7,7 @@ const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.g
 const Source = preload("res://addons/bezier_splatting/rendering/terrain_surface.gdshader")
 const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
 const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain_material_binding.gd")
+const LightBinding = preload("res://addons/bezier_splatting/rendering/projected_light_binding.gd")
 const Grouped = preload("res://addons/bezier_splatting/rendering/terrain_groups.gd")
 const GroupedShader = preload("res://addons/bezier_splatting/rendering/terrain_grouped.gdshader")
 const CHUNK_SIZE: int = Grouped.CHUNK_SIZE
@@ -42,6 +43,7 @@ var _coverage: bool
 var _surface_mode: int
 var _seam_diagnostic: int
 var _material_binding: MaterialBinding
+var _projected_light: LightBinding
 var _last_view: Array=[]
 var _stats: Dictionary={}
 var _reference_carrier_bytes: int
@@ -267,6 +269,8 @@ func _make_material(n: int, shader: Shader) -> ShaderMaterial:
 	_apply_diagnostics(material)
 	if _material_binding != null:
 		_material_binding.apply(material)
+	if _projected_light != null:
+		_projected_light.apply(material)
 	return material
 
 func _resize(instance: MultiMeshInstance3D,index: int,n: int) -> void:
@@ -316,3 +320,8 @@ func material_options(binding: MaterialBinding) -> void:
 
 func counts() -> Dictionary:
 	return _stats.duplicate()
+
+func projected_light_options(binding: LightBinding) -> void:
+	_projected_light = binding if binding.texture != null else null
+	for instance: MultiMeshInstance3D in get_children():
+		binding.apply(instance.material_override)
