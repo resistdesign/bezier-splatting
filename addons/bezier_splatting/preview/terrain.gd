@@ -43,6 +43,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 		if (terrain.rendering_counts().get("patches", 0) != 36 or terrain.sample_geometry(0, 0) == null
 				or water.rendering_counts().get("splats", 0) <= 0
+				or water.rendering_counts().get("depth_submissions", 0) <= 0
 				or not FileAccess.file_exists("res://addons/bezier_splatting/contract/bezier-assets-v1.schema.json")):
 			push_error("Terrain startup failed")
 			get_tree().quit(1)

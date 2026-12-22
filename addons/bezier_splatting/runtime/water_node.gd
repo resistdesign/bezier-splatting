@@ -5,7 +5,13 @@ const Wave = preload("res://addons/bezier_splatting/runtime/water_wave.gd")
 const Plan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
 const Surface = preload("res://addons/bezier_splatting/rendering/water_surface.gdshader")
+const DepthSurface = preload("res://addons/bezier_splatting/rendering/water_depth.gdshader")
+const ResolvedSurface = preload("res://addons/bezier_splatting/rendering/water_resolved.gdshader")
+const DirectSurface = preload("res://addons/bezier_splatting/rendering/water_direct.gdshader")
 const MAX_CHARTS := 4096
+enum OpticalMode { OPAQUE, DIRECT, RESOLVED }
+const DEPTH_PRIORITY := -100
+const OPTICAL_PRIORITY := -99
 
 @export var body_id: String = "water"
 @export var material_id: String = "water-color"
@@ -18,6 +24,13 @@ const MAX_CHARTS := 4096
 @export var color: Color = Color(0.05, 0.35, 0.55)
 @export_range(0, 1) var roughness: float = 0.25
 @export var geometry_only: bool = false
+@export_group("Water Optics")
+@export var optical_mode: OpticalMode = OpticalMode.RESOLVED
+@export_range(0.0, 3.0) var refraction_amount: float = 1.0
+@export var tint_enabled: bool = true
+@export var absorption := Vector3(0.20, 0.07, 0.045)
+@export var reflection_fallback := Color(0.59, 0.75, 0.79)
+@export_group("")
 @export var terrain: BezierTerrain3D
 @export var grid := Vector2i(8, 8)
 @export_range(1, 64) var minimum_density: int = 8
@@ -42,6 +55,7 @@ var _dry: int
 var _valid: bool
 var _follow_terrain: bool
 var _material_signature: Array = []
+var _effective_mode: OpticalMode = OpticalMode.OPAQUE
 
 func _ready() -> void:
 	add_to_group("bezier_water_bodies")
@@ -70,6 +84,19 @@ func local_bounds() -> AABB:
 
 func rendering_counts() -> Dictionary:
 	return _stats.duplicate()
+
+## This is the initial single-sample Mobile optical contract from ADR-0002.
+## Geometry remains available if that viewport cannot supply resolved opaque depth.
+func optical_capabilities() -> Dictionary:
+	var viewport := get_viewport() if is_inside_tree() else null
+	var backend := RenderingServer.get_current_rendering_method()
+	var supported := backend != "mobile" or viewport == null or viewport.msaa_3d == Viewport.MSAA_DISABLED
+	return {"backend":backend, "opaque_depth_available":supported,
+		"requested_mode":optical_mode, "effective_mode":_mode_for(supported),
+		"reason":"" if supported else "Mobile MSAA depth is unavailable; use single sample for water optics."}
+
+func _mode_for(supported: bool) -> OpticalMode:
+	return optical_mode if supported and not geometry_only else OpticalMode.OPAQUE
 
 func _valid_settings() -> bool:
 	return (not body_id.is_empty() and not material_id.is_empty() and extent.position.is_finite() and extent.size.is_finite()
@@ -109,8 +136,9 @@ func _process(delta: float) -> void:
 		global_transform = terrain_transform
 	var valid := source_ready and _valid_settings() and global_transform.is_finite() and absf(global_transform.basis.determinant()) > 1e-12 and not _overlaps()
 	var can_dry := dry_culling and _terrain_can_cull(camera)
+	_effective_mode = optical_capabilities().effective_mode
 	var signature := [valid, body_id, extent, grid, level, amplitude, flat, dry_culling, reference_triangles,
-		global_transform, terrain, terrain_revision, terrain_transform, can_dry]
+		global_transform, terrain, terrain_revision, terrain_transform, can_dry, _effective_mode]
 	if signature != _configuration:
 		_configuration = signature
 		_rebuild(valid, can_dry)
@@ -123,7 +151,8 @@ func _process(delta: float) -> void:
 	if view != _view:
 		_view = view
 		_submit(camera, framebuffer)
-	var material_signature := [wave_time, color, roughness, geometry_only]
+	var material_signature := [wave_time, color, roughness, geometry_only, refraction_amount,
+		tint_enabled, absorption, reflection_fallback]
 	if material_signature != _material_signature:
 		_material_signature = material_signature
 		for instance: GeometryInstance3D in _active.values():
@@ -217,14 +246,7 @@ func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
 				instance = Batches.carrier_batch(_quad, n*n, hull)
 			instance.custom_aabb = hull
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var material := ShaderMaterial.new()
-			material.shader = Surface
-			bind_wave_state(material)
-			_apply_material_parameters(material)
-			material.set_shader_parameter("chart_origin", Vector2(chart.bounds.position.x, chart.bounds.position.z))
-			material.set_shader_parameter("chart_extent", _chart_size)
-			material.set_shader_parameter("resolution", n)
-			material.set_shader_parameter("splats", not reference_triangles)
+			var material := _make_chart_material(chart, n)
 			instance.material_override = material
 			add_child(instance)
 			_active[index] = instance
@@ -234,12 +256,50 @@ func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
 		var adjacent := [index-1 if x>0 else -1, index+1 if x<grid.x-1 else -1, index-grid.x, index+grid.x]
 		for side in 4:
 			edges[side] = mini(n, wanted.get(adjacent[side], n))
-		_active[index].material_override.set_shader_parameter("edge_density", edges)
+		var material := _active[index].material_override as ShaderMaterial
+		material.set_shader_parameter("edge_density", edges)
+		if material.next_pass != null:
+			(material.next_pass as ShaderMaterial).set_shader_parameter("edge_density", edges)
 	_stats = planned.stats
 	_stats.merge({"status":"ready", "patches":grid.x*grid.y, "dry_patches":_dry,
 		"frustum_culled_patches":_stats.culled_patches, "splats":0 if reference_triangles else _stats.cells,
 		"carrier_triangles":0 if reference_triangles else _stats.cells*2,
 		"reference_triangles":_stats.cells*2 if reference_triangles else 0, "batch_submissions":_active.size()}, true)
+	var depth_draws := _active.size() if _effective_mode == OpticalMode.RESOLVED else 0
+	_stats.merge({"optical_mode":_effective_mode, "depth_submissions":depth_draws,
+		"optical_submissions":_active.size() if _effective_mode != OpticalMode.OPAQUE else 0,
+		"total_submissions":_active.size()+depth_draws,
+		"total_raster_triangles":_stats.cells*2*(2 if depth_draws > 0 else 1)})
+
+func _make_chart_material(chart: Plan.Chart, n: int) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	match _effective_mode:
+		OpticalMode.RESOLVED:
+			material.shader = DepthSurface
+			material.render_priority = DEPTH_PRIORITY
+			var optical := ShaderMaterial.new()
+			optical.shader = ResolvedSurface
+			optical.render_priority = OPTICAL_PRIORITY
+			material.next_pass = optical
+		OpticalMode.DIRECT:
+			material.shader = DirectSurface
+			material.render_priority = OPTICAL_PRIORITY
+		_:
+			material.shader = Surface
+	var passes: Array[ShaderMaterial] = [material]
+	if material.next_pass != null:
+		passes.append(material.next_pass as ShaderMaterial)
+	for pass_material in passes:
+		bind_wave_state(pass_material)
+		pass_material.set_shader_parameter("chart_origin", Vector2(chart.bounds.position.x, chart.bounds.position.z))
+		pass_material.set_shader_parameter("chart_extent", _chart_size)
+		pass_material.set_shader_parameter("resolution", n)
+		pass_material.set_shader_parameter("splats", not reference_triangles)
+		if pass_material.shader == DirectSurface or pass_material.shader == ResolvedSurface:
+			pass_material.set_shader_parameter("world_to_water", global_transform.affine_inverse())
+			pass_material.set_shader_parameter("water_extent", Vector4(extent.position.x, extent.position.y, extent.end.x, extent.end.y))
+	_apply_material_parameters(material)
+	return material
 
 func _terrain_can_cull(camera: Camera3D) -> bool:
 	return (is_instance_valid(terrain) and terrain.is_inside_tree() and terrain.is_configured()
@@ -285,6 +345,15 @@ func bind_wave_state(material: ShaderMaterial) -> void:
 
 func _apply_material_parameters(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("wave_time", wave_time)
-	material.set_shader_parameter("water_color", color)
-	material.set_shader_parameter("roughness", roughness)
-	material.set_shader_parameter("geometry_only", geometry_only)
+	if material.shader == Surface:
+		material.set_shader_parameter("water_color", color)
+		material.set_shader_parameter("roughness", roughness)
+		material.set_shader_parameter("geometry_only", geometry_only)
+		return
+	var optical := material.next_pass as ShaderMaterial if material.next_pass != null else material
+	optical.set_shader_parameter("wave_time", wave_time)
+	optical.set_shader_parameter("water_color", color)
+	optical.set_shader_parameter("refraction_amount", clampf(refraction_amount, 0.0, 3.0) if is_finite(refraction_amount) else 0.0)
+	optical.set_shader_parameter("tint_enabled", tint_enabled)
+	optical.set_shader_parameter("absorption", absorption.clamp(Vector3.ZERO, Vector3.ONE*10.0) if absorption.is_finite() else Vector3.ZERO)
+	optical.set_shader_parameter("reflection_fallback", reflection_fallback)

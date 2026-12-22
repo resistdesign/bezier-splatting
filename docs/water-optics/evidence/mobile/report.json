@@ -1,0 +1,380 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"direct": {
+		"cpu_ms": {
+			"p50": 0.270999997854233,
+			"p95": 0.307000011205673
+		},
+		"delivered_fps": 60.011132064998,
+		"draw_calls": 81,
+		"frame_ms": {
+			"p50": 16.663,
+			"p95": 17.393
+		},
+		"gpu_ms": {
+			"p50": 1.37600004673004,
+			"p95": 1.75800001621246
+		},
+		"gpu_samples": 40,
+		"primitives": 161816,
+		"video_bytes": 32838144.0,
+		"water": {
+			"batch_submissions": 64,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"cpu_update_usec": 110,
+			"culled_patches": 0,
+			"depth_submissions": 0,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 1,
+			"optical_submissions": 64,
+			"patch_tests": 0,
+			"patches": 64,
+			"reference_triangles": 0,
+			"sort_usec": 7,
+			"splats": 65536,
+			"status": "ready",
+			"submitted_patches": 64,
+			"total_raster_triangles": 131072,
+			"total_submissions": 64,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"direct_error": {
+		"changed": 0,
+		"max": 0.0,
+		"mean": 0.0
+	},
+	"direct_moving": {
+		"cpu_ms": {
+			"p50": 0.224000006914139,
+			"p95": 0.28099998831749
+		},
+		"delivered_fps": 59.9799966711102,
+		"draw_calls": 81,
+		"frame_ms": {
+			"p50": 16.858,
+			"p95": 17.475
+		},
+		"gpu_ms": {
+			"p50": 1.82599997520447,
+			"p95": 2.23900008201599
+		},
+		"gpu_samples": 40,
+		"primitives": 161816,
+		"video_bytes": 32838144.0,
+		"water": {
+			"batch_submissions": 64,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"cpu_update_usec": 86,
+			"culled_patches": 0,
+			"depth_submissions": 0,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 1,
+			"optical_submissions": 64,
+			"patch_tests": 0,
+			"patches": 64,
+			"reference_triangles": 0,
+			"sort_usec": 7,
+			"splats": 65536,
+			"status": "ready",
+			"submitted_patches": 64,
+			"total_raster_triangles": 131072,
+			"total_submissions": 64,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"engine": "4.7-stable (official)",
+	"failures": [],
+	"foreground_halo_pixels": 0,
+	"graphical": true,
+	"grazing_error": {
+		"changed": 0,
+		"max": 0.0,
+		"mean": 0.0
+	},
+	"independent_view": {
+		"changed": 0,
+		"max": 0.0,
+		"mean": 0.0
+	},
+	"moving_halo_pixels": 0,
+	"msaa": {
+		"backend": "mobile",
+		"effective_mode": 0,
+		"opaque_depth_available": false,
+		"reason": "Mobile MSAA depth is unavailable; use single sample for water optics.",
+		"requested_mode": 2
+	},
+	"opaque": {
+		"cpu_ms": {
+			"p50": 0.129999995231628,
+			"p95": 0.175999999046326
+		},
+		"delivered_fps": 59.9062467238771,
+		"draw_calls": 18,
+		"frame_ms": {
+			"p50": 16.812,
+			"p95": 17.774
+		},
+		"gpu_ms": {
+			"p50": 0.510999977588654,
+			"p95": 2.57100009918213
+		},
+		"gpu_samples": 40,
+		"primitives": 32792,
+		"video_bytes": 32838144.0,
+		"water": {
+			"batch_submissions": 64,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"cpu_update_usec": 111,
+			"culled_patches": 0,
+			"depth_submissions": 0,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 1,
+			"optical_submissions": 64,
+			"patch_tests": 0,
+			"patches": 64,
+			"reference_triangles": 0,
+			"sort_usec": 7,
+			"splats": 65536,
+			"status": "ready",
+			"submitted_patches": 64,
+			"total_raster_triangles": 131072,
+			"total_submissions": 64,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"opaque_moving": {
+		"cpu_ms": {
+			"p50": 0.108999997377396,
+			"p95": 0.137999996542931
+		},
+		"delivered_fps": 60.075845755266,
+		"draw_calls": 18,
+		"frame_ms": {
+			"p50": 16.653,
+			"p95": 17.445
+		},
+		"gpu_ms": {
+			"p50": 0.797999978065491,
+			"p95": 1.14800000190735
+		},
+		"gpu_samples": 40,
+		"primitives": 32792,
+		"video_bytes": 32838144.0,
+		"water": {
+			"batch_submissions": 64,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"cpu_update_usec": 114,
+			"culled_patches": 0,
+			"depth_submissions": 0,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 1,
+			"optical_submissions": 64,
+			"patch_tests": 0,
+			"patches": 64,
+			"reference_triangles": 0,
+			"sort_usec": 12,
+			"splats": 65536,
+			"status": "ready",
+			"submitted_patches": 64,
+			"total_raster_triangles": 131072,
+			"total_submissions": 64,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"overdraw": {
+		"flat_peak_red": 0.439215689897537,
+		"wave_pixels_above_flat_peak": 11547
+	},
+	"packaged": false,
+	"refraction_change": {
+		"changed": 29375,
+		"max": 0.312418301900228,
+		"mean": 0.0127959413799501
+	},
+	"renderer": "mobile",
+	"resolved": {
+		"cpu_ms": {
+			"p50": 0.32600000500679,
+			"p95": 0.39300000667572
+		},
+		"delivered_fps": 59.9583289613719,
+		"draw_calls": 81,
+		"frame_ms": {
+			"p50": 16.808,
+			"p95": 17.52
+		},
+		"gpu_ms": {
+			"p50": 2.19700002670288,
+			"p95": 3.3970000743866
+		},
+		"gpu_samples": 40,
+		"primitives": 290840,
+		"video_bytes": 32854528.0,
+		"water": {
+			"batch_submissions": 64,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"cpu_update_usec": 103,
+			"culled_patches": 0,
+			"depth_submissions": 64,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 2,
+			"optical_submissions": 64,
+			"patch_tests": 0,
+			"patches": 64,
+			"reference_triangles": 0,
+			"sort_usec": 6,
+			"splats": 65536,
+			"status": "ready",
+			"submitted_patches": 64,
+			"total_raster_triangles": 262144,
+			"total_submissions": 128,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"resolved_moving": {
+		"cpu_ms": {
+			"p50": 0.261999994516373,
+			"p95": 0.340999990701675
+		},
+		"delivered_fps": 60.0316667041865,
+		"draw_calls": 81,
+		"frame_ms": {
+			"p50": 16.708,
+			"p95": 17.223
+		},
+		"gpu_ms": {
+			"p50": 2.7739999294281,
+			"p95": 3.12899994850159
+		},
+		"gpu_samples": 40,
+		"primitives": 290840,
+		"video_bytes": 32854528.0,
+		"water": {
+			"batch_submissions": 64,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"cpu_update_usec": 105,
+			"culled_patches": 0,
+			"depth_submissions": 64,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 2,
+			"optical_submissions": 64,
+			"patch_tests": 0,
+			"patches": 64,
+			"reference_triangles": 0,
+			"sort_usec": 10,
+			"splats": 65536,
+			"status": "ready",
+			"submitted_patches": 64,
+			"total_raster_triangles": 262144,
+			"total_submissions": 128,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"scale": {
+		"change_from_full_scale": {
+			"changed": 36135,
+			"max": 0.504575158158938,
+			"mean": 0.00822484632722227
+		},
+		"error": {
+			"changed": 0,
+			"max": 0.0,
+			"mean": 0.0
+		},
+		"framebuffer": [
+			332.799987792969,
+			249.599990844727
+		],
+		"requested": 0.65,
+		"viewport_scale": 0.649999976158142
+	},
+	"terrain_detail": {
+		"opaque_contrast": 0.392931759357452,
+		"water_contrast": 0.309790581464767
+	},
+	"tint_change": {
+		"changed": 100432,
+		"max": 0.0549019575119019,
+		"mean": 0.0109414287544746
+	}
+}
