@@ -1,28 +1,484 @@
-extends Node2D
+extends Control
 
 const Element = preload("../../addons/estragon/runtime/composition/element.gd")
-const Entry = preload("../../addons/estragon/runtime/node/estragon_2d.gd")
-const Row = preload("../../addons/estragon/runtime/node/hbox.gd")
-const Text = preload("../../addons/estragon/runtime/node/text.gd")
-const Button = preload("../../addons/estragon/runtime/node/button.gd")
 const Terrain = preload("../../addons/bezier_splatting/preview/terrain.gd")
+const Navigation = preload("../camera_navigation.gd")
+const Guides = preload("../scene_guides.gd")
+const Chrome = preload("../workbench_theme.gd")
+const Proof = preload("../verification.gd")
 
+@bindable var document_title: String = "Hills"
+@bindable var source_label: String = "Built-in landscape"
+@bindable var selected: String = "Terrain"
+@bindable var inspector: String = ""
+@bindable var status: String = "Ready"
+@bindable var mode: String = "Lit"
+@bindable var projection_label: String = "Orthographic"
+@bindable var compact: bool = false
+@bindable var side_panel: String = "Inspector"
 @bindable var preview_visible: bool = true
+@bindable var grid_visible: bool = false
+@bindable var importing: bool = false
+@bindable var sensitivity_label: String = "1.00×"
+@bindable var scale_label: String = "100%"
+@bindable var preferences_open: bool = false
+@bindable var bookmark_label: String = "No bookmarks"
+@bindable var recent_path: String = ""
+var chrome_theme: Theme = Chrome.make()
 
 @onready var preview: SubViewportContainer = $Preview
+@onready var viewport: SubViewport = $Preview/Viewport
+@onready var scene: Terrain = $Preview/Viewport/Terrain
+var nav := Navigation.new()
+var guides := Guides.new()
+var selection_bounds: AABB
+var world_bounds: AABB
+var sample_asset: BezierTerrainAsset
+var import_job: BezierTerrainImport
+var import_path: String
+var dialog: FileDialog
+var preferences := ConfigFile.new()
+var interface_zoom: float = 1.0
+var dpi_scale: float = 1.0
+var persistent: bool
+var imported: bool
+var dragging: int = 0
 
 func build_view() -> Element:
-    return <Entry name="Toolbar" width="100vw" position={Vector2(16, 12)}>
-        <Row name="Actions" gap={20.0}>
-            <Text text="Bézier Splatting" font_size={24} />
-            <Button name="PreviewToggle" text={"Hide terrain" if self.preview_visible else "Show terrain"} pressed={toggle_preview} />
-        </Row>
-    </Entry>
+    return <Control name="Chrome" anchor_right={1.0} anchor_bottom={1.0} mouse_filter={Control.MOUSE_FILTER_IGNORE} theme={self.chrome_theme}>
+      <VBoxContainer name="Layout" anchor_right={1.0} anchor_bottom={1.0} mouse_filter={Control.MOUSE_FILTER_IGNORE}>
+        <PanelContainer>
+          <VBoxContainer>
+            <HBoxContainer>
+              <Label text="BÉZIER  /  MODELER" theme_type_variation="Heading" />
+              <Label text={self.document_title} theme_type_variation="Accent" size_flags_horizontal={Control.SIZE_EXPAND_FILL} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} />
+              <Button name="OpenFile" text="Open…" disabled={self.importing} pressed={choose_file} tooltip_text="Open terrain JSON (Ctrl/Cmd+O)" />
+              <Button name="Sample" text="Sample" disabled={self.importing} pressed={open_sample} />
+              <Button name="Preferences" text="Settings" button_pressed={self.preferences_open} toggle_mode={true} pressed={toggle_preferences} />
+            </HBoxContainer>
+            <HFlowContainer>
+              <Button name="Lit" text="Lit" toggle_mode={true} button_pressed={self.mode == "Lit"} pressed={set_mode.bind("Lit")} />
+              <Button name="Seams" text="Patch edges" toggle_mode={true} button_pressed={self.mode == "Patch edges"} pressed={set_mode.bind("Patch edges")} />
+              <Button name="Light" text="Sunlight" toggle_mode={true} button_pressed={self.mode == "Sunlight"} pressed={set_mode.bind("Sunlight")} />
+              <Button name="Triangles" text="Triangles" toggle_mode={true} button_pressed={self.mode == "Triangles"} pressed={set_mode.bind("Triangles")} />
+              <VSeparator />
+              <Button name="FrameWorld" text="Frame world" pressed={frame_world} />
+              <Button name="FrameSelection" text="Frame selection" pressed={frame_selection} />
+              <Button name="Projection" text={self.projection_label} pressed={toggle_projection} />
+              <Button name="Grid" text="Grid / axes" toggle_mode={true} button_pressed={self.grid_visible} pressed={toggle_grid} />
+              <Button name="PreviewToggle" text={"Hide view" if self.preview_visible else "Show view"} pressed={toggle_preview} />
+              <Button name="Panels" text={"Scene" if self.side_panel == "Inspector" else "Inspector"} visible={self.compact} pressed={toggle_side} />
+            </HFlowContainer>
+          </VBoxContainer>
+        </PanelContainer>
+        <HBoxContainer name="Workspace" size_flags_vertical={Control.SIZE_EXPAND_FILL} mouse_filter={Control.MOUSE_FILTER_IGNORE}>
+          <PanelContainer name="Navigator" visible={not self.compact or self.side_panel == "Scene"} custom_minimum_size={Vector2(175,0)}>
+            <VBoxContainer>
+              <Label text="DOCUMENT" theme_type_variation="Muted" />
+              <Label text={self.source_label} autowrap_mode={TextServer.AUTOWRAP_WORD_SMART} custom_minimum_size={Vector2(145,0)} />
+              <Button name="BuiltIn" text="Hills (built-in)" disabled={self.importing} pressed={restore_hills} />
+              <HSeparator />
+              <Label text="SCENE" theme_type_variation="Muted" />
+              <Button name="SelectTerrain" text="Terrain" pressed={select_terrain} />
+              <Button name="SelectWater" text="Water" pressed={select_water} />
+              <Button name="SelectSun" text="Directional light" pressed={select_sun} />
+              <Control size_flags_vertical={Control.SIZE_EXPAND_FILL} />
+              <Button name="Reopen" text="Reopen last file" visible={not self.recent_path.is_empty()} disabled={self.importing} tooltip_text={self.recent_path} pressed={reopen_last} />
+            </VBoxContainer>
+          </PanelContainer>
+          <Control name="ViewportSlot" size_flags_horizontal={Control.SIZE_EXPAND_FILL} size_flags_vertical={Control.SIZE_EXPAND_FILL} mouse_filter={Control.MOUSE_FILTER_IGNORE} custom_minimum_size={Vector2(200,160)} />
+          <PanelContainer name="Inspector" visible={not self.compact or self.side_panel == "Inspector"} custom_minimum_size={Vector2(245,0)}>
+            <VBoxContainer>
+              <Label text="INSPECTOR" theme_type_variation="Muted" />
+              <Label text={self.selected} theme_type_variation="Heading" />
+              <RichTextLabel name="Properties" text={self.inspector} selection_enabled={true} size_flags_vertical={Control.SIZE_EXPAND_FILL} custom_minimum_size={Vector2(218,80)} />
+              <HSeparator />
+              <Label text="CAMERA BOOKMARKS" theme_type_variation="Muted" />
+              <Label text={self.bookmark_label} theme_type_variation="Accent" />
+              <HBoxContainer>
+                <Button name="Save1" text="Save 1" pressed={save_bookmark.bind(1)} />
+                <Button name="Save2" text="Save 2" pressed={save_bookmark.bind(2)} />
+                <Button name="Save3" text="Save 3" pressed={save_bookmark.bind(3)} />
+              </HBoxContainer>
+              <HBoxContainer>
+                <Button name="Recall1" text="View 1" pressed={recall_bookmark.bind(1)} />
+                <Button name="Recall2" text="View 2" pressed={recall_bookmark.bind(2)} />
+                <Button name="Recall3" text="View 3" pressed={recall_bookmark.bind(3)} />
+              </HBoxContainer>
+            </VBoxContainer>
+          </PanelContainer>
+        </HBoxContainer>
+        <PanelContainer visible={self.preferences_open}>
+          <HFlowContainer>
+            <Label text="Navigation speed" />
+            <Button name="Slower" text="−" pressed={adjust_speed.bind(-0.25)} />
+            <Label text={self.sensitivity_label} />
+            <Button name="Faster" text="+" pressed={adjust_speed.bind(0.25)} />
+            <Label text="Interface scale" />
+            <Button name="ScaleDown" text="−" pressed={adjust_scale.bind(-0.1)} />
+            <Label text={self.scale_label} />
+            <Button name="ScaleUp" text="+" pressed={adjust_scale.bind(0.1)} />
+            <Button text="Done" pressed={toggle_preferences} />
+          </HFlowContainer>
+        </PanelContainer>
+        <PanelContainer>
+          <VBoxContainer>
+            <Label name="Status" text={self.status} tooltip_text={self.status} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} theme_type_variation="Accent" />
+            <Label text="Orbit: middle/right drag  ·  Pan: Shift+drag / trackpad  ·  Zoom: wheel / pinch  ·  F: frame  ·  Home: world  ·  P: projection" text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} theme_type_variation="Muted" />
+          </VBoxContainer>
+        </PanelContainer>
+      </VBoxContainer>
+    </Control>
+
+func _ready() -> void:
+    sample_asset = scene.terrain.asset
+    nav.attach(scene.get_node("Camera") as Camera3D)
+    scene.add_child(guides)
+    guides.hide()
+    persistent = DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--workbench-test") and not OS.get_cmdline_user_args().has("--workbench-proof")
+    if persistent:
+        preferences.load("user://workbench-preferences.cfg")
+    recent_path = String(preferences.get_value("document","last_path",""))
+    nav.sensitivity = clampf(float(preferences.get_value("view","speed",1.0)),0.25,3.0)
+    interface_zoom = clampf(float(preferences.get_value("view","scale",1.0)),0.75,1.5)
+    sensitivity_label = "%.2f×" % nav.sensitivity
+    scale_label = "%d%%" % roundi(interface_zoom*100)
+    if DisplayServer.get_name() == "macOS":
+        dpi_scale = DisplayServer.screen_get_max_scale()
+    apply_interface_scale()
+    if DisplayServer.get_name() != "headless":
+        var desktop_window := get_window()
+        desktop_window.size = Vector2i(Vector2(1180,740)*desktop_window.content_scale_factor).min(DisplayServer.screen_get_usable_rect(desktop_window.current_screen).size)
+    get_window().size_changed.connect(resized)
+    get_window().focus_exited.connect(cancel_drag)
+    preview.gui_input.connect(viewport_input)
+    preview.focus_mode = Control.FOCUS_ALL
+    dialog = FileDialog.new()
+    dialog.title = "Open Bézier terrain"
+    dialog.access = FileDialog.ACCESS_FILESYSTEM
+    dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+    dialog.filters = PackedStringArray(["*.json ; Bézier terrain / scene"])
+    dialog.use_native_dialog = true
+    dialog.file_selected.connect(open_file)
+    dialog.canceled.connect(cancel_open)
+    add_child(dialog)
+    refresh_bounds()
+    select_terrain()
+    if OS.get_cmdline_user_args().has("--inspect-light"):
+        mode = "Sunlight"
+    mount_viewport.call_deferred()
+    var args := OS.get_cmdline_user_args()
+    var index := args.find("--open")
+    if index >= 0 and index+1 < args.size():
+        open_file(args[index+1])
+    set_process(importing)
+    var proof_index := args.find("--workbench-proof")
+    if proof_index >= 0 and proof_index+1 < args.size():
+        var proof := Proof.new()
+        add_child(proof)
+        proof.run.call_deferred(self,args[proof_index+1])
+
+func mount_viewport() -> void:
+    for attempt in 8:
+        if find_child("ViewportSlot",true,false) != null:
+            break
+        await get_tree().process_frame
+    var slot := find_child("ViewportSlot",true,false) as Control
+    if slot == null:
+        push_error("Workbench viewport slot missing")
+        return
+    preview.reparent(slot,false)
+    preview.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+    slot.resized.connect(resize_preview)
+    resized()
+
+func resized() -> void:
+    compact = get_viewport().get_visible_rect().size.x < 1000
+    resize_preview()
+
+func resize_preview() -> void:
+    var slot := preview.get_parent() as Control
+    if slot == null or slot.name != "ViewportSlot" or slot.size.x <= 0 or slot.size.y <= 0:
+        return
+    # Allocate the embedded viewport in device pixels while the toolbar stays in logical units.
+    var factor := minf(get_window().content_scale_factor,3072.0/maxf(slot.size.x,slot.size.y))
+    preview.position = Vector2.ZERO
+    preview.scale = Vector2.ONE/factor
+    preview.size = (slot.size*factor).round()
+
+func apply_interface_scale() -> void:
+    var window := get_window()
+    window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    window.content_scale_size = Vector2i.ZERO
+    window.content_scale_factor = dpi_scale*interface_zoom
+    window.min_size = Vector2i(Vector2(760,520)*window.content_scale_factor)
+    if DisplayServer.get_name() != "headless":
+        var available := DisplayServer.screen_get_usable_rect(window.current_screen).size
+        window.size = window.size.max(window.min_size).min(available)
+    resized()
+
+func save_preferences() -> void:
+    if persistent:
+        preferences.set_value("view","speed",nav.sensitivity)
+        preferences.set_value("view","scale",interface_zoom)
+        preferences.set_value("document","last_path",recent_path)
+        if preferences.save("user://workbench-preferences.cfg") != OK:
+            status = "Could not save preferences"
+
+func adjust_speed(amount: float) -> void:
+    nav.sensitivity = clampf(nav.sensitivity+amount,0.25,3.0)
+    sensitivity_label = "%.2f×" % nav.sensitivity
+    save_preferences()
+
+func adjust_scale(amount: float) -> void:
+    interface_zoom = clampf(interface_zoom+amount,0.75,1.5)
+    scale_label = "%d%%" % roundi(interface_zoom*100)
+    apply_interface_scale()
+    save_preferences()
+
+func toggle_preferences() -> void:
+    preferences_open = not preferences_open
+
+func toggle_side() -> void:
+    side_panel = "Scene" if side_panel == "Inspector" else "Inspector"
+
+func choose_file() -> void:
+    if importing or dialog.visible:
+        return
+    dialog.popup_centered_ratio(0.75)
+
+func cancel_open() -> void:
+    status = "Open canceled"
+
+func open_sample() -> void:
+    open_file("res://fixtures/shore.json")
+
+func reopen_last() -> void:
+    if not recent_path.is_empty():
+        open_file(recent_path)
+
+func open_file(path: String) -> void:
+    if importing:
+        return
+    import_job = BezierTerrainImport.new()
+    if import_job.start(path) != OK:
+        status = "Could not start import"
+        return
+    import_path = path
+    importing = true
+    status = "Opening "+path.get_file()
+    set_process(true)
+
+func _process(_delta: float) -> void:
+    if not importing:
+        return
+    var result := import_job.poll()
+    if result == null:
+        return
+    importing = false
+    import_job = null
+    set_process(false)
+    if not result.ok():
+        status = result.diagnostic()
+        return
+    if scene.terrain.install_terrain(result.asset) != OK:
+        status = "Could not install terrain"
+        return
+    imported = true
+    nav.bookmarks.clear()
+    bookmark_label = "No bookmarks"
+    scene.terrain.terrain_material = null
+    (scene.get_node("Prop") as Node3D).hide()
+    document_title = import_path.get_file()
+    source_label = String(result.asset.metadata().objectName)
+    if not import_path.begins_with("res://"):
+        recent_path = import_path
+        dialog.current_dir = import_path.get_base_dir()
+        save_preferences()
+    set_mode("Lit")
+    refresh_bounds()
+    select_terrain()
+    frame_world()
+    status = "Opened "+document_title+" · read-only"
+
+func restore_hills() -> void:
+    if importing:
+        return
+    imported = false
+    nav.bookmarks.clear()
+    bookmark_label = "No bookmarks"
+    scene.terrain.install_terrain(sample_asset)
+    scene.terrain.terrain_material = BezierTerrainMaterial.grass_and_sand(0.25)
+    (scene.get_node("Prop") as Node3D).show()
+    document_title = "Hills"
+    source_label = "Built-in landscape"
+    set_mode("Lit")
+    refresh_bounds()
+    select_terrain()
+    frame_world()
+    status = "Built-in landscape"
+
+func refresh_bounds() -> void:
+    var bounds := scene.terrain.asset.bounds_in_source_units()
+    var local := AABB(Vector3(bounds[0],bounds[1],bounds[2]),Vector3(bounds[3]-bounds[0],bounds[4]-bounds[1],bounds[5]-bounds[2]))
+    world_bounds = scene.terrain.geometry_to_world()*local
+    selection_bounds = world_bounds
+    guides.rebuild(world_bounds)
+
+func select_terrain() -> void:
+    selected = "Terrain"
+    selection_bounds = world_bounds
+    var asset := scene.terrain.asset
+    var metadata := asset.metadata()
+    inspector = "Object\n%s\n\nPatches\n%d\n\nGrid\n%s\n\nPatch size\n%.3f source units\n\nMaterial\n%s\n\nSource revision\n%s" % [metadata.objectId,asset.patch_count(),str(asset.grid_dimensions()),asset.patch_size_in_source_units(),metadata.materialId,str(metadata.get("revision",0))]
+
+func select_water() -> void:
+    selected = "Water"
+    selection_bounds = world_bounds
+    var water := scene.get_node("Water") as BezierWater3D
+    inspector = "Preview water\nLevel %.3f\nWave amplitude %.3f\n\n%s" % [water.level,water.amplitude,"Built-in scene only" if imported else "Native optical surface"]
+
+func select_sun() -> void:
+    selected = "Directional light"
+    selection_bounds = world_bounds
+    var sun := scene.get_node("Sun") as DirectionalLight3D
+    inspector = "Sun\nEnergy %.2f\nShadows %s\n\nNative scene lighting" % [sun.light_energy,str(sun.shadow_enabled)]
+
+func pick_patch(point: Vector2) -> void:
+    var camera := nav.camera
+    var hit := scene.terrain.intersect_ray(camera.project_ray_origin(point),camera.project_ray_normal(point),camera.far)
+    if hit == null:
+        select_terrain()
+        return
+    var asset := scene.terrain.asset
+    var step := asset.patch_size_in_source_units()
+    var index := 0
+    while index < asset.patch_count() and asset.patch_id(index) != hit.patch_id:
+        index += 1
+    if index == asset.patch_count():
+        return
+    var bounds := asset.bounds_in_source_units()
+    var dimensions := asset.grid_dimensions()
+    var control := asset.patch_heights(index)
+    var low: float = control[0]
+    var high: float = control[0]
+    for height in control:
+        low = minf(low,height)
+        high = maxf(high,height)
+    var x := bounds[0]+float(index%dimensions.x)*step
+    var z := bounds[2]+float(index/dimensions.x)*step
+    selection_bounds = scene.terrain.geometry_to_world()*AABB(Vector3(x,low,z),Vector3(step,high-low,step))
+    selected = "Patch "+hit.patch_id
+    inspector = "Stable patch ID\n%s\n\nUV\n%.3f, %.3f\n\nWorld position\n%.3f, %.3f, %.3f\n\nControl height range\n%.3f … %.3f" % [hit.patch_id,hit.uv.x,hit.uv.y,hit.position.x,hit.position.y,hit.position.z,low,high]
+
+func set_mode(value: String) -> void:
+    if value == "Triangles" and scene.terrain.asset.patch_count()*scene.terrain.density*scene.terrain.density > 1048576:
+        status = "Triangle comparison exceeds the fixed cell budget"
+        return
+    mode = value
+    scene.terrain.seam_diagnostic = 3 if value == "Patch edges" else 0
+    scene.terrain.reference_triangles = value == "Triangles"
+    var water := scene.get_node("Water") as BezierWater3D
+    var projector := scene.get_node("ProjectedLight") as BezierProjectedLight3D
+    water.visible = not imported and value == "Lit"
+    projector.inspect_ground = not imported and value == "Sunlight" and preview_visible
+    projector.enabled = not imported and (value == "Lit" or value == "Sunlight")
+    status = value+" view"
+
+func frame_world() -> void:
+    nav.frame(world_bounds)
+    status = "Framed world"
+
+func frame_selection() -> void:
+    nav.frame(selection_bounds)
+    status = "Framed "+selected
+
+func toggle_projection() -> void:
+    nav.toggle_projection()
+    projection_label = "Perspective" if nav.camera.projection == Camera3D.PROJECTION_PERSPECTIVE else "Orthographic"
+
+func toggle_grid() -> void:
+    grid_visible = not grid_visible
+    guides.visible = grid_visible
 
 func toggle_preview() -> void:
     preview_visible = not preview_visible
     preview.visible = preview_visible
-    var viewport := preview.get_node("Viewport") as SubViewport
-    var scene := viewport.get_node("Terrain") as Terrain
     scene.set_preview_visible(preview_visible)
+    var projector := scene.get_node("ProjectedLight") as BezierProjectedLight3D
+    projector.inspect_ground = preview_visible and not imported and mode == "Sunlight"
     viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if preview_visible else SubViewport.UPDATE_DISABLED
+
+func save_bookmark(index: int) -> void:
+    nav.store(index)
+    bookmark_label = "Saved view %d" % index
+
+func recall_bookmark(index: int) -> void:
+    if nav.recall(index):
+        projection_label = "Perspective" if nav.camera.projection == Camera3D.PROJECTION_PERSPECTIVE else "Orthographic"
+        bookmark_label = "Recalled view %d" % index
+    else:
+        bookmark_label = "View %d is empty" % index
+
+func cancel_drag() -> void:
+    dragging = 0
+
+func viewport_input(event: InputEvent) -> void:
+    if not preview_visible:
+        return
+    if event is InputEventMouseButton:
+        if event.button_index == MOUSE_BUTTON_MIDDLE or event.button_index == MOUSE_BUTTON_RIGHT:
+            dragging = event.button_index if event.pressed else 0
+            preview.grab_focus()
+        elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+            nav.zoom(-0.13*event.factor)
+        elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+            nav.zoom(0.13*event.factor)
+        elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+            preview.grab_focus()
+            pick_patch(event.position)
+        else:
+            return
+    elif event is InputEventMouseMotion and dragging != 0:
+        if event.shift_pressed:
+            nav.pan(event.relative,preview.size.y)
+        else:
+            nav.orbit(event.relative*preview.scale)
+    elif event is InputEventMagnifyGesture:
+        nav.zoom(-log(maxf(event.factor,0.01)))
+    elif event is InputEventPanGesture:
+        nav.pan(event.delta*12.0,preview.size.y)
+    else:
+        return
+    preview.accept_event()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+    if not event is InputEventKey or not event.pressed or event.echo:
+        return
+    if event.keycode == KEY_O and (event.ctrl_pressed or event.meta_pressed):
+        choose_file()
+    elif event.keycode == KEY_F:
+        frame_selection()
+    elif event.keycode == KEY_HOME:
+        frame_world()
+    elif event.keycode == KEY_P:
+        toggle_projection()
+    elif event.keycode == KEY_G:
+        toggle_grid()
+    elif event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN] and preview.has_focus():
+        var direction := Vector2(float(event.keycode==KEY_RIGHT)-float(event.keycode==KEY_LEFT),float(event.keycode==KEY_DOWN)-float(event.keycode==KEY_UP))
+        if event.shift_pressed:
+            nav.pan(direction*24.0/preview.scale,preview.size.y)
+        else:
+            nav.orbit(direction*24.0)
+    elif event.keycode in [KEY_EQUAL,KEY_PLUS,KEY_MINUS] and preview.has_focus():
+        nav.zoom(0.13 if event.keycode==KEY_MINUS else -0.13)
+    elif event.keycode >= KEY_1 and event.keycode <= KEY_3:
+        var index: int = event.keycode-KEY_1+1
+        if event.ctrl_pressed or event.meta_pressed:
+            save_bookmark(index)
+        else:
+            recall_bookmark(index)
+    else:
+        return
+    get_viewport().set_input_as_handled()
