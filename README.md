@@ -28,6 +28,7 @@ The editor will be a desktop Godot export built with [Estragon](https://github.c
 - [Analytical water geometry and runtime queries](docs/water-geometry/README.md)
 - [Native resolved water optics and depth composition](docs/water-optics/README.md)
 - [Filtered underwater sunlight and native receivers](docs/filtered-receivers/README.md)
+- [Runtime quality profiles and pass lifecycle](docs/quality-profiles/README.md)
 - [Planar water reflection and cache controls](docs/water-reflection/README.md)
 - [Projected sunlight on Bézier terrain](docs/projected-light/README.md)
 

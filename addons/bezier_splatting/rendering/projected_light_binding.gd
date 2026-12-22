@@ -28,9 +28,9 @@ func apply_terrain(material: ShaderMaterial) -> void:
 	apply(material)
 
 func apply(material: ShaderMaterial) -> void:
-	material.set_shader_parameter("projected_light_enabled", texture != null)
+	material.set_shader_parameter("projected_light_enabled", texture != null or direct)
 	material.set_shader_parameter("projected_irradiance", texture)
-	if texture == null:
+	if texture == null and not direct:
 		return
 	material.set_shader_parameter("projected_region", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
 	material.set_shader_parameter("projected_extent", Vector4(extent.position.x, extent.position.y, extent.end.x, extent.end.y))

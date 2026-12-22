@@ -1,0 +1,170 @@
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+Vulkan 1.2.334 - Forward+ - Using Device #1: Intel - Intel(R) UHD Graphics 630
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+[mvk-error] VK_ERROR_INITIALIZATION_FAILED: Compute pipeline compile failed (Error code 2):
+AIR builtin function was called but no definition was found..
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Couldn't create Vulkan compute pipelines (VkResult error -3).
+   at: compute_pipeline_create (drivers/vulkan/rendering_device_driver_vulkan.cpp:6737)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+ERROR: Condition "!pipeline.driver_id" is true. Returning: RID()
+   at: compute_pipeline_create (servers/rendering/rendering_device.cpp:5048)
+[mvk-error] VK_INCOMPLETE: Error writing pipeline cache data: Failed to write 4 bytes to output stream! Wrote 0
+[mvk-error] VK_TIMEOUT: Lost VkDevice after MTLCommandBuffer "vkQueueSubmit MTLCommandBuffer on Queue 0-0" execution failed (code 2): Caused GPU Timeout Error (00000002:kIOAccelCommandBufferCallbackErrorTimeout)
+ERROR: Couldn't wait for Vulkan fence (VkResult error -4).
+   at: fence_wait (drivers/vulkan/rendering_device_driver_vulkan.cpp:3050)
+ERROR: Printing last known breadcrumbs in reverse order (last executed first).
+Some of them might be inaccurate. Try running with --accurate-breadcrumbs for precise information.
+   at: print_lost_device_info (drivers/vulkan/rendering_device_driver_vulkan.cpp:7007)
+ERROR:
+ERROR:
+ERROR:
+ERROR:
+ERROR:
+ERROR:
+ERROR:
+ERROR:
+ERROR:
+ERROR:
+ERROR: VK_EXT_device_fault not available.
+   at: on_device_lost (drivers/vulkan/rendering_device_driver_vulkan.cpp:6925)
+ERROR: Vulkan device was lost. This could be due to a driver issue, a hardware issue, or the driver resetting itself because it was unresponsive for too long (TDR).
+   at: command_queue_execute_and_present (drivers/vulkan/rendering_device_driver_vulkan.cpp:3263)
+
+================================================================
+handle_crash: Program crashed with signal 4
+Engine version: Godot Engine v4.7.stable.official (5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88)
+Dumping the backtrace. Please include this when reporting the bug on: https://github.com/godotengine/godot/issues
+Load address: 10a694000
+
+[1] 7ff80b0d83bd (libsystem_platform.dylib+33bd) - _sigtramp + 29
+[2] 7ff7b58677e0 (<unknown module>+7ff6ab1d37e0) - 0x0 + 140701879138272
+[3] 10c4be73d (main+1e2a73d) - WebPGetColorPalette + 971757
+[4] 10eb640a6 (main+44d00a6) - SDL_GetPerformanceFrequency + 39162646
+[5] 10eb61eb9 (main+44cdeb9) - SDL_GetPerformanceFrequency + 39153961
+[6] 10eb61acc (main+44cdacc) - SDL_GetPerformanceFrequency + 39152956
+[7] 10ed022be (main+466e2be) - SDL_GetPerformanceFrequency + 40858926
+[8] 10aed5b4c (main+841b4c) - main + 177596
+[9] 10ae41459 (main+7ad459) - mvk::SPIRVToMSLConverter::convert(mvk::SPIRVToMSLConversionConfiguration&, mvk::SPIRVToMSLConversionResult&, bool, bool, bool)
+[10] 7ff80b189a92 (CoreFoundation+7ba92) - __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__ + 23
+[11] 7ff80b1899b6 (CoreFoundation+7b9b6) - __CFRunLoopDoObservers + 563
+[12] 7ff80b189046 (CoreFoundation+7b046) - __CFRunLoopRun + 1080
+[13] 7ff80b251367 (CoreFoundation+143367) - _CFRunLoopRunSpecificWithOptions + 496
+[14] 7ff817ee2b8b (HIToolbox+a5b8b) - RunCurrentEventLoopInMode + 283
+[15] 7ff817ee5c4d (HIToolbox+a8c4d) - ReceiveNextEventCommon + 599
+[16] 7ff81806e0ca (HIToolbox+2310ca) - _BlockUntilNextEventMatchingListInMode + 37
+[17] 7ff80f717f94 (AppKit+747f94) - _DPSBlockUntilNextEventMatchingListInMode + 172
+[18] 7ff80f00d9c5 (AppKit+3d9c5) - _DPSNextEvent + 800
+[19] 7ff80fcbbe7b (AppKit+cebe7b) - -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:] + 1265
+[20] 7ff80fcbb951 (AppKit+ceb951) - -[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:] + 67
+[21] 7ff80effe85c (AppKit+2e85c) - -[NSApplication run] + 472
+[22] 10aeaa9af (main+8169af) - main (in Godot) + 1055
+[23] 7ff80ace91d8 (dyld+131d8) - start + 3240
+-- END OF C++ BACKTRACE --
+================================================================

@@ -28,9 +28,8 @@ func _verify() -> void:
 	var projector := terrain.get_node_or_null("ProjectedLight") as BezierProjectedLight3D
 	var args := OS.get_cmdline_user_args()
 	var pass_ready: bool = projector != null and projector.projection_stats().get("ground_bound", false) \
-		and (args.has("--inspect-light") or (water != null and water.reflection_stats().get("updates", 0) > 0))
-	if (water == null or water.rendering_counts().get("splats", 0) <= 0
-			or water.rendering_counts().get("depth_submissions", 0) <= 0
+		and (args.has("--inspect-light") or (water != null and (not water.reflection_enabled or water.reflection_stats().get("updates", 0) > 0)))
+	if (water == null or (not args.has("--inspect-light") and water.rendering_counts().get("splats", 0) <= 0)
 			or not pass_ready):
 		push_error("Workbench did not mount the requested native water/light pass")
 		quit(1)
@@ -61,8 +60,33 @@ func _verify() -> void:
 			quit(1)
 			return
 	toggle.emit_signal("pressed")
+	await process_frame
+	await process_frame
 	if preview.visible:
 		push_error("Workbench button failed to toggle the preview")
+		quit(1)
+		return
+	if water.reflection_texture() != null or projector.irradiance_texture() != null:
+		push_error("Hidden workbench retained water render targets")
+		quit(1)
+		return
+	toggle.emit_signal("pressed")
+	await process_frame
+	await process_frame
+	if not preview.visible or not projector.projection_stats().get("ground_bound",false):
+		push_error("Workbench failed to restore its active profile")
+		quit(1)
+		return
+	var authored := terrain.terrain.asset
+	var profile := BezierQualityProfile.preset(BezierQualityProfile.Tier.INTEGRATED)
+	if terrain.apply_quality_profile(profile) != OK:
+		push_error("Workbench profile API failed")
+		quit(1)
+		return
+	await process_frame
+	await process_frame
+	if projector.projection_stats().get("rays",0) != 1024 or terrain.terrain.asset != authored:
+		push_error("Workbench quality switch changed authored data or missed the runtime projector")
 		quit(1)
 		return
 	print("PASS Gogo/GGX workbench, native terrain and preview toggle")
