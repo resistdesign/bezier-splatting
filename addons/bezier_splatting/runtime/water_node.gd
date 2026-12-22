@@ -31,6 +31,7 @@ const OPTICAL_PRIORITY := -99
 @export var tint_enabled: bool = true
 @export var absorption := Vector3(0.20, 0.07, 0.045)
 @export var reflection_fallback := Color(0.59, 0.75, 0.79)
+@export var optical_sun: DirectionalLight3D
 @export_group("Planar Reflection")
 @export var reflection_enabled: bool = false
 @export var reflection_cache: bool = true
@@ -209,8 +210,9 @@ func _process(delta: float) -> void:
 		_view = view
 		_submit(camera, framebuffer)
 	_update_reflection(camera, framebuffer)
+	var solar := _optical_sun_direction()
 	var material_signature := [wave_time, color, roughness, geometry_only, refraction_amount,
-		tint_enabled, absorption, reflection_fallback]
+		tint_enabled, absorption, reflection_fallback, solar]
 	if material_signature != _material_signature:
 		_material_signature = material_signature
 		for instance: GeometryInstance3D in _active.values():
@@ -450,6 +452,10 @@ func bind_wave_state(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("wave_amplitude", effective_amplitude())
 	material.set_shader_parameter("wave_time", wave_time)
 
+func _optical_sun_direction() -> Vector3:
+	return optical_sun.global_basis.z.normalized() if is_instance_valid(optical_sun) \
+		and optical_sun.is_inside_tree() and optical_sun.is_visible_in_tree() else Vector3.ZERO
+
 func _apply_material_parameters(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("wave_time", wave_time)
 	if material.shader == Surface:
@@ -464,3 +470,4 @@ func _apply_material_parameters(material: ShaderMaterial) -> void:
 	optical.set_shader_parameter("tint_enabled", tint_enabled)
 	optical.set_shader_parameter("absorption", absorption.clamp(Vector3.ZERO, Vector3.ONE*10.0) if absorption.is_finite() else Vector3.ZERO)
 	optical.set_shader_parameter("reflection_fallback", reflection_fallback)
+	optical.set_shader_parameter("optical_sun", _optical_sun_direction())

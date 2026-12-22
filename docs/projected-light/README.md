@@ -2,6 +2,8 @@
 
 The production example and workbench now use [filtered underwater receivers](../filtered-receivers/README.md) for both the composed water view and ground inspection. The additive receiver below remains available as a map diagnostic.
 
+The World Explorer references use a normalized compact radial kernel and 192 × 192 rays with a 384² irradiance map by default. Use the matched original-browser capture, lit/bed probes and native receiver checks when changing the projector. [Visual parity gate and measurements](../visual-parity/README.md).
+
 The shared Godot addon traces refracted directional sunlight from the analytical water surface and accumulates the first terrain hits as additive irradiance splats. The native terrain shader has an opt-in bed inspection view. Launch the ordinary example or staged Estragon workbench with `-- --inspect-light` to hide the water surface and inspect the lit bed. The map and inspection draw are available in an ordinary game with the addon.
 
 ## Runtime setup
@@ -17,7 +19,7 @@ water.hide()
 
 The water's assigned terrain supplies the scalar receiver. The two nodes must share the same source-to-world transform, with a proper uniformly scaled basis. The optional setup above hides the surface and leaves the body clock and analytical queries active. For gameplay integrations, keep `inspect_ground` off and read `irradiance_texture()` with `projection_stats()`. The stats report the target rectangle as source-space X/Z origin and size and the scale that decodes its red channel to irradiance relative to flat water. An invalid projection returns no texture. The controller allows one inspection owner per terrain, releases its binding on disable/removal and rebinds after a terrain revision. Terrain reflection materials omit the inspection receiver code.
 
-Set `rays_per_axis`, `map_resolution`, `receiver_resolution`, `coverage_radius`, `trace_distance`, `entry_shadows`, `packed_receiver` and `packed_irradiance` independently of terrain and water render LOD. Supported resolutions are 8–160 rays per axis, 32–512 texels per target axis and 17–257 receiver height samples per axis. Only the diagnostic intensity is controlled by `strength`. The projection uses the directional light's orientation, enabled visibility, positive energy and terrain cull mask. Its flux is normalized to incident sunlight at the current elevation.
+Set `rays_per_axis`, `map_resolution`, `receiver_resolution`, `coverage_radius`, `trace_distance`, `entry_shadows`, `packed_receiver` and `packed_irradiance` independently of terrain and water render LOD. Supported resolutions are 8–320 rays per axis, 32–512 texels per target axis and 17–257 receiver height samples per axis. The projection uses the directional light's orientation, enabled visibility, positive energy and terrain cull mask. Its flux is normalized to incident sunlight at the current elevation.
 
 ## Trace and accumulate
 

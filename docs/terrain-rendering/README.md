@@ -2,6 +2,8 @@
 
 The imported `BezierTerrain3D` now submits the authored scalar patch grid through the same native renderer used by the example and modelling host. The resource remains the authoritative binary64 coefficients. GPU material uniforms hold one float32 matrix per patch. A shared quad and one MultiMesh batch per patch generate sample centers using the instance index. Godot supplies camera, transforms, opaque depth and light integration.
 
+Changes to terrain rendering, camera bounds or materials require the matched pinned browser and native scene captures and coverage checks. [World Explorer regression guide](../visual-parity/README.md).
+
 ## Using the renderer
 
 Assign an imported terrain resource to a normal terrain node as described in the [addon guide](../addon/README.md). The node exposes density (1–64), exact normals, cell boundaries and a procedural triangle reference toggle. Source placement and meters-per-unit are applied on the batch root; ordinary scene transforms remain on the node. The source material contributes base color, roughness and metallic. A StandardMaterial3D override contributes those same scalar values. Full texture/material layering and general shader overrides belong to later material work.

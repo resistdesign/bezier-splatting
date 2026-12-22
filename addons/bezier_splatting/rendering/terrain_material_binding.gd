@@ -17,6 +17,8 @@ func prepare(metadata: Dictionary, bindings: Dictionary[String, Texture2D],
 	if stack == null:
 		return
 	_uniforms = {"layered_surface":true, "paint_mask":null}
+	_uniforms["landscape_grain"] = stack.landscape_grain
+	_uniforms["landscape_palette"] = stack.landscape_grain != null
 	for i in 3:
 		_uniforms["surface_albedo%d" % i] = null
 		_uniforms["surface_normal%d" % i] = null
@@ -54,6 +56,8 @@ func prepare(metadata: Dictionary, bindings: Dictionary[String, Texture2D],
 func apply(material: ShaderMaterial) -> void:
 	if _uniforms.is_empty():
 		material.set_shader_parameter("layered_surface", false)
+		material.set_shader_parameter("landscape_palette", false)
+		material.set_shader_parameter("landscape_grain", null)
 		material.set_shader_parameter("paint_mask", null)
 		for i in 3:
 			material.set_shader_parameter("surface_albedo%d" % i, null)

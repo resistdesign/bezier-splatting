@@ -10,6 +10,8 @@
 #endif
 
 uniform mat4 heights;
+uniform bool landscape_palette;
+uniform sampler2D landscape_grain : filter_linear_mipmap, repeat_enable;
 uniform float width = 4.0;
 uniform int resolution = 32;
 uniform float radius = 0.8;
@@ -128,6 +130,17 @@ void fragment() {
 		vec3 tangent = normalize(vec3(n.y, -n.x, 0.0));
 		vec3 detail = mat3(tangent, cross(n, tangent), n) * shaded.tangent_normal;
 		NORMAL = normalize(chart_normal_matrix * (dot(detail, detail) > 0.00001 ? detail : n));
+		if (landscape_palette) {
+			// v9 samples its repeatable RGBA8 grain as data, then mixes RGB palette stops.
+			float grain = texture(landscape_grain, (patch_offset + chart_uv * width) * 0.32).r;
+			vec3 moss = mix(vec3(0.18, 0.30, 0.13), vec3(0.52, 0.66, 0.28), grain);
+			vec3 dirt = mix(vec3(0.24, 0.20, 0.12), vec3(0.48, 0.39, 0.22), grain);
+			vec3 ground = mix(dirt, moss, 1.0 - smoothstep(0.20, 0.68, slope));
+			float shore = 1.0 - smoothstep(0.06, 0.65, abs(jet.x - shoreline_height));
+			vec3 pigment = mix(ground, vec3(0.62, 0.50, 0.30) * (0.75 + 0.35 * grain), 0.85 * shore);
+			ALBEDO = OUTPUT_IS_SRGB ? pigment : surface_srgb_to_linear(pigment);
+			SPECULAR = 0.0;
+		}
 	}
 	if (cell_boundaries) {
 		vec2 cell = abs(fract(chart_uv * float(resolution)) - 0.5);

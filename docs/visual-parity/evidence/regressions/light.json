@@ -1,0 +1,102 @@
+{
+	"adapter": "AMD Radeon Pro 5300M OpenGL Engine",
+	"backend": "gl_compatibility",
+	"brightened_pixels": 69751,
+	"dense_flat_flux": {
+		"max": 1.00392162799835,
+		"mean": 1.00305258053752,
+		"min": 0.988235294818878
+	},
+	"depth_change": 64670,
+	"dry_peak": 0.0,
+	"failures": [],
+	"flat_flux": {
+		"max": 1.00392162799835,
+		"mean": 1.00392162799835,
+		"min": 1.00392162799835
+	},
+	"float_or_default": {
+		"fps": 120.230692641506,
+		"frame_ms": {
+			"p50": 9.699,
+			"p95": 13.33
+		},
+		"projection": {
+			"carrier_triangles": 8192,
+			"cpu_update_usec": 121,
+			"decode_scale": 4.0,
+			"ground_bound": true,
+			"map_resolution": 256,
+			"mesh_receivers": 0,
+			"packed_irradiance": true,
+			"packed_receiver": false,
+			"rays": 4096,
+			"receiver_builds": 7,
+			"receiver_bytes": 16900,
+			"receiver_mode": "map or inspection",
+			"receiver_resolution": 65,
+			"region": [
+				-4.0,
+				-4.0,
+				8.0,
+				8.0
+			],
+			"scheduled_this_frame": true,
+			"splat_batches": 1,
+			"status": "active",
+			"target_bytes": 262144,
+			"updates": 51,
+			"viewport_cpu_ms": 0.0939999967813492,
+			"viewport_gpu_ms": 0.0
+		},
+		"target_cpu_ms": {
+			"p50": 0.0989999994635582,
+			"p95": 0.158000007271767
+		},
+		"target_gpu_ms": null,
+		"video_bytes": 19276151.0
+	},
+	"graphical": true,
+	"grid_pair_usec": 52213,
+	"packaged": false,
+	"packed_receiver_error": {
+		"mean": 0.00000406901017413475,
+		"peak": 0.0313725471496582
+	},
+	"packed_saturated_texels": 977,
+	"receiver_quantization_max": 0.00000151395799985465,
+	"strong_target_error": {
+		"mean": 0.0,
+		"peak": 0.0
+	},
+	"sun_changes": 117242,
+	"time_changes": 91087,
+	"trace_hits": {
+		"flat": [
+			0.00490203499794006,
+			-0.995097994804382,
+			0.00490203499794006
+		],
+		"oblique": [
+			-0.504901945590973,
+			-0.995097994804382,
+			0.00490203499794006
+		],
+		"wave": [
+			-0.182352960109711,
+			-0.995097994804382,
+			-0.216666609048843
+		],
+		"wave_expected": [
+			-0.185350298881531,
+			-1.0,
+			-0.21646049618721
+		]
+	},
+	"wave_flux": {
+		"max": 4.0,
+		"mean": 0.978466391552082,
+		"min": 0.0
+	},
+	"wet_peak": 4.0
+}

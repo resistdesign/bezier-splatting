@@ -23,7 +23,9 @@ const PACKED_GAIN := 4.0
 @export var sunlight_absorption := Vector3(0.40, 0.15, 0.09)
 @export var mesh_receivers: Array[BezierWetReceiverMaterial] = []
 @export_range(0.0, 1.0) var strength := 0.22
-@export_range(8, 160) var rays_per_axis := 64
+@export_range(8, 320) var rays_per_axis := 64
+## Use the compact radial footprint and contained light window from World Explorer v9.
+@export var radial_kernel := false
 @export_range(32, 512) var map_resolution := 256
 @export_range(17, 257) var receiver_resolution := 129
 @export_range(1.0, 256.0) var coverage_radius := 12.0
@@ -135,9 +137,9 @@ func _process(_delta: float) -> void:
 	var radius := clampf(coverage_radius,1.0,256.0) if is_finite(coverage_radius) else 12.0
 	var travel := clampf(trace_distance,0.5,64.0) if is_finite(trace_distance) else 14.0
 	var region := _region(camera, wet_domain, radius)
-	var launch := region.grow(travel).intersection(wet_domain)
+	var launch := (region if radial_kernel else region.grow(travel)).intersection(wet_domain)
 	var resolution := clampi(map_resolution,32,512)
-	var rays := clampi(rays_per_axis,8,160)
+	var rays := clampi(rays_per_axis,8,320)
 	var packed := packed_irradiance or RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	_prepare_draw(resolution, rays, packed)
 	var frame_key := [region, launch, sun_direction, water.wave_time, water.effective_amplitude(),
@@ -245,9 +247,11 @@ func _region(camera: Camera3D, domain: Rect2, radius: float) -> Rect2:
 	var target: Variant = Plane(Vector3.UP,water.level).intersects_ray(eye,forward)
 	var aim: Vector3 = target if target != null else eye
 	var span := Vector2.ONE*radius*2.0
-	var center := Vector2(aim.x,aim.z).snapped(Vector2.ONE*radius/8.0)
+	var center := Vector2(aim.x,aim.z)
+	if not radial_kernel:
+		center = center.snapped(Vector2.ONE*radius/8.0)
 	# A small body keeps a stable centered target. Larger bodies follow the view.
-	var margin := (domain.size*0.5-span*0.32).max(Vector2.ZERO)
+	var margin := (domain.size*0.5-span*(0.5 if radial_kernel else 0.32)).max(Vector2.ZERO)
 	center = center.clamp(domain.get_center()-margin, domain.get_center()+margin)
 	return Rect2(center - span*0.5,span)
 
@@ -266,7 +270,7 @@ func _prepare_draw(resolution: int, rays: int, packed: bool) -> void:
 		_material.shader = Trace
 		_draw.material = _material
 		_view.add_child(_draw)
-	var key := [resolution,rays,packed]
+	var key := [resolution,rays,packed,radial_kernel]
 	if key == _draw_key:
 		return
 	_draw_key = key
@@ -290,6 +294,7 @@ func _prepare_draw(resolution: int, rays: int, packed: bool) -> void:
 	_material.set_shader_parameter("ray_side",rays)
 	_material.set_shader_parameter("target_pixels",float(resolution))
 	_material.set_shader_parameter("storage_scale",1.0/PACKED_GAIN if packed else 1.0)
+	_material.set_shader_parameter("radial_kernel",radial_kernel)
 
 ## Share the trace inputs with diagnostics without reading GPU data in production.
 func bind_trace_state(material: ShaderMaterial, toward_sun: Vector3, travel: float) -> void:

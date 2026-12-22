@@ -144,7 +144,7 @@ name="Local debug"
 platform="${target.platform}"
 runnable=true
 export_filter="all_resources"
-include_filter="addons/bezier_splatting/contract/*.json${license}"
+include_filter="addons/bezier_splatting/contract/*.json,addons/bezier_splatting/preview/fixtures/*.json${license}"
 exclude_filter="addons/estragon/editor/*,addons/bezier_splatting/editor/*,addons/bezier_splatting/plugin.cfg,workbench/compile.gd,workbench/smoke.gd,*.log"
 
 [preset.0.options]

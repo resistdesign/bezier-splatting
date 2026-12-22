@@ -7,10 +7,12 @@ var yaw := 0.7
 var pitch := 0.6
 var sensitivity := 1.0
 var scale := 1.0
+var world_bounds: AABB
 var bookmarks: Dictionary[int, Dictionary] = {}
 
-func attach(value: Camera3D) -> void:
+func attach(value: Camera3D, target: Vector3 = Vector3.ZERO) -> void:
 	camera = value
+	pivot = target
 	var offset := camera.position-pivot
 	distance = offset.length()
 	yaw = atan2(offset.x,offset.z)
@@ -71,4 +73,6 @@ func _update() -> void:
 	camera.look_at(pivot)
 	camera.size = scale
 	camera.near = clampf(distance*0.001,0.01,100.0)
-	camera.far = maxf(distance*8.0,100.0)
+	# Zoom changes the orbit radius, not the available scene extent.
+	var eye_to_bounds := camera.position.distance_to(world_bounds.get_center()) + world_bounds.size.length()*0.5
+	camera.far = maxf(100.0,maxf(distance*8.0,eye_to_bounds+1.0))

@@ -41,6 +41,27 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 		_check(window.has_focus(),"desktop window takes native focus")
 		report.fixed = await _benchmark(view,scene,nav,false)
 		report.moving = await _benchmark(view,scene,nav,true)
+		var delivery := host.find_child("ViewportDelivery",true,false)
+		var sample := Callable(delivery,"sample")
+		RenderingServer.frame_post_draw.disconnect(sample)
+		report.without_readout = await _benchmark(view,scene,nav,false)
+		RenderingServer.frame_post_draw.connect(sample)
+		await get_tree().create_timer(0.45).timeout
+		report.readout = (host.find_child("FrameReadout",true,false) as Label).text
+		_check(String(report.readout).contains("FPS") and String(report.readout).contains("ms"),"live host delivery shown")
+		var prior_cap := Engine.max_fps
+		Engine.max_fps = 30
+		await get_tree().create_timer(0.9).timeout
+		report.limited_readout = (host.find_child("FrameReadout",true,false) as Label).text
+		_check(String(report.limited_readout).contains("FPS") and report.limited_readout!=report.readout,
+			"frame delivery responds to a changed render limit")
+		Engine.max_fps = prior_cap
+		var lit := view.get_texture().get_image()
+		water.wave_time = 1.9
+		await _frames()
+		_capture(window,"workbench-next")
+		_check(lit.get_data()!=view.get_texture().get_image().get_data(),"lit output changes with wave phase")
+		water.wave_time = 1.25
 	elif not legacy_capture.is_empty():
 		_check(false,"capture needs a graphical run")
 	_press(host,"Save1")
@@ -66,9 +87,17 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 	_press(host,"Recall1")
 	_check(nav.camera.transform.is_equal_approx(baseline),"camera bookmark restores pose")
 	_press(host,"Projection")
-	_check(nav.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"perspective switch")
-	_press(host,"Projection")
 	_check(nav.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"orthographic switch")
+	_press(host,"Projection")
+	_check(nav.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"perspective switch")
+	var source_bounds := nav.world_bounds
+	nav.store(0)
+	nav.world_bounds = AABB(Vector3(-192,-5,-192),Vector3(384,20,384))
+	nav.zoom(-3.8)
+	_check(nav.camera.far>260.0,"large scene stays inside the camera far plane after close navigation")
+	nav.world_bounds = source_bounds
+	nav.recall(0)
+	nav.bookmarks.erase(0)
 	_press(host,"Grid")
 	_check((host.get("guides") as MeshInstance3D).visible,"native grid and axes visible")
 	await _frames()
@@ -86,12 +115,21 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 	_press(host,"Light")
 	await _frames()
 	_check(projector.inspect_ground and not water.visible,"sunlight inspection")
+	if graphical:
+		await get_tree().create_timer(0.45).timeout
+		_check((host.find_child("FrameReadout",true,false) as Label).text.contains("FPS"),
+			"live host delivery remains active during sunlight inspection")
+		_capture(window,"sunlight")
 	_press(host,"Lit")
 	await _frames()
 	_check(scene.terrain.asset==snapshot and scene.terrain.terrain_revision==revision,"view controls preserve authored snapshot")
 	_press(host,"PreviewToggle")
 	await _frames()
 	_check(not preview.visible and water.reflection_texture()==null and projector.irradiance_texture()==null,"hidden viewport retires target passes")
+	report.paused_readout = (host.find_child("FrameReadout",true,false) as Label).text
+	_check(String(report.paused_readout).contains("paused"),"hidden viewport reports paused")
+	if graphical:
+		_capture(window,"paused")
 	_press(host,"PreviewToggle")
 	await _frames()
 	_check(preview.visible and projector.projection_stats().get("ground_bound",false),"viewport restored")
@@ -162,6 +200,15 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 	await _frames()
 	_check(scene.terrain.asset==snapshot and scene.terrain.is_configured(),"restore built-in document")
 	_check(view.get_instance_id()==source_view_id,"viewport identity remains stable")
+	_press(host,"ReferenceLake")
+	await _frames()
+	_check(scene.terrain.asset.patch_count()==144 and water.visible and projector.projection_stats().get("ground_bound",false),
+		"seeded lake has its native lit receiver by default")
+	if graphical:
+		_capture(window,"seeded-lake")
+	_press(host,"Hills")
+	await _frames()
+	_check(scene.terrain.asset.patch_count()==36 and scene.builtin=="hills","Hills remains available")
 	report.failures = failures
 	if not output.is_empty():
 		var file := FileAccess.open(output.path_join("report.json"),FileAccess.WRITE)

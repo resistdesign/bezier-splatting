@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://addons/bezier_splatting/runtime/terrain_node.gd" id="2"]
 
 [sub_resource type="Environment" id="Environment"]
+resource_local_to_scene = true
 background_mode = 1
 background_color = Color(0.11, 0.16, 0.22, 1)
 ambient_light_source = 2
