@@ -1,5 +1,7 @@
 # Projected sunlight on Bézier terrain (#20)
 
+The production example and workbench now use [filtered underwater receivers](../filtered-receivers/README.md) for both the composed water view and ground inspection. The additive receiver below remains available as a map diagnostic.
+
 The shared Godot addon traces refracted directional sunlight from the analytical water surface and accumulates the first terrain hits as additive irradiance splats. The native terrain shader has an opt-in bed inspection view. Launch the ordinary example or staged Estragon workbench with `-- --inspect-light` to hide the water surface and inspect the lit bed. The map and inspection draw are available in an ordinary game with the addon.
 
 ## Runtime setup

@@ -270,7 +270,7 @@ func _make_material(n: int, shader: Shader) -> ShaderMaterial:
 	if _material_binding != null:
 		_material_binding.apply(material)
 	if _projected_light != null:
-		_projected_light.apply(material)
+		_projected_light.apply_terrain(material)
 	return material
 
 func _resize(instance: MultiMeshInstance3D,index: int,n: int) -> void:
@@ -324,4 +324,4 @@ func counts() -> Dictionary:
 func projected_light_options(binding: LightBinding) -> void:
 	_projected_light = binding if binding.texture != null else null
 	for instance: MultiMeshInstance3D in get_children():
-		binding.apply(instance.material_override)
+		binding.apply_terrain(instance.material_override)

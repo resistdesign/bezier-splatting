@@ -5,6 +5,9 @@
 #ifndef TERRAIN_REFLECTION
 #include "res://addons/bezier_splatting/rendering/projected_light_receiver.gdshaderinc"
 #endif
+#ifdef TERRAIN_FILTERED
+#include "res://addons/bezier_splatting/rendering/filtered_direct_light.gdshaderinc"
+#endif
 
 uniform mat4 heights;
 uniform float width = 4.0;
@@ -158,7 +161,10 @@ void fragment() {
 		ALBEDO = vec3(0.0);
 		EMISSION = coverage_view ? vec3(1.0) : normalize(local_normal) * 0.5 + 0.5;
 	}
-	#ifndef TERRAIN_REFLECTION
+	#ifdef TERRAIN_FILTERED
+		filtered_specular = SPECULAR;
+		filtered_factor = normal_view || coverage_view || seam_diagnostic != 0 ? vec3(1.0) : receiver_filter();
+	#elif !defined(TERRAIN_REFLECTION)
 		if (!normal_view && !coverage_view && seam_diagnostic == 0) {
 			EMISSION += projected_bed_light();
 		}

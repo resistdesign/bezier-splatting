@@ -37,14 +37,14 @@ func _ready() -> void:
 	water.reflection_meshes.assign([$Prop])
 	water.reflection_lights.assign([$Sun])
 	add_child(water)
-	var projector: BezierProjectedLight3D
-	if "--inspect-light" in OS.get_cmdline_user_args():
-		projector = BezierProjectedLight3D.new()
-		projector.name = "ProjectedLight"
-		projector.water = water
-		projector.sun = $Sun
-		projector.inspect_ground = true
-		add_child(projector)
+	var projector := BezierProjectedLight3D.new()
+	projector.name = "ProjectedLight"
+	projector.water = water
+	projector.sun = $Sun
+	projector.filter_receivers = true
+	add_child(projector)
+	var inspect := "--inspect-light" in OS.get_cmdline_user_args()
+	if inspect:
 		water.hide()
 	$Camera.look_at(Vector3.ZERO)
 	$Sun.rotation_degrees = Vector3(-55,-35,0)
@@ -53,8 +53,8 @@ func _ready() -> void:
 	if "--smoke" in OS.get_cmdline_user_args():
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var pass_ready: bool = (bool(projector.projection_stats().get("ground_bound", false)) if projector != null
-			else water.reflection_stats().get("updates", 0) > 0)
+		var pass_ready: bool = projector.projection_stats().get("ground_bound", false) \
+			and (inspect or water.reflection_stats().get("updates", 0) > 0)
 		if (terrain.rendering_counts().get("patches", 0) != 36 or terrain.sample_geometry(0, 0) == null
 				or water.rendering_counts().get("splats", 0) <= 0
 				or water.rendering_counts().get("depth_submissions", 0) <= 0

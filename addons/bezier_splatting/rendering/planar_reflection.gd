@@ -172,6 +172,8 @@ func _sync_meshes(meshes: Array[MeshInstance3D], main: Camera3D, clip: Vector4, 
 		var supported := source.mesh.get_surface_count() <= 32
 		for surface in mini(source.mesh.get_surface_count(), 32):
 			var material := source.get_active_material(surface)
+			if material is BezierWetReceiverMaterial:
+				material = material.dry_material
 			if (crossing and material != null and not material is StandardMaterial3D) \
 					or (material is BaseMaterial3D and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED):
 				supported = false

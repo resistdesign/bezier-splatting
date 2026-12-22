@@ -72,7 +72,7 @@ void fragment() {
 	vec3 p;
 	vec3 lit;
 	bool has_receiver = receiver(SCREEN_UV, INV_PROJECTION_MATRIX, p, lit);
-	vec3 transmitted = water_color.rgb;
+	vec3 transmitted = from_below && !has_receiver ? lit : water_color.rgb;
 	// Native depth tests already reject nearer opaque geometry. At resolved
 	// MSAA/scale boundaries, preserve the sampled foreground instead of tinting it.
 	if (has_receiver && p.z > VERTEX.z + 0.002) {
@@ -91,11 +91,17 @@ void fragment() {
 					valid_refraction(candidate, VERTEX, INV_VIEW_MATRIX, from_below)) {
 				p = candidate;
 				lit = candidate_color;
+				local = local_position(p, INV_VIEW_MATRIX);
 			}
-			float path = clamp(length(p - VERTEX), 0.0, 12.0);
+			float wet_path = 0.0;
+			if (tint_enabled && !from_below && all(greaterThanEqual(local.xz, water_extent.xy)) &&
+					all(lessThanEqual(local.xz, water_extent.zw))) {
+				float wet = smoothstep(0.0, 0.025, water_jet(local.xz).x - local.y);
+				wet_path = clamp(length(p - VERTEX), 0.0, 12.0) * wet;
+			}
 			// Surface-only underwater view: above-interface receivers have no
 			// submerged receiver path. Eye-side volumetric fog is a later slice.
-			vec3 transmission = tint_enabled && !from_below ? exp(-path * absorption) * 0.94 : vec3(1.0);
+			vec3 transmission = exp(-wet_path * absorption);
 			transmitted = mix(water_color.rgb, lit, transmission);
 		}
 		vec3 reflected = reflection_fallback.rgb;

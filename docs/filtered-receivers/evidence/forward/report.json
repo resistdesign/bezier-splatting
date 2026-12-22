@@ -1,0 +1,321 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"backend": "forward_plus",
+	"background_surface_delta": 0.0529513657093048,
+	"background_view_path": {
+		"brighter": 0,
+		"changed": 0,
+		"darker": 0,
+		"mean_rgb_error": 0.0
+	},
+	"cached": {
+		"draw_calls": 64,
+		"fps": 60.0380866612257,
+		"frame_ms": {
+			"p50": 16.661,
+			"p95": 17.522
+		},
+		"projection": {
+			"carrier_triangles": 8192,
+			"cpu_update_usec": 71,
+			"decode_scale": 1.0,
+			"ground_bound": true,
+			"map_resolution": 256,
+			"mesh_receivers": 1,
+			"packed_irradiance": false,
+			"packed_receiver": false,
+			"rays": 4096,
+			"receiver_builds": 1,
+			"receiver_bytes": 16900,
+			"receiver_mode": "direct",
+			"receiver_resolution": 65,
+			"region": [
+				-6.0,
+				-6.0,
+				12.0,
+				12.0
+			],
+			"splat_batches": 1,
+			"status": "active",
+			"target_bytes": 524288,
+			"updates": 4,
+			"viewport_cpu_ms": 0.0,
+			"viewport_gpu_ms": 0.0
+		},
+		"terrain": {
+			"batch_submissions": 2,
+			"budget_limited": 0,
+			"carrier_creation_bytes": 27208,
+			"carrier_payload_bytes": 27208,
+			"carrier_triangles": 4992,
+			"cells": 2496,
+			"changed_lod": 0,
+			"chunk_tests": 1,
+			"coefficient_payload_bytes": 2304,
+			"coefficient_upload_bytes": 2304,
+			"coefficients": 256,
+			"created_batches": 2,
+			"culled_patches": 0,
+			"effective_min": 4,
+			"framebuffer": [
+				600.0,
+				450.0
+			],
+			"grouped": true,
+			"instance_allocation_bytes": 1280,
+			"instance_payload_bytes": 1280,
+			"instance_upload_bytes": 1280,
+			"lod_max": 24,
+			"lod_min": 4,
+			"mixed_density_edges": 8,
+			"patch_submissions": 16,
+			"patch_tests": 0,
+			"patches": 16,
+			"planning_usec": 136,
+			"removed_batches": 0,
+			"repacked_batches": 2,
+			"resized_batches": 0,
+			"shadow_only_patches": 0,
+			"sort_usec": 2,
+			"splats": 2496,
+			"submitted_patches": 16,
+			"update_usec": 67908,
+			"updated_batches": 2,
+			"view_updates": 1,
+			"visible_chunks": 1,
+			"visible_patches": 16
+		},
+		"video_bytes": 71271232.0,
+		"viewport_cpu_ms": {
+			"p50": 0.317999988794327,
+			"p95": 0.381000012159348
+		},
+		"viewport_gpu_ms": {
+			"p50": 4.125,
+			"p95": 5.44999980926514
+		},
+		"visible_primitives": 197016
+	},
+	"concentration": {
+		"brighter": 25999,
+		"changed": 27512,
+		"darker": 0,
+		"mean_rgb_error": 0.00750417467000686
+	},
+	"depletion": {
+		"brighter": 0,
+		"changed": 36067,
+		"darker": 33041,
+		"mean_rgb_error": 0.00824502120341771
+	},
+	"failures": [],
+	"graphical": true,
+	"live": {
+		"draw_calls": 64,
+		"fps": 60.0931067572821,
+		"frame_ms": {
+			"p50": 16.647,
+			"p95": 17.15
+		},
+		"projection": {
+			"carrier_triangles": 8192,
+			"cpu_update_usec": 128,
+			"decode_scale": 1.0,
+			"ground_bound": true,
+			"map_resolution": 256,
+			"mesh_receivers": 1,
+			"packed_irradiance": false,
+			"packed_receiver": false,
+			"rays": 4096,
+			"receiver_builds": 1,
+			"receiver_bytes": 16900,
+			"receiver_mode": "direct",
+			"receiver_resolution": 65,
+			"region": [
+				-6.0,
+				-6.0,
+				12.0,
+				12.0
+			],
+			"splat_batches": 1,
+			"status": "active",
+			"target_bytes": 524288,
+			"updates": 36,
+			"viewport_cpu_ms": 0.0549999997019768,
+			"viewport_gpu_ms": 1.09899997711182
+		},
+		"terrain": {
+			"batch_submissions": 2,
+			"budget_limited": 0,
+			"carrier_creation_bytes": 27208,
+			"carrier_payload_bytes": 27208,
+			"carrier_triangles": 4992,
+			"cells": 2496,
+			"changed_lod": 0,
+			"chunk_tests": 1,
+			"coefficient_payload_bytes": 2304,
+			"coefficient_upload_bytes": 2304,
+			"coefficients": 256,
+			"created_batches": 2,
+			"culled_patches": 0,
+			"effective_min": 4,
+			"framebuffer": [
+				600.0,
+				450.0
+			],
+			"grouped": true,
+			"instance_allocation_bytes": 1280,
+			"instance_payload_bytes": 1280,
+			"instance_upload_bytes": 1280,
+			"lod_max": 24,
+			"lod_min": 4,
+			"mixed_density_edges": 8,
+			"patch_submissions": 16,
+			"patch_tests": 0,
+			"patches": 16,
+			"planning_usec": 136,
+			"removed_batches": 0,
+			"repacked_batches": 2,
+			"resized_batches": 0,
+			"shadow_only_patches": 0,
+			"sort_usec": 2,
+			"splats": 2496,
+			"submitted_patches": 16,
+			"update_usec": 67908,
+			"updated_batches": 2,
+			"view_updates": 1,
+			"visible_chunks": 1,
+			"visible_patches": 16
+		},
+		"video_bytes": 71271232.0,
+		"viewport_cpu_ms": {
+			"p50": 0.335999995470047,
+			"p95": 0.42399999499321
+		},
+		"viewport_gpu_ms": {
+			"p50": 2.90499997138977,
+			"p95": 5.54500007629395
+		},
+		"visible_primitives": 197016
+	},
+	"lowered_parity": {
+		"brighter": 0,
+		"changed": 0,
+		"darker": 0,
+		"mean_rgb_error": 0.000000363108184602526
+	},
+	"mesh_tint": {
+		"base": [
+			0.501960813999176,
+			0.501960813999176,
+			0.505882382392883
+		],
+		"wet": [
+			0.470588237047195,
+			0.494117647409439,
+			0.501960813999176
+		]
+	},
+	"mirror_parity": {
+		"brighter": 0,
+		"changed": 0,
+		"darker": 0,
+		"mean_rgb_error": 0.000434083893122507
+	},
+	"opaque_fog": {
+		"brighter": 119994,
+		"changed": 257314,
+		"darker": 120658,
+		"mean_rgb_error": 0.0564085401002956
+	},
+	"opaque_parity": {
+		"brighter": 0,
+		"changed": 0,
+		"darker": 0,
+		"mean_rgb_error": 0.000000275962220297919
+	},
+	"packaged": false,
+	"ridge_shadow": 325,
+	"shadow": {
+		"gain_ratio": 0.0,
+		"peak_shadow_difference": 0.251814097166061,
+		"revealed": 961,
+		"suppressed": 261
+	},
+	"stock": {
+		"draw_calls": 64,
+		"fps": 59.8385854158408,
+		"frame_ms": {
+			"p50": 16.725,
+			"p95": 18.319
+		},
+		"projection": {
+			"status": "disabled"
+		},
+		"terrain": {
+			"batch_submissions": 2,
+			"budget_limited": 0,
+			"carrier_creation_bytes": 27208,
+			"carrier_payload_bytes": 27208,
+			"carrier_triangles": 4992,
+			"cells": 2496,
+			"changed_lod": 0,
+			"chunk_tests": 1,
+			"coefficient_payload_bytes": 2304,
+			"coefficient_upload_bytes": 2304,
+			"coefficients": 256,
+			"created_batches": 2,
+			"culled_patches": 0,
+			"effective_min": 4,
+			"framebuffer": [
+				600.0,
+				450.0
+			],
+			"grouped": true,
+			"instance_allocation_bytes": 1280,
+			"instance_payload_bytes": 1280,
+			"instance_upload_bytes": 1280,
+			"lod_max": 24,
+			"lod_min": 4,
+			"mixed_density_edges": 8,
+			"patch_submissions": 16,
+			"patch_tests": 0,
+			"patches": 16,
+			"planning_usec": 136,
+			"removed_batches": 0,
+			"repacked_batches": 2,
+			"resized_batches": 0,
+			"shadow_only_patches": 0,
+			"sort_usec": 2,
+			"splats": 2496,
+			"submitted_patches": 16,
+			"update_usec": 67908,
+			"updated_batches": 2,
+			"view_updates": 1,
+			"visible_chunks": 1,
+			"visible_patches": 16
+		},
+		"video_bytes": 71271232.0,
+		"viewport_cpu_ms": {
+			"p50": 0.237000003457069,
+			"p95": 0.319999992847443
+		},
+		"viewport_gpu_ms": {
+			"p50": 3.95300006866455,
+			"p95": 6.46000003814697
+		},
+		"visible_primitives": 197016
+	},
+	"tint": {
+		"brighter": 0,
+		"changed": 79453,
+		"darker": 77729,
+		"mean_rgb_error": 0.0102705171424109
+	},
+	"view_path": {
+		"brighter": 0,
+		"changed": 77439,
+		"darker": 68092,
+		"mean_rgb_error": 0.0054366690908687
+	}
+}
