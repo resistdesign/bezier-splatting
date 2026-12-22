@@ -209,6 +209,31 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 	_press(host,"Hills")
 	await _frames()
 	_check(scene.terrain.asset.patch_count()==36 and scene.builtin=="hills","Hills remains available")
+	_press(host,"BuiltIn")
+	await _frames()
+	_press(host,"ToggleCaustics")
+	await _frames()
+	_check(host.get("document_dirty") and host.get("undo_available") and not projector.concentration,"authored effect command marks document dirty")
+	_press(host,"Undo")
+	await _frames()
+	_check(not host.get("document_dirty") and projector.concentration,"undo restores authored effect and clean state")
+	_press(host,"Redo")
+	await _frames()
+	_check(host.get("document_dirty") and not projector.concentration,"redo restores authored effect")
+	if graphical:
+		_capture(window,"document-modified")
+	if not output.is_empty():
+		host.set("file_action","save")
+		host.call("save_selected",output.path_join("workbench.document.json"))
+		_check(not host.get("document_dirty"),"workbench save establishes clean revision")
+		host.set("file_action","export")
+		host.call("save_selected",output.path_join("workbench.runtime.json"))
+		_check(FileAccess.file_exists(output.path_join("workbench.runtime.json")),"workbench runtime export")
+		host.call("open_file",output.path_join("workbench.document.json"))
+		await _import_finished(host)
+		_check(not projector.concentration and not host.get("document_dirty"),"workbench reopen restores effect assignment")
+		if graphical:
+			_capture(window,"document-reopened")
 	report.failures = failures
 	if not output.is_empty():
 		var file := FileAccess.open(output.path_join("report.json"),FileAccess.WRITE)

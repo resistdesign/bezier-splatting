@@ -1,0 +1,247 @@
+{
+	"basin": {
+		"changed_channels": 7,
+		"framebuffer": [
+			480,
+			320
+		],
+		"max_channel_error": 2,
+		"mean_channel_error": 0.0000173611111111111
+	},
+	"checks": [
+		{
+			"name": "load source reference",
+			"passed": true
+		},
+		{
+			"name": "new atomic save",
+			"passed": true
+		},
+		{
+			"name": "group independent edits",
+			"passed": true
+		},
+		{
+			"name": "commit one semantic revision",
+			"passed": true
+		},
+		{
+			"name": "geometry unaffected by material/light/effect edit",
+			"passed": true
+		},
+		{
+			"name": "undo exact saved state",
+			"passed": true
+		},
+		{
+			"name": "redo grouped state",
+			"passed": true
+		},
+		{
+			"name": "geometry command",
+			"passed": true
+		},
+		{
+			"name": "geometry edit preserves settings",
+			"passed": true
+		},
+		{
+			"name": "geometry edit saves, reopens and exports",
+			"passed": true
+		},
+		{
+			"name": "ordinary Godot importer preserves edited binary64 coefficient",
+			"passed": true
+		},
+		{
+			"name": "save refuses externally changed document",
+			"passed": true
+		},
+		{
+			"name": "undo restores exact controls",
+			"passed": true
+		},
+		{
+			"name": "dangling references rejected atomically",
+			"passed": true
+		},
+		{
+			"name": "malformed command rejected",
+			"passed": true
+		},
+		{
+			"name": "begin canceled stroke",
+			"passed": true
+		},
+		{
+			"name": "cancel preserves history",
+			"passed": true
+		},
+		{
+			"name": "shared boundary constraint rejects an isolated edge edit",
+			"passed": true
+		},
+		{
+			"name": "interrupted write preserves destination",
+			"passed": true
+		},
+		{
+			"name": "IO failure preserves document",
+			"passed": true
+		},
+		{
+			"name": "autosave keeps edited revision dirty",
+			"passed": true
+		},
+		{
+			"name": "recover pending document",
+			"passed": true
+		},
+		{
+			"name": "recover autosave",
+			"passed": true
+		},
+		{
+			"name": "invalid file preserves active document",
+			"passed": true
+		},
+		{
+			"name": "runtime export",
+			"passed": true
+		},
+		{
+			"name": "runtime excludes editor history",
+			"passed": true
+		},
+		{
+			"name": "ordinary terrain importer",
+			"passed": true
+		},
+		{
+			"name": "read mixed tagged fixture",
+			"passed": true
+		},
+		{
+			"name": "load mixed XYZ and scalar document",
+			"passed": true
+		},
+		{
+			"name": "linked resource and explicit instance override",
+			"passed": true
+		},
+		{
+			"name": "tagged geometry and control ownership preserved",
+			"passed": true
+		},
+		{
+			"name": "exact reference graph undo",
+			"passed": true
+		},
+		{
+			"name": "exact reference graph redo",
+			"passed": true
+		},
+		{
+			"name": "save mixed and runtime",
+			"passed": true
+		},
+		{
+			"name": "export copies relative texture bytes",
+			"passed": true
+		},
+		{
+			"name": "reopen mixed document",
+			"passed": true
+		},
+		{
+			"name": "missing texture preserves active document",
+			"passed": true
+		},
+		{
+			"name": "missing texture prevents overwrite",
+			"passed": true
+		},
+		{
+			"name": "open built-in basin",
+			"passed": true
+		},
+		{
+			"name": "load reference composition basin",
+			"passed": true
+		},
+		{
+			"name": "save reopen export basin",
+			"passed": true
+		},
+		{
+			"name": "exact reference values basin",
+			"passed": true
+		},
+		{
+			"name": "install exported native composition basin",
+			"passed": true
+		},
+		{
+			"name": "native reference round trip basin",
+			"passed": true
+		},
+		{
+			"name": "resource override command",
+			"passed": true
+		},
+		{
+			"name": "resource override leaves geometry unchanged",
+			"passed": true
+		},
+		{
+			"name": "live runtime resolves edited resources",
+			"passed": true
+		},
+		{
+			"name": "material override, texture, mask, environment, light and effect applied",
+			"passed": true
+		},
+		{
+			"name": "restore runtime after undo",
+			"passed": true
+		},
+		{
+			"name": "undo restores independent effect settings",
+			"passed": true
+		},
+		{
+			"name": "open built-in lake",
+			"passed": true
+		},
+		{
+			"name": "load reference composition lake",
+			"passed": true
+		},
+		{
+			"name": "save reopen export lake",
+			"passed": true
+		},
+		{
+			"name": "exact reference values lake",
+			"passed": true
+		},
+		{
+			"name": "install exported native composition lake",
+			"passed": true
+		},
+		{
+			"name": "native reference round trip lake",
+			"passed": true
+		}
+	],
+	"failures": [],
+	"lake": {
+		"changed_channels": 4,
+		"framebuffer": [
+			480,
+			320
+		],
+		"max_channel_error": 1,
+		"mean_channel_error": 0.00000868055555555556
+	}
+}

@@ -89,6 +89,10 @@ async function stage(engine: string, project: string, sdk?: string): Promise<voi
   importProject('import.log');
   if (sdk) {
     run(engine, [...shell, '--script', 'res://workbench/smoke.gd'], join(project, 'workbench-smoke.log'));
+    const proof = run(engine, [...shell, '--script', 'res://document/check.gd', '--quit-after', '1200', '--',
+      join(project, 'document-proof'), join(root, 'docs/asset-format/samples/courtyard.document.json')],
+    join(project, 'document-check.log'));
+    assert.match(proof, /PASS document transactions/);
   } else {
     const output = run(engine, [...shell, '--quit-after', '120', '--', '--smoke'], join(project, 'smoke.log'));
     assert.match(output, /PASS shared terrain startup/);

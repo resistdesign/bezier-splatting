@@ -109,6 +109,7 @@
         "patchSize": {"type":"number","exclusiveMinimum":0,"maximum":1000000},
         "columns": {"type":"integer","minimum":1,"maximum":128},
         "rows": {"type":"integer","minimum":1,"maximum":128},
+        "continuity":{"enum":["unconstrained","c0","c1"]},
         "materialId": {"$ref":"#/$defs/id"},
         "terrainMaterial": {"$ref":"#/$defs/terrainMaterial"},
         "patches": {
@@ -224,6 +225,61 @@
       "required": ["kind","topologyVersion","classification","controls","patches","edges"],
       "additionalProperties": false
     },
+    "rgb": {"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":3,"maxItems":3},
+    "absorption": {"type":"array","items":{"type":"number","minimum":0,"maximum":10},"minItems":3,"maxItems":3},
+    "environment": {
+      "type":"object",
+      "properties":{
+        "sky":{"enum":["world-explorer","color"]},
+        "background":{"$ref":"#/$defs/rgb"},
+        "ambientColor":{"$ref":"#/$defs/rgb"},
+        "ambientEnergy":{"type":"number","minimum":0,"maximum":16},
+        "fogEnabled":{"type":"boolean"},
+        "fogColor":{"$ref":"#/$defs/rgb"},
+        "fogDensity":{"type":"number","minimum":0,"maximum":1}
+      },
+      "required":["sky","background","ambientColor","ambientEnergy","fogEnabled","fogColor","fogDensity"],
+      "additionalProperties":false
+    },
+    "light": {
+      "type":"object",
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},
+        "direction":{"$ref":"#/$defs/xyz"},
+        "color":{"$ref":"#/$defs/rgb"},
+        "energy":{"type":"number","minimum":0,"maximum":16},
+        "enabled":{"type":"boolean"},
+        "shadows":{"type":"boolean"}
+      },
+      "required":["id","direction","color","energy","enabled","shadows"],
+      "additionalProperties":false
+    },
+    "waterEffect": {
+      "type":"object",
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},
+        "lightId":{"$ref":"#/$defs/id"},
+        "optics":{"enum":["opaque","direct","resolved"]},
+        "refraction":{"type":"number","minimum":0,"maximum":3},
+        "reflection":{"type":"boolean"},
+        "reflectionDistortion":{"type":"number","minimum":0,"maximum":3},
+        "reflectionDistance":{"type":"number","minimum":1,"maximum":2048},
+        "reflectionFallback":{"$ref":"#/$defs/rgb"},
+        "viewTint":{"type":"boolean"},
+        "absorption":{"$ref":"#/$defs/absorption"},
+        "projectedLight":{"type":"boolean"},
+        "strength":{"type":"number","minimum":0,"maximum":1},
+        "concentration":{"type":"boolean"},
+        "depletion":{"type":"boolean"},
+        "receiverTint":{"type":"boolean"},
+        "sunlightAbsorption":{"$ref":"#/$defs/absorption"},
+        "entryShadows":{"type":"boolean"},
+        "traceDistance":{"type":"number","minimum":0.5,"maximum":64},
+        "kernel":{"enum":["gaussian","world-explorer"]}
+      },
+      "required":["id","lightId","optics","refraction","reflection","reflectionDistortion","viewTint","absorption","projectedLight","strength","concentration","depletion","receiverTint","sunlightAbsorption","entryShadows","kernel"],
+      "additionalProperties":false
+    },
     "scene": {
       "type": "object",
       "properties": {
@@ -231,6 +287,9 @@
         "revision": {"type":"integer","minimum":0,"maximum":9007199254740991},
         "coordinateSystem": {"const":"rh-y-up-xz"},
         "metersPerUnit": {"type":"number","exclusiveMinimum":0,"maximum":1000},
+        "environment":{"$ref":"#/$defs/environment"},
+        "lights":{"type":"array","items":{"$ref":"#/$defs/light"},"minItems":0,"maxItems":256},
+        "effects":{"type":"array","items":{"$ref":"#/$defs/waterEffect"},"minItems":0,"maxItems":256},
         "dependencies": {
           "type": "array",
           "items": {
@@ -282,7 +341,9 @@
               "repeatMeters": {"type":"number","minimum":0.05,"maximum":128},
               "uvRepeats": {"type":"array","items":{"type":"number","minimum":0.05,"maximum":128},"minItems":2,"maxItems":2},
               "normalStrength": {"type":"number","minimum":0,"maximum":2},
-              "paper": {"type":"number","minimum":0,"maximum":1}
+              "paper": {"type":"number","minimum":0,"maximum":1},
+              "palette":{"enum":["standard","world-explorer"]},
+              "terrainMaterial":{"$ref":"#/$defs/terrainMaterial"}
             },
             "required": ["id","name","baseColor","roughness","metallic"],
             "additionalProperties": false
@@ -313,7 +374,8 @@
               "id": {"$ref":"#/$defs/id"},
               "objectId": {"$ref":"#/$defs/id"},
               "layerId": {"$ref":"#/$defs/id"},
-              "transform": {"$ref":"#/$defs/transform"}
+              "transform": {"$ref":"#/$defs/transform"},
+              "materialOverrideId":{"$ref":"#/$defs/id"}
             },
             "required": ["id","objectId","layerId","transform"],
             "additionalProperties": false
@@ -331,7 +393,9 @@
               "layerId": {"$ref":"#/$defs/id"},
               "materialId": {"$ref":"#/$defs/id"},
               "level": {"$ref":"#/$defs/component"},
-              "waveAmplitude": {"type":"number","minimum":0,"maximum":1000}
+              "waveAmplitude": {"type":"number","minimum":0,"maximum":1000},
+              "enabled":{"type":"boolean"},
+              "effectId":{"$ref":"#/$defs/id"}
             },
             "required": ["id","terrainInstanceId","layerId","materialId","level","waveAmplitude"],
             "additionalProperties": false

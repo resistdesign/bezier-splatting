@@ -92,6 +92,7 @@ jobs:
             ${{ runner.temp }}/bezier-evidence/checks/schema/results/native-results.json
             ${{ runner.temp }}/bezier-evidence/checks/schema/results/roundtrip-hashes.json
             ${{ runner.temp }}/bezier-evidence/checks/geometry/report.json
+            ${{ runner.temp }}/bezier-evidence/checks/modeler/document-proof/report.json
             ${{ runner.temp }}/bezier-evidence/addon/report.json
             ${{ runner.temp }}/bezier-evidence/lod/planner.json
             ${{ runner.temp }}/bezier-evidence/physics/report.json
