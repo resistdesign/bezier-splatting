@@ -136,6 +136,9 @@ func open_builtin(id: String) -> Error:
 
 func install_composition(data: Dictionary, directory: String) -> Error:
 	var prepared := BezierSceneComposition.prepare(data,directory)
+	return install_prepared_composition(data,prepared)
+
+func install_prepared_composition(data: Dictionary, prepared: Dictionary) -> Error:
 	if prepared.has("error"):
 		composition_error = prepared.error
 		return ERR_INVALID_DATA

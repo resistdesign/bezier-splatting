@@ -31,6 +31,9 @@ func can_undo() -> bool:
 func can_redo() -> bool:
 	return _cursor >= 0 and _cursor+1 < _states.size() and _draft.is_empty()
 
+func next_revision() -> int:
+	return _next_revision
+
 func load_data(data: Dictionary, source: String = "", saved: bool = false) -> Error:
 	var checked := _codec.validate(data)
 	if checked.ok() and data.format == "bezier-terrain-v1":

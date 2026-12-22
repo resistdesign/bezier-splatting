@@ -26,7 +26,7 @@ Construct `LandscapeJob.new(version, settings, material_id)` using the script at
 
 For an existing terrain, capture the scene ID, scene revision and a detached copy of the target geometry at the start of the preview. After the user chooses replacement, call `LandscapeReplacement.prepare(document, captured_scene_id, captured_revision, object_id, captured_geometry, job)`. The result uses the common contract result type. It validates the current document, checks for stale identity, revision or target geometry, and returns a validated document candidate with a new revision. The original document, material and scene references are preserved. Same-grid replacement retains existing patch IDs. A grid change regenerates per-cell IDs, so the caller should refresh topology-dependent selection. At installation the caller owns the revision check, undo transaction and eventual save. Runtime projection drops stale derived artifacts through the existing codec.
 
-Generation does bounded work over at most 9,801 knots and 9,216 patches, with cancellation clearing the working data and partial output. Cancellations and validation failures cannot publish a result. The job contains no scene nodes or GPU resources. The later authoring issue #26 owns UI scheduling, preview presentation and user-facing undo.
+Generation does bounded work over at most 9,801 knots and 9,216 patches, with cancellation clearing the working data and partial output. Cancellations and validation failures cannot publish a result. The job contains no scene nodes or GPU resources. The standalone authoring application exposes this service through the [landscape generator workbench](authoring/README.md).
 
 ## Reproduce
 

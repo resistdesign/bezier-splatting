@@ -8,6 +8,8 @@ const Chrome = preload("../workbench_theme.gd")
 const Proof = preload("../verification.gd")
 const ViewportDelivery = preload("ViewportDelivery.gd")
 const Document = preload("res://document/document.gd")
+const Generation = preload("res://generator/generation_session.gd")
+const Landscape = preload("res://addons/bezier_splatting/generation/landscape_job.gd")
 
 @bindable var document_title: String = "Original basin"
 @bindable var document_dirty: bool = false
@@ -31,6 +33,31 @@ const Document = preload("res://document/document.gd")
 @bindable var preferences_open: bool = false
 @bindable var bookmark_label: String = "No bookmarks"
 @bindable var recent_path: String = ""
+@bindable var generator_open: bool = false
+@bindable var generator_busy: bool = false
+@bindable var generator_ready: bool = false
+@bindable var generator_preset: String = "original"
+@bindable var generator_seed: float = 312
+@bindable var generator_size: int = 24
+@bindable var generator_grid: int = 6
+@bindable var generator_relief: float = 1
+@bindable var generator_scale: float = 1
+@bindable var generator_detail: float = 0.4
+@bindable var generator_water: float = 0.15
+@bindable var generator_has_water: bool = false
+@bindable var generator_progress: float = 0
+@bindable var generator_message: String = ""
+var generation := Generation.new()
+var generation_source: Dictionary = {}
+var generation_result: Dictionary = {}
+var generation_original: Dictionary = {}
+var generation_prop: bool
+var generation_camera: Transform3D
+var generation_near: float
+var generation_far: float
+var generation_mode: String
+var generation_closing: bool
+var generation_confirmation: ConfirmationDialog
 var chrome_theme: Theme = Chrome.make()
 
 @onready var preview: SubViewportContainer = $Preview
@@ -64,17 +91,18 @@ func build_view() -> Element:
               <Label text="BÉZIER  /  MODELER" theme_type_variation="Heading" />
               <Label text={self.document_title} theme_type_variation="Accent" size_flags_horizontal={Control.SIZE_EXPAND_FILL} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} />
               <Label text={"Modified" if self.document_dirty else "Unmodified"} />
-              <Button name="OpenFile" text="Open…" disabled={self.importing} pressed={choose_file} tooltip_text="Open terrain JSON (Ctrl/Cmd+O)" />
-              <Button name="Sample" text="Sample" disabled={self.importing} pressed={open_sample} />
+              <Button name="OpenFile" text="Open…" disabled={self.importing or self.generator_open} pressed={choose_file} tooltip_text="Open terrain JSON (Ctrl/Cmd+O)" />
+              <Button name="Sample" text="Sample" disabled={self.importing or self.generator_open} pressed={open_sample} />
               <Button name="Preferences" text="Settings" button_pressed={self.preferences_open} toggle_mode={true} pressed={toggle_preferences} />
             </HBoxContainer>
             <HFlowContainer>
-              <Button name="SaveDocument" text="Save" disabled={self.importing} pressed={save_document} />
-              <Button name="SaveAs" text="Save As…" disabled={self.importing} pressed={choose_save.bind("save")} />
-              <Button name="ExportRuntime" text="Export runtime…" disabled={self.importing} pressed={choose_save.bind("export")} />
-              <Button name="Undo" text="Undo" disabled={not self.undo_available} pressed={undo_document} />
-              <Button name="Redo" text="Redo" disabled={not self.redo_available} pressed={redo_document} />
-              <Button name="Recover" text="Recover…" pressed={choose_recovery} />
+              <Button name="SaveDocument" text="Save" disabled={self.importing or self.generator_open} pressed={save_document} />
+              <Button name="SaveAs" text="Save As…" disabled={self.importing or self.generator_open} pressed={choose_save.bind("save")} />
+              <Button name="ExportRuntime" text="Export runtime…" disabled={self.importing or self.generator_open} pressed={choose_save.bind("export")} />
+              <Button name="Undo" text="Undo" disabled={not self.undo_available or self.generator_open} pressed={undo_document} />
+              <Button name="Redo" text="Redo" disabled={not self.redo_available or self.generator_open} pressed={redo_document} />
+              <Button name="Recover" text="Recover…" disabled={self.generator_open} pressed={choose_recovery} />
+              <Button name="Generator" text={"Close generator" if self.generator_open else "Generator"} disabled={self.importing} pressed={toggle_generator} />
               <Button name="Lit" text="Lit" toggle_mode={true} button_pressed={self.mode == "Lit"} pressed={set_mode.bind("Lit")} />
               <Button name="Seams" text="Patch edges" toggle_mode={true} button_pressed={self.mode == "Patch edges"} pressed={set_mode.bind("Patch edges")} />
               <Button name="Light" text="Sunlight" toggle_mode={true} button_pressed={self.mode == "Sunlight"} pressed={set_mode.bind("Sunlight")} />
@@ -85,34 +113,68 @@ func build_view() -> Element:
               <Button name="Projection" text={self.projection_label} pressed={toggle_projection} />
               <Button name="Grid" text="Grid / axes" toggle_mode={true} button_pressed={self.grid_visible} pressed={toggle_grid} />
               <Button name="PreviewToggle" text={"Hide view" if self.preview_visible else "Show view"} pressed={toggle_preview} />
-              <Button name="Panels" text={"Scene" if self.side_panel == "Inspector" else "Inspector"} visible={self.compact} pressed={toggle_side} />
+              <Button name="Panels" text={"Scene" if self.side_panel == "Inspector" else "Inspector"} visible={self.compact and not self.generator_open} pressed={toggle_side} />
             </HFlowContainer>
           </VBoxContainer>
         </PanelContainer>
         <HBoxContainer name="Workspace" size_flags_vertical={Control.SIZE_EXPAND_FILL} mouse_filter={Control.MOUSE_FILTER_IGNORE}>
-          <PanelContainer name="Navigator" visible={not self.compact or self.side_panel == "Scene"} custom_minimum_size={Vector2(175,0)}>
+          <PanelContainer name="Navigator" visible={not self.generator_open and (not self.compact or self.side_panel == "Scene")} custom_minimum_size={Vector2(175,0)}>
             <VBoxContainer>
               <Label text="DOCUMENT" theme_type_variation="Muted" />
               <Label text={self.source_label} autowrap_mode={TextServer.AUTOWRAP_WORD_SMART} custom_minimum_size={Vector2(145,0)} />
-              <Button name="BuiltIn" text="Original basin" disabled={self.importing} pressed={open_builtin.bind("basin")} />
-              <Button name="ReferenceLake" text="Seeded lake" disabled={self.importing} pressed={open_builtin.bind("lake")} />
-              <Button name="Hills" text="Hills" disabled={self.importing} pressed={open_builtin.bind("hills")} />
+              <Button name="BuiltIn" text="Original basin" disabled={self.importing or self.generator_open} pressed={open_builtin.bind("basin")} />
+              <Button name="ReferenceLake" text="Seeded lake" disabled={self.importing or self.generator_open} pressed={open_builtin.bind("lake")} />
+              <Button name="Hills" text="Hills" disabled={self.importing or self.generator_open} pressed={open_builtin.bind("hills")} />
               <HSeparator />
               <Label text="SCENE" theme_type_variation="Muted" />
               <Button name="SelectTerrain" text="Terrain" pressed={select_terrain} />
               <Button name="SelectWater" text="Water" pressed={select_water} />
               <Button name="SelectSun" text="Directional light" pressed={select_sun} />
               <Control size_flags_vertical={Control.SIZE_EXPAND_FILL} />
-              <Button name="Reopen" text="Reopen last file" visible={not self.recent_path.is_empty()} disabled={self.importing} tooltip_text={self.recent_path} pressed={reopen_last} />
+              <Button name="Reopen" text="Reopen last file" visible={not self.recent_path.is_empty()} disabled={self.importing or self.generator_open} tooltip_text={self.recent_path} pressed={reopen_last} />
             </VBoxContainer>
           </PanelContainer>
           <Control name="ViewportSlot" size_flags_horizontal={Control.SIZE_EXPAND_FILL} size_flags_vertical={Control.SIZE_EXPAND_FILL} mouse_filter={Control.MOUSE_FILTER_IGNORE} custom_minimum_size={Vector2(200,160)} />
-          <PanelContainer name="Inspector" visible={not self.compact or self.side_panel == "Inspector"} custom_minimum_size={Vector2(245,0)}>
+          <PanelContainer name="GeneratorPanel" visible={self.generator_open} custom_minimum_size={Vector2(305,0)}>
+            <VBoxContainer>
+              <Label text="LANDSCAPE GENERATOR" theme_type_variation="Heading" />
+              <ScrollContainer horizontal_scroll_mode={0} size_flags_vertical={Control.SIZE_EXPAND_FILL}>
+                <VBoxContainer size_flags_horizontal={Control.SIZE_EXPAND_FILL}>
+                  <GridContainer columns={2}>
+                    <Label text="Preset" />
+                    <Button name="GenPreset" text={self.generator_preset+" ▸"} disabled={self.generator_busy or self.generator_ready} pressed={cycle_generator_preset} tooltip_text="Cycle six World Explorer presets. Original ignores seed, relief, scale and detail." />
+                    <Label text="Seed" />
+                    <SpinBox name="GenSeed" custom_minimum_size={Vector2(160,0)} min_value={0.0} max_value={4294967295.0} step={1.0} value={self.generator_seed} editable={not self.generator_busy and not self.generator_ready and self.generator_preset!="original"} value_changed={set_generator_number.bind("seed")} />
+                    <Control />
+                    <Button name="GenRandom" text="Randomize" disabled={self.generator_busy or self.generator_ready or self.generator_preset=="original"} pressed={randomize_generator_seed} />
+                    <Label text="World side" />
+                    <Button name="GenSize" text={str(self.generator_size)+" ▸"} disabled={self.generator_busy or self.generator_ready} pressed={cycle_generator_size} />
+                    <Label text="Grid" />
+                    <Button name="GenGrid" text={str(self.generator_grid)+" × "+str(self.generator_grid)+" ▸"} disabled={self.generator_busy or self.generator_ready} pressed={cycle_generator_grid} />
+                    <Label text="Relief" />
+                    <SpinBox name="GenRelief" min_value={0.3} max_value={2.0} step={0.0} custom_arrow_step={0.05} value={self.generator_relief} editable={not self.generator_busy and not self.generator_ready and self.generator_preset!="original"} value_changed={set_generator_number.bind("relief")} />
+                    <Label text="Feature scale" />
+                    <SpinBox name="GenScale" min_value={0.55} max_value={1.65} step={0.0} custom_arrow_step={0.05} value={self.generator_scale} editable={not self.generator_busy and not self.generator_ready and self.generator_preset!="original"} value_changed={set_generator_number.bind("scale")} />
+                    <Label text="Detail" />
+                    <SpinBox name="GenDetail" min_value={0.0} max_value={1.0} step={0.0} custom_arrow_step={0.05} value={self.generator_detail} editable={not self.generator_busy and not self.generator_ready and self.generator_preset!="original"} value_changed={set_generator_number.bind("detail")} />
+                    <Label text="Water level" />
+                    <SpinBox name="GenWater" min_value={minf(-1.8,self.generator_water)} max_value={maxf(1.5,self.generator_water)} step={0.0} custom_arrow_step={0.05} value={self.generator_water} editable={self.generator_has_water and not self.generator_busy and not self.generator_ready} value_changed={set_generator_number.bind("water")} />
+                  </GridContainer>
+                </VBoxContainer>
+              </ScrollContainer>
+              <Label name="GenStatus" text={self.generator_message} autowrap_mode={TextServer.AUTOWRAP_WORD_SMART} size_flags_horizontal={Control.SIZE_EXPAND_FILL} />
+              <ProgressBar max_value={100.0} value={self.generator_progress} visible={self.generator_busy} />
+              <Button name="GenPreview" text="Regenerate preview" disabled={self.generator_busy or self.generator_ready} pressed={start_generation} />
+              <Button name="GenCommit" text="Replace authored terrain…" disabled={not self.generator_ready or self.generator_busy} pressed={confirm_generation} />
+              <Button name="GenCancel" text="Cancel preview" disabled={not self.generator_busy and not self.generator_ready} pressed={cancel_generation} />
+            </VBoxContainer>
+          </PanelContainer>
+          <PanelContainer name="Inspector" visible={not self.generator_open and (not self.compact or self.side_panel == "Inspector")} custom_minimum_size={Vector2(245,0)}>
             <VBoxContainer>
               <Label text="INSPECTOR" theme_type_variation="Muted" />
               <Label text={self.selected} theme_type_variation="Heading" />
               <RichTextLabel name="Properties" text={self.inspector} selection_enabled={true} size_flags_vertical={Control.SIZE_EXPAND_FILL} custom_minimum_size={Vector2(218,80)} />
-              <Button name="ToggleCaustics" text={"Disable authored caustics" if self.authored_caustics else "Enable authored caustics"} disabled={not self.has_caustics} pressed={toggle_caustics} />
+              <Button name="ToggleCaustics" text={"Disable authored caustics" if self.authored_caustics else "Enable authored caustics"} disabled={not self.has_caustics or self.generator_open} pressed={toggle_caustics} />
               <HSeparator />
               <Label text="CAMERA BOOKMARKS" theme_type_variation="Muted" />
               <Label text={self.bookmark_label} theme_type_variation="Accent" />
@@ -199,6 +261,10 @@ func _ready() -> void:
     discard_dialog.dialog_text = "Discard unsaved document changes?"
     discard_dialog.confirmed.connect(confirm_discard)
     add_child(discard_dialog)
+    generation_confirmation = ConfirmationDialog.new()
+    generation_confirmation.dialog_text = "Replace the authored terrain controls and water level with this preview? This is one undoable document edit."
+    generation_confirmation.confirmed.connect(commit_generation)
+    add_child(generation_confirmation)
     autosave_timer = Timer.new()
     autosave_timer.wait_time = 30
     autosave_timer.timeout.connect(write_autosave)
@@ -288,7 +354,7 @@ func toggle_side() -> void:
     side_panel = "Scene" if side_panel == "Inspector" else "Inspector"
 
 func choose_file() -> void:
-    if importing or dialog.visible:
+    if importing or generator_open or dialog.visible:
         return
     dialog.popup_centered_ratio(0.75)
 
@@ -303,6 +369,8 @@ func reopen_last() -> void:
         open_file(recent_path)
 
 func open_file(path: String) -> void:
+    if generator_open:
+        return
     if document.dirty():
         pending_action = load_file.bind(path)
         discard_dialog.popup_centered()
@@ -322,6 +390,9 @@ func load_file(path: String) -> void:
     set_process(true)
 
 func _process(_delta: float) -> void:
+    if generator_busy:
+        poll_generation()
+        return
     if not importing:
         return
     var result := incoming_document.poll_open()
@@ -355,6 +426,8 @@ func _process(_delta: float) -> void:
     status = "Opened "+document_title
 
 func open_builtin(id: String) -> void:
+    if generator_open:
+        return
     if document.dirty():
         pending_action = load_builtin.bind(id)
         discard_dialog.popup_centered()
@@ -589,7 +662,7 @@ func confirm_discard() -> void:
         action.call()
 
 func choose_save(action: String) -> void:
-    if importing:
+    if importing or generator_open:
         return
     file_action = action
     save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
@@ -599,7 +672,7 @@ func choose_save(action: String) -> void:
     save_dialog.popup_centered_ratio(0.75)
 
 func save_document() -> void:
-    if importing:
+    if importing or generator_open:
         return
     if document.path.is_empty():
         choose_save("save")
@@ -608,6 +681,8 @@ func save_document() -> void:
         status = "Saved document" if result==OK else "Write failed: "+error_string(result)+" "+document.diagnostic
 
 func save_selected(filename: String) -> void:
+    if generator_open:
+        return
     if file_action == "recover":
         if document.dirty():
             pending_action = recover_document.bind(filename)
@@ -621,7 +696,7 @@ func save_selected(filename: String) -> void:
         document_title = filename.get_file()
 
 func choose_recovery() -> void:
-    if importing:
+    if importing or generator_open:
         return
     file_action = "recover"
     save_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -670,18 +745,20 @@ func refresh_document_preview() -> void:
     select_terrain()
 
 func undo_document() -> void:
-    if not document.can_undo():
+    if generator_open or not document.can_undo():
         return
     document.undo()
     refresh_document_preview()
 
 func redo_document() -> void:
-    if not document.can_redo():
+    if generator_open or not document.can_redo():
         return
     document.redo()
     refresh_document_preview()
 
 func toggle_caustics() -> void:
+    if generator_open:
+        return
     var effect := assigned_effect()
     if effect.is_empty():
         status = "No authored projected-light effect"
@@ -690,3 +767,192 @@ func toggle_caustics() -> void:
     if document.begin()==OK and document.put("effects",effect)==OK and document.commit()==OK:
         refresh_document_preview()
         status = "Authored caustics enabled" if effect.concentration else "Authored caustics disabled"
+
+func toggle_generator() -> void:
+    if importing:
+        return
+    if generator_open:
+        if generator_busy:
+            generation_closing = true
+            generation.cancel()
+            generator_message = "Cancelling…"
+        else:
+            cancel_generation()
+            generator_open = false
+        return
+    var data := document.snapshot()
+    if data.scene.objects.size()!=1 or data.scene.objects[0].geometry.kind!="heightfield":
+        status = "Generator requires one placed scalar terrain"
+        return
+    var geometry: Dictionary = data.scene.objects[0].geometry
+    var origin: Dictionary = geometry.get("generator",{}).get("parameters",{})
+    generator_preset = origin.get("preset","original")
+    if not generator_preset in Landscape.PRESETS:
+        generator_preset = "original"
+    generator_seed = origin.get("seed",312)
+    generator_relief = origin.get("relief",1.0)
+    generator_scale = origin.get("scale",1.0)
+    generator_detail = origin.get("detail",0.4)
+    var side := int(roundf(geometry.columns*geometry.patchSize))
+    generator_size = side if side in Landscape.WORLD_SIZES else 24
+    generator_grid = int(geometry.columns) if int(geometry.columns) in Landscape.GRIDS else 6
+    generator_has_water = not data.scene.water.is_empty()
+    generator_water = data.scene.water[0].level if generator_has_water else 0.15
+    generator_message = "Choose settings, then regenerate a detached preview."
+    generator_open = true
+
+func cycle_generator_preset() -> void:
+    if not generator_busy and not generator_ready:
+        generator_preset = Landscape.PRESETS[(Landscape.PRESETS.find(generator_preset)+1)%Landscape.PRESETS.size()]
+
+func cycle_generator_size() -> void:
+    if not generator_busy and not generator_ready:
+        generator_size = Landscape.WORLD_SIZES[(Landscape.WORLD_SIZES.find(generator_size)+1)%Landscape.WORLD_SIZES.size()]
+
+func cycle_generator_grid() -> void:
+    if not generator_busy and not generator_ready:
+        generator_grid = Landscape.GRIDS[(Landscape.GRIDS.find(generator_grid)+1)%Landscape.GRIDS.size()]
+
+func randomize_generator_seed() -> void:
+    if not generator_busy and not generator_ready:
+        generator_seed = float(randi())
+
+func set_generator_number(value: float, field: String) -> void:
+    if generator_busy or generator_ready:
+        return
+    match field:
+        "seed": generator_seed = value
+        "relief": generator_relief = value
+        "scale": generator_scale = value
+        "detail": generator_detail = value
+        "water": generator_water = value
+
+func start_generation() -> void:
+    if not generator_open or generator_busy or generator_ready:
+        return
+    generation_source = document.snapshot()
+    generation_result = {}
+    var data: Dictionary = generation_source.scene
+    var object: Dictionary = data.objects[0]
+    var material_id: String = data.instances[0].get("materialOverrideId",object.geometry.materialId)
+    generation_original = {"scene":data,"asset":scene.terrain.asset,
+        "material":BezierSceneComposition.find(data.materials,material_id),"bindings":scene.terrain.texture_bindings}
+    generation_prop = (scene.get_node("Prop") as Node3D).visible
+    generation_mode = mode
+    generation_camera = nav.camera.transform
+    generation_near = nav.camera.near
+    generation_far = nav.camera.far
+    nav.store(-1)
+    var options := {"preset":generator_preset,"seed":int(generator_seed),"size":generator_size,
+        "grid":generator_grid,"relief":generator_relief,"scale":generator_scale,"detail":generator_detail}
+    var result := generation.start(generation_source,options,generator_water,document.next_revision())
+    if result!=OK:
+        generator_message = "Could not start generation: "+error_string(result)
+        return
+    generator_busy = true
+    generation_closing = false
+    generator_progress = 0
+    generator_message = "Generating…"
+    set_process(true)
+
+func poll_generation() -> void:
+    var progress := generation.progress()
+    generator_progress = 100.0*float(progress.completed_rows)/maxi(1,progress.total_rows)
+    if not generator_message.begins_with("Cancelling"):
+        generator_message = "%s · %d / %d rows" % [progress.stage,progress.completed_rows,progress.total_rows]
+    var result := generation.poll()
+    if result.is_empty():
+        return
+    generator_busy = false
+    set_process(importing)
+    if result.has("cancelled"):
+        generator_message = "Cancelled. Authored document unchanged."
+        generator_open = not generation_closing
+        clear_generation()
+        return
+    if result.has("error"):
+        generator_message = result.error
+        clear_generation()
+        return
+    if document.snapshot()!=generation_source:
+        generator_message = "Document changed while generating. Preview discarded."
+        clear_generation()
+        return
+    var mounting := Time.get_ticks_usec()
+    result.prepared["bindings"] = generation_original.bindings
+    if scene.install_prepared_composition(result.candidate,result.prepared)!=OK:
+        generator_message = scene.composition_error
+        restore_generation()
+        clear_generation()
+        return
+    generation_result = result
+    generator_ready = true
+    set_mode("Lit")
+    refresh_bounds()
+    select_terrain()
+    if result.candidate.scene.objects[0].geometry.columns!=generation_source.scene.objects[0].geometry.columns or generator_size!=generation_source.scene.objects[0].geometry.columns*generation_source.scene.objects[0].geometry.patchSize:
+        frame_world()
+    generation_result["mount_usec"] = Time.get_ticks_usec()-mounting
+    var bounds: PackedFloat64Array = result.bounds
+    generator_message = "PREVIEW · %.0f ms · %d patches · %.0f × %.0f · heights %.2f…%.2f · C1 PASS (C0 %s / C1 %s)" % [result.duration_usec/1000.0,generator_grid*generator_grid,bounds[3]-bounds[0],bounds[5]-bounds[2],bounds[1],bounds[4],str(result.continuity.c0),str(result.continuity.c1)]
+
+func confirm_generation() -> void:
+    if generator_ready:
+        generation_confirmation.popup_centered()
+
+func commit_generation() -> void:
+    if not generator_ready or document.snapshot()!=generation_source:
+        return
+    var candidate: Dictionary = generation_result.candidate
+    var outcome := document.begin()
+    if outcome==OK:
+        outcome = document.put("objects",candidate.scene.objects[0])
+        if outcome==OK and not candidate.scene.water.is_empty():
+            outcome = document.put("water",candidate.scene.water[0])
+        if outcome==OK:
+            outcome = document.commit()
+        else:
+            document.cancel()
+    if outcome!=OK:
+        generator_message = "Commit failed: "+document.diagnostic
+        return
+    var committed := document.snapshot()
+    if committed.scene.revision!=candidate.scene.revision:
+        restore_generation()
+    else:
+        scene.authored_document = committed
+    clear_generation()
+    generator_open = false
+    generator_message = "Committed. Undo restores the previous authored landscape."
+    status = "Landscape committed"
+
+func cancel_generation() -> void:
+    if generator_busy:
+        generation.cancel()
+        generator_message = "Cancelling…"
+        return
+    if generator_ready:
+        restore_generation()
+    clear_generation()
+    generator_message = "Cancelled. Authored document unchanged."
+
+func restore_generation() -> void:
+    scene.install_prepared_composition(generation_source,generation_original)
+    (scene.get_node("Prop") as Node3D).visible = generation_prop
+    set_mode(generation_mode)
+    refresh_bounds()
+    select_terrain()
+    nav.recall(-1)
+    nav.camera.transform = generation_camera
+    nav.camera.near = generation_near
+    nav.camera.far = generation_far
+
+func clear_generation() -> void:
+    generator_ready = false
+    generation_source = {}
+    generation_original = {}
+    generation_result = {}
+    nav.bookmarks.erase(-1)
+
+func _exit_tree() -> void:
+    generation.shutdown()

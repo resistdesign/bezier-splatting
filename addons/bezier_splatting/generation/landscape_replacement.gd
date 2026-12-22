@@ -30,6 +30,8 @@ static func prepare(document: Dictionary, scene_id: String, revision: int, objec
 		replacement.materialId = previous.materialId
 		if previous.has("terrainMaterial"):
 			replacement["terrainMaterial"] = previous.terrainMaterial.duplicate(true)
+		if previous.has("continuity"):
+			replacement["continuity"] = previous.continuity
 		# Same topology retains authored patch IDs, including imported/custom IDs.
 		if previous.columns == replacement.columns and previous.rows == replacement.rows:
 			for index in replacement.patches.size():
