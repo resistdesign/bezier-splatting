@@ -23,7 +23,8 @@
     "addon:check": "node tools/addon-check.ts",
     "terrain:check": "node tools/terrain-check.ts",
     "lod:check": "node tools/lod-check.ts",
-    "physics:check": "node tools/physics-check.ts"
+    "physics:check": "node tools/physics-check.ts",
+    "runtime:check": "node tools/runtime-check.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

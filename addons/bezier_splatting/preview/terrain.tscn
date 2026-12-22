@@ -1,6 +1,7 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://addons/bezier_splatting/preview/terrain.gd" id="1"]
+[ext_resource type="Script" path="res://addons/bezier_splatting/runtime/terrain_node.gd" id="2"]
 
 [sub_resource type="Environment" id="Environment"]
 background_mode = 1
@@ -21,6 +22,7 @@ size = Vector3(1.4, 1.0, 1.4)
 script = ExtResource("1")
 
 [node name="Patches" type="Node3D" parent="."]
+script = ExtResource("2")
 
 [node name="Camera" type="Camera3D" parent="."]
 position = Vector3(18, 20, 22)

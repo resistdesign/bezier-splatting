@@ -1,3 +1,4 @@
+class_name BezierTerrainImport
 extends RefCounted
 ## A bounded, owner-polled import. The worker only reads and transforms private data.
 
@@ -9,6 +10,13 @@ class Result:
 	var code: String
 	var path: String
 	var message: String
+
+	static func failure(failure_code: String, property_path: String, detail: String) -> Result:
+		var result := Result.new()
+		result.code = failure_code
+		result.path = property_path
+		result.message = detail
+		return result
 
 	func ok() -> bool:
 		return asset != null
@@ -49,22 +57,31 @@ static func read_file(path: String, object_id: String = "") -> Result:
 	return _materialize(_read_payload(path, object_id))
 
 
+## Validate an in-memory portable or legacy document and detach its authored data.
+static func from_data(data: Dictionary, object_id: String = "") -> Result:
+	var codec := Contract.new()
+	return _materialize(_pack_payload(codec.validate(data), object_id, codec).duplicate(true))
+
+
 static func _materialize(payload: Dictionary) -> Result:
-	var result := Result.new()
 	if payload.has("code"):
-		result.code = payload.code
-		result.path = payload.path
-		result.message = payload.message
-	else:
-		result.asset = Asset.new()
-		result.asset._storage = payload
-		result.asset.resource_name = payload.context.objectName
+		return Result.failure(payload.code, payload.path, payload.message)
+	var result := Result.new()
+	result.asset = Asset.new()
+	result.asset._storage = payload
+	result.asset.resource_name = payload.context.objectName
 	return result
 
 
 static func _read_payload(path: String, object_id: String) -> Dictionary:
 	var codec := Contract.new()
-	var parsed := codec.read_file(path)
+	var payload := _pack_payload(codec.read_file(path), object_id, codec)
+	if not payload.has("code") and path.begins_with("res://"):
+		payload.context["sourceDirectory"] = path.get_base_dir()
+	return payload
+
+
+static func _pack_payload(parsed: Contract.Result, object_id: String, codec: Contract) -> Dictionary:
 	if not parsed.ok():
 		return _failure(parsed.code, parsed.path, parsed.message)
 	var source_format: String = parsed.data.format
@@ -83,10 +100,7 @@ static func _read_payload(path: String, object_id: String) -> Dictionary:
 		return _failure("unsupported_geometry", "/scene/objects", "No matching scalar heightfield. Check the object ID.")
 	if found.size() > 1:
 		return _failure("selection", "/scene/objects", "Multiple heightfields. Choose a terrain object ID.")
-	var payload := _pack(scene, found[0], source_format, legacy)
-	if path.begins_with("res://"):
-		payload.context["sourceDirectory"] = path.get_base_dir()
-	return payload
+	return _pack(scene, found[0], source_format, legacy)
 
 
 static func _failure(code: String, path: String, message: String) -> Dictionary:
