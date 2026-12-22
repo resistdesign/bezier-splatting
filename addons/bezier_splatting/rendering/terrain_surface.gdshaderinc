@@ -19,6 +19,10 @@ uniform bool coverage_view = false;
 uniform vec4 terrain_color : source_color = vec4(0.35, 0.48, 0.24, 1.0);
 uniform float roughness = 0.95;
 uniform float metallic = 0.0;
+#ifdef TERRAIN_REFLECTION
+uniform vec4 reflection_clip_plane;
+varying float reflection_plane_distance;
+#endif
 
 varying vec2 chart_uv;
 varying float carrier_height;
@@ -70,6 +74,9 @@ void vertex() {
 		vec3 position = tangent ? terrain_carrier(coefficients, center, uv, width) : vec3(uv.x * width, jet.x, uv.y * width);
 	#endif
 	VERTEX = position;
+	#ifdef TERRAIN_REFLECTION
+		reflection_plane_distance = dot(MODEL_MATRIX * vec4(position, 1.0), reflection_clip_plane);
+	#endif
 	chart_normal = terrain_normal(jet, width);
 	NORMAL = normalize(chart_normal);
 	chart_normal_matrix = mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX;
@@ -78,6 +85,11 @@ void vertex() {
 }
 
 void fragment() {
+	#ifdef TERRAIN_REFLECTION
+		if (reflection_plane_distance < 0.0) {
+			discard;
+		}
+	#endif
 	mat4 coefficients = heights;
 	vec2 patch_offset = material_patch_offset;
 	ivec4 seam_edges = edge_density;

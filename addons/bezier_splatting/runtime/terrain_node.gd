@@ -324,6 +324,16 @@ var _flat_color: Color
 var _flat_roughness: float
 var _flat_metallic: float
 var _material_source: Array = []
+var _reflection_plane := Vector4.ZERO
+
+## Used by the fixed-density mirror view of this snapshot.
+func set_reflection_clip(plane: Vector4) -> void:
+	var changed_variant := (_reflection_plane == Vector4.ZERO) != (plane == Vector4.ZERO)
+	_reflection_plane = plane
+	if changed_variant:
+		_schedule_rebuild()
+	elif _batches is Batches and plane != Vector4.ZERO:
+		_batches.reflection_clip(plane)
 
 @export var terrain_material: BezierTerrainMaterial:
 	set(value):
@@ -516,7 +526,8 @@ func _rebuild() -> void:
 		ok = batch.configure(evaluator,origin,step,dimensions,color,roughness,metallic)
 	else:
 		batch = Batches.new()
-		ok = batch.configure(evaluator,origin,step,dimensions,density,color,roughness,metallic,reference_triangles)
+		ok = batch.configure(evaluator,origin,step,dimensions,density,color,roughness,metallic,
+			reference_triangles,_reflection_plane != Vector4.ZERO)
 	if not ok:
 		batch.free()
 		return
@@ -528,6 +539,8 @@ func _rebuild() -> void:
 	_flat_metallic = metallic
 	_material_source = source
 	_bind_surface_material()
+	if batch is Batches and _reflection_plane != Vector4.ZERO:
+		batch.reflection_clip(_reflection_plane)
 	_update_lod_options()
 	_update_diagnostics()
 	_update_scene_options()

@@ -9,6 +9,11 @@ uniform vec4 reflection_fallback : source_color = vec4(0.59, 0.75, 0.79, 1.0);
 uniform vec3 absorption = vec3(0.20, 0.07, 0.045);
 uniform float refraction_amount = 1.0;
 uniform bool tint_enabled = true;
+uniform sampler2D planar_reflection : source_color, filter_linear, repeat_disable;
+uniform bool reflection_available = false;
+uniform mat4 reflection_from_world;
+uniform mat4 water_to_world;
+uniform float reflection_distortion = 1.0;
 
 vec3 reconstruct_view(vec2 uv, float raw_depth, mat4 inverse_projection) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -93,7 +98,18 @@ void fragment() {
 			vec3 transmission = tint_enabled && !from_below ? exp(-path * absorption) * 0.94 : vec3(1.0);
 			transmitted = mix(water_color.rgb, lit, transmission);
 		}
-		ALBEDO = mix(transmitted, reflection_fallback.rgb, fresnel);
+		vec3 reflected = reflection_fallback.rgb;
+		if (reflection_available && !from_below) {
+			vec4 projected = reflection_from_world * water_to_world * vec4(point.x, water_level, point.y, 1.0);
+			if (projected.w > 0.00001) {
+				vec2 uv = projected.xy / projected.w * vec2(0.5, -0.5) + 0.5;
+				uv += normal.xy * vec2(1.0, -1.0) * (0.008 * reflection_distortion);
+				vec2 edge = min(uv, 1.0 - uv);
+				float coverage = smoothstep(0.0, 0.02, min(edge.x, edge.y));
+				reflected = mix(reflected, texture(planar_reflection, uv).rgb, coverage);
+			}
+		}
+		ALBEDO = mix(transmitted, reflected, fresnel);
 	}
 	// Write composed color exactly once at the surviving surface, with no
 	// blending of the already sampled opaque color and no shader depth writes.

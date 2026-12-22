@@ -3,6 +3,7 @@ extends Node3D
 const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const ShaderSource = preload("res://addons/bezier_splatting/rendering/terrain_surface.gdshader")
+const ReflectionShader = preload("res://addons/bezier_splatting/rendering/terrain_reflection.gdshader")
 const NativeScene = preload("res://addons/bezier_splatting/rendering/native_scene.gd")
 const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain_material_binding.gd")
 
@@ -15,7 +16,8 @@ var _layered_surface: bool
 
 
 func configure(grid: Grid, origin: Vector2, step: float, dimensions: Vector2i, density: int,
-		color: Color, roughness: float = 0.95, metallic: float = 0.0, triangles: bool = false) -> bool:
+		color: Color, roughness: float = 0.95, metallic: float = 0.0, triangles: bool = false,
+		reflected: bool = false) -> bool:
 	var density_limit := 128 if triangles else 64
 	if (grid == null or density < 1 or density > density_limit or dimensions.x <= 0 or dimensions.y <= 0
 			or dimensions.x * dimensions.y * density * density > MAX_CELLS):
@@ -29,7 +31,7 @@ func configure(grid: Grid, origin: Vector2, step: float, dimensions: Vector2i, d
 			if patch == null:
 				return false
 			var material := ShaderMaterial.new()
-			material.shader = ShaderSource
+			material.shader = ReflectionShader if reflected else ShaderSource
 			var h := patch.controls()
 			var rows: Array[Vector4] = []
 			for j in 4:
@@ -96,6 +98,10 @@ func scene_options(layers: int, cast_shadows: bool) -> void:
 	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for instance: GeometryInstance3D in get_children():
 		NativeScene.apply_geometry(instance, layers, mode)
+
+func reflection_clip(plane: Vector4) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter("reflection_clip_plane", plane)
 
 func material_options(binding: MaterialBinding) -> void:
 	if _layered_surface or binding.enabled():

@@ -1,0 +1,114 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"backend": "mobile",
+	"cached": {
+		"cached_submissions": 0,
+		"fps": 60.0189434790356,
+		"frame_ms": {
+			"p50": 16.78,
+			"p95": 21.479
+		},
+		"frames": 32,
+		"mirror": {
+			"cpu_update_usec": 359,
+			"draw_calls": 18,
+			"omitted_meshes": 1,
+			"primitives": 8216,
+			"resolution": [
+				364,
+				234
+			],
+			"status": "cached",
+			"updates": 16,
+			"viewport_cpu_ms": 0.0,
+			"viewport_gpu_ms": 0.0
+		},
+		"mirror_cpu_ms": null,
+		"mirror_gpu_ms": null,
+		"refreshes": 0,
+		"video_bytes": 23218096.0
+	},
+	"clip_restore_error": 0,
+	"distortion_pixels": 3356,
+	"failures": [],
+	"fallback_difference": 26016,
+	"graphical": true,
+	"leak_control": {
+		"blue": 27,
+		"green": 172,
+		"red": 147
+	},
+	"live": {
+		"cached_submissions": -1,
+		"fps": 60.0197314867263,
+		"frame_ms": {
+			"p50": 16.687,
+			"p95": 20.819
+		},
+		"frames": 32,
+		"mirror": {
+			"cpu_update_usec": 445,
+			"draw_calls": 18,
+			"omitted_meshes": 1,
+			"primitives": 8216,
+			"resolution": [
+				364,
+				234
+			],
+			"status": "live",
+			"updates": 60,
+			"viewport_cpu_ms": 0.171000003814697,
+			"viewport_gpu_ms": 1.17799997329712
+		},
+		"mirror_cpu_ms": {
+			"p50": 0.123999997973442,
+			"p95": 0.204999998211861
+		},
+		"mirror_gpu_ms": {
+			"p50": 1.00100004673004,
+			"p95": 1.11000001430511
+		},
+		"refreshes": 32,
+		"video_bytes": 23218096.0
+	},
+	"markers": {
+		"blue": 27,
+		"green": 172,
+		"red": 0
+	},
+	"moving": {
+		"cached_submissions": -1,
+		"fps": 60.0174800910765,
+		"frame_ms": {
+			"p50": 16.751,
+			"p95": 19.645
+		},
+		"frames": 32,
+		"mirror": {
+			"cpu_update_usec": 513,
+			"draw_calls": 18,
+			"omitted_meshes": 1,
+			"primitives": 8216,
+			"resolution": [
+				364,
+				234
+			],
+			"status": "refreshed",
+			"updates": 91,
+			"viewport_cpu_ms": 0.349000006914139,
+			"viewport_gpu_ms": 1.28400003910065
+		},
+		"mirror_cpu_ms": {
+			"p50": 0.34400001168251,
+			"p95": 0.377000004053116
+		},
+		"mirror_gpu_ms": {
+			"p50": 1.26400005817413,
+			"p95": 1.41299998760223
+		},
+		"refreshes": 31,
+		"video_bytes": 23218096.0
+	},
+	"packaged": false,
+	"terrain_clip_pixels": 8916
+}

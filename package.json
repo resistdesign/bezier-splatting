@@ -26,7 +26,8 @@
     "physics:check": "node tools/physics-check.ts",
     "runtime:check": "node tools/runtime-check.ts",
     "water:check": "node tools/water-check.ts",
-    "water:optics-check": "node tools/water-optics-check.ts"
+    "water:optics-check": "node tools/water-optics-check.ts",
+    "water:reflection-check": "node tools/water-reflection-check.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
