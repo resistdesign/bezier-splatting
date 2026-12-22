@@ -4,6 +4,9 @@ const Scene = preload("res://addons/bezier_splatting/preview/terrain.tscn")
 const Preview = preload("res://addons/bezier_splatting/preview/terrain.gd")
 const Reference = preload("res://addons/bezier_splatting/preview/world_explorer.gd")
 const ShoreDepth = preload("res://shore_depth.gdshader")
+const Job = preload("res://addons/bezier_splatting/generation/landscape_job.gd")
+const Codec = preload("res://addons/bezier_splatting/contract/asset_contract.gd")
+var generated: bool
 var report: Dictionary = {}
 var folder: String
 var fixtures: String
@@ -22,8 +25,11 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	fixtures = args[0]
 	folder = args[1]
+	generated = args.size()>2 and args[2]=="generated"
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes.json"))
 	report = {"adapter":RenderingServer.get_video_adapter_name(),"backend":RenderingServer.get_current_rendering_method(),"scenes":{}}
+	if generated:
+		report["geometry"] = "world-explorer version 1"
 	for settings: Dictionary in manifest.scenes:
 		if settings.name == "steep-seams":
 			continue
@@ -52,6 +58,16 @@ func _fixture(settings: Dictionary) -> void:
 	sun = scene.get_node("Sun") as DirectionalLight3D
 	var asset := BezierTerrainImport.read_file(fixtures.path_join(settings.name+".json"))
 	assert(asset.ok(),asset.diagnostic())
+	if generated:
+		var codec := Codec.new()
+		var source := codec.read_file(fixtures.path_join(settings.name+".json"))
+		var document := codec.from_legacy(source.data)
+		assert(document.ok(),document.message)
+		var job := Job.new(Job.VERSION,settings.terrain,document.data.scene.objects[0].geometry.materialId)
+		assert(job.advance(200)==Job.Status.COMPLETE,job.error_message())
+		document.data.scene.objects[0].geometry = job.geometry()
+		asset = BezierTerrainImport.from_data(document.data)
+		assert(asset.ok(),asset.diagnostic())
 	assert(scene.terrain.install_terrain(asset.asset)==OK)
 	var radius: float = settings.terrain.size*0.5
 	water.extent = Rect2(-radius,-radius,2*radius,2*radius)

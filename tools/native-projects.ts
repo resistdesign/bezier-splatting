@@ -88,7 +88,10 @@ async function stage(engine: string, project: string, sdk?: string): Promise<voi
   }
   importProject('import.log');
   if (sdk) {
-    run(engine, [...shell, '--script', 'res://workbench/smoke.gd'], join(project, 'workbench-smoke.log'));
+    const workbenchProof = join(project, 'workbench-proof');
+    mkdirSync(workbenchProof);
+    run(engine, [...shell, '--script', 'res://workbench/smoke.gd', '--', '--output', workbenchProof],
+      join(project, 'workbench-smoke.log'));
     const proof = run(engine, [...shell, '--script', 'res://document/check.gd', '--quit-after', '1200', '--',
       join(project, 'document-proof'), join(root, 'docs/asset-format/samples/courtyard.document.json')],
     join(project, 'document-check.log'));

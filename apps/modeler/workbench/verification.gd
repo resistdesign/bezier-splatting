@@ -2,6 +2,7 @@ extends Node
 ## Real viewport/controller acceptance harness. Only entered by the explicit proof switch.
 const Terrain = preload("res://addons/bezier_splatting/preview/terrain.gd")
 const Navigation = preload("res://workbench/camera_navigation.gd")
+const Document = preload("res://document/document.gd")
 const Reference = preload("res://addons/bezier_splatting/preview/terrain.tscn")
 var failures: Array[String] = []
 var graphical: bool
@@ -234,12 +235,143 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 		_check(not projector.concentration and not host.get("document_dirty"),"workbench reopen restores effect assignment")
 		if graphical:
 			_capture(window,"document-reopened")
+	await _generator(host,scene,view,window)
 	report.failures = failures
 	if not output.is_empty():
 		var file := FileAccess.open(output.path_join("report.json"),FileAccess.WRITE)
 		file.store_string(JSON.stringify(report,"\t"))
 	print("PASS Gogo/GGX workbench, native terrain and preview toggle" if failures.is_empty() else "FAIL workbench")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _generator(host: Control, scene: Terrain, view: SubViewport, window: Window) -> void:
+	var doc := host.get("document") as Document
+	var initial: Dictionary = doc.snapshot()
+	var original_asset := scene.terrain.asset
+	_press(host,"Generator")
+	await _frames(2)
+	var water_control := host.find_child("GenWater",true,false) as SpinBox
+	_check(water_control!=null,"generator controls are mounted")
+	water_control.value = 0.30
+	_press(host,"GenPreview")
+	var frames := await _generation_finished(host)
+	_check(host.get("generator_ready") and doc.snapshot()==initial and is_equal_approx(scene.water.level,0.30),
+		"detached original preview changes water only in the viewport")
+	var original_preview: Dictionary = host.get("generation_result")
+	report.generator_original = {"frames_while_generating":frames,"metrics":original_preview.get("metrics",{}),
+		"duration_usec":original_preview.get("duration_usec",0),"mount_usec":original_preview.get("mount_usec",0),
+		"continuity":original_preview.get("continuity",{})}
+	if graphical:
+		await _frames()
+		_capture(window,"generator-original-preview")
+	_press(host,"GenCancel")
+	await _frames(2)
+	_check(scene.terrain.asset==original_asset and doc.snapshot()==initial and is_equal_approx(scene.water.level,initial.scene.water[0].level),
+		"cancel restores authored terrain and water exactly")
+	_press(host,"GenPreview")
+	await _generation_finished(host)
+	_check(host.get("generator_ready"),"original reproducible preview is available")
+	var repeated: Dictionary = host.get("generation_result")
+	_check(repeated.candidate.scene.objects[0].geometry==original_preview.candidate.scene.objects[0].geometry,
+		"same generator settings reproduce exact geometry")
+	_press(host,"GenCommit")
+	var confirmation := host.get("generation_confirmation") as ConfirmationDialog
+	_check(doc.snapshot()==initial,"replacement requires confirmation")
+	confirmation.confirmed.emit()
+	confirmation.hide()
+	await _frames()
+	var committed: Dictionary = doc.snapshot()
+	_check(committed.scene.objects[0].geometry.generator.version=="1" and committed.scene.objects[0].geometry.generator.parameters.preset=="original",
+		"confirmed original commits versioned geometry")
+	_check(committed.scene.materials==initial.scene.materials and committed.scene.effects==initial.scene.effects
+		and is_equal_approx(committed.scene.water[0].level,0.30),"commit preserves independent resources and publishes requested water level")
+	_press(host,"Undo")
+	await _frames()
+	_check(doc.snapshot()==initial and is_equal_approx(scene.water.level,initial.scene.water[0].level)
+		and scene.terrain.asset.metadata().materialId==initial.scene.objects[0].geometry.materialId,
+		"undo restores complete authored landscape, material and water")
+	_press(host,"Redo")
+	await _frames()
+	_check(doc.snapshot()==committed,"redo restores exact generated landscape")
+	_press(host,"Generator")
+	await _frames(2)
+	_press(host,"GenPreset")
+	_press(host,"GenGrid")
+	_press(host,"GenSize")
+	await _frames(2)
+	var seed_control := host.find_child("GenSeed",true,false) as SpinBox
+	_press(host,"GenRandom")
+	await _frames(1)
+	_check(host.get("generator_seed")>=0 and host.get("generator_seed")<=4294967295,"randomize produces a uint32 seed")
+	seed_control.value = 250887375
+	_press(host,"GenPreview")
+	await _generation_finished(host)
+	_check(host.get("generator_ready") and scene.terrain.asset.patch_count()==144 and doc.snapshot()==committed,
+		"seeded 48-unit lake preview is detached")
+	var lake: Dictionary = host.get("generation_result")
+	report.generator_lake = {"metrics":lake.get("metrics",{}),"duration_usec":lake.get("duration_usec",0),
+		"mount_usec":lake.get("mount_usec",0),"continuity":lake.get("continuity",{})}
+	if graphical:
+		await _frames()
+		_capture(window,"generator-lake-preview")
+	_press(host,"GenCommit")
+	confirmation.confirmed.emit()
+	confirmation.hide()
+	await _frames()
+	var lake_document: Dictionary = doc.snapshot()
+	_check(lake_document.scene.objects[0].geometry.patchSize==4 and lake_document.scene.objects[0].geometry.columns==12
+		and lake_document.scene.objects[0].geometry.generator.parameters.seed==250887375,"lake commit preserves exact size, seed and grid")
+	_press(host,"Generator")
+	await _frames(2)
+	for i in 3:
+		_press(host,"GenSize")
+	for i in 4:
+		_press(host,"GenGrid")
+	await _frames(1)
+	_check(host.get("generator_size")==384 and host.get("generator_grid")==96,"large supported settings reachable")
+	_press(host,"GenPreview")
+	await _frames(1)
+	_press(host,"GenCancel")
+	await _generation_finished(host)
+	_check(not host.get("generator_ready") and doc.snapshot()==lake_document,"cancel during large generation leaves authored scene intact")
+	_press(host,"GenPreview")
+	var large_frames := await _generation_finished(host)
+	_check(host.get("generator_ready") and scene.terrain.asset.patch_count()==9216 and large_frames>1,
+		"large preview finishes while processing multiple UI frames")
+	var large: Dictionary = host.get("generation_result")
+	report.generator_large = {"frames_while_generating":large_frames,"metrics":large.get("metrics",{}),
+		"duration_usec":large.get("duration_usec",0),"mount_usec":large.get("mount_usec",0),"continuity":large.get("continuity",{})}
+	if graphical:
+		await _frames()
+		_capture(window,"generator-large-preview")
+		report.generator_large["render"] = BezierQualityProfile.diagnostics(scene.terrain,scene.water,scene.projector)
+		report.generator_large["host_fps"] = Engine.get_frames_per_second()
+	_press(host,"GenCancel")
+	_press(host,"Generator")
+	await _frames()
+	_check(not host.get("generator_open") and scene.terrain.asset.patch_count()==144 and doc.snapshot()==lake_document,
+		"large cancel restores previous lake asset")
+	if not output.is_empty():
+		var path := output.path_join("generated-lake.document.json")
+		host.set("file_action","save")
+		host.call("save_selected",path)
+		host.set("file_action","export")
+		host.call("save_selected",output.path_join("generated-lake.runtime.json"))
+		host.call("open_file",path)
+		await _import_finished(host)
+		var reopened := host.get("document") as Document
+		_check(reopened.snapshot()==lake_document and not reopened.dirty(),"generated lake saves, exports and reopens exactly")
+		if graphical:
+			_capture(window,"generator-lake-reopened")
+	_check(view.get_instance_id()==(host.get("viewport") as SubViewport).get_instance_id(),"generator retains native viewport")
+
+func _generation_finished(host: Control) -> int:
+	var start := Time.get_ticks_msec()
+	var frames := 0
+	while host.get("generator_busy") and Time.get_ticks_msec()-start<90000:
+		await _frames(1)
+		frames+=1
+	_check(not host.get("generator_busy"),"generation worker completed")
+	return frames
 
 func _benchmark(view: SubViewport, scene: Terrain, nav: Navigation, moving: bool) -> Dictionary:
 	var rid := view.get_viewport_rid()

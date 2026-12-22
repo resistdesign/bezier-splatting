@@ -1,0 +1,66 @@
+{
+  "original-basin-lit.png": {
+    "mae": 10.979127,
+    "limit": 14
+  },
+  "original-basin-lit-next.png": {
+    "mae": 10.976016,
+    "limit": 14
+  },
+  "original-basin-bed.png": {
+    "mae": 11.6149185,
+    "limit": 16
+  },
+  "original-basin-close.png": {
+    "mae": 28.204275,
+    "limit": 32
+  },
+  "original-basin-close-next.png": {
+    "mae": 27.88119,
+    "limit": 32
+  },
+  "original-basin-geometry.png": {
+    "mae": 17.612977500000003,
+    "limit": 24
+  },
+  "original-basin-flat.png": {
+    "mae": 28.954485,
+    "limit": 35
+  },
+  "original-basin-no-optics.png": {
+    "mae": 26.81835,
+    "limit": 32
+  },
+  "seeded-lake-lit.png": {
+    "mae": 12.0840675,
+    "limit": 14
+  },
+  "seeded-lake-lit-next.png": {
+    "mae": 12.080931,
+    "limit": 14
+  },
+  "seeded-lake-bed.png": {
+    "mae": 12.571755,
+    "limit": 16
+  },
+  "seeded-lake-close.png": {
+    "mae": 23.221345499999998,
+    "limit": 32
+  },
+  "seeded-lake-close-next.png": {
+    "mae": 23.569751999999998,
+    "limit": 32
+  },
+  "seeded-lake-geometry.png": {
+    "mae": 16.204332,
+    "limit": 24
+  },
+  "seeded-lake-flat.png": {
+    "mae": 25.325885999999997,
+    "limit": 35
+  },
+  "seeded-lake-no-optics.png": {
+    "mae": 23.4823125,
+    "limit": 32
+  }
+}

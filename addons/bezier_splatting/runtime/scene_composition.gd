@@ -73,6 +73,29 @@ static func dependency_path(directory: String, relative: String) -> String:
 
 ## Validate the adapter's supported subset before modifying any live nodes.
 static func prepare(data: Dictionary, directory: String) -> Dictionary:
+	var prepared := prepare_data(data)
+	if prepared.has("error"):
+		return prepared
+	var bindings: Dictionary[String,Texture2D] = {}
+	for dependency: Dictionary in prepared.scene.dependencies:
+		if dependency.kind!="texture":
+			continue
+		var filename := dependency_path(directory,dependency.path)
+		if filename.is_empty():
+			return {"error":"Missing or unsafe texture: "+dependency.path}
+		var image: Image
+		if filename.begins_with("res://") and ResourceLoader.exists(filename,"Texture2D"):
+			image = (ResourceLoader.load(filename,"Texture2D") as Texture2D).get_image()
+		else:
+			image = Image.load_from_file(filename)
+		if image == null or image.is_empty() or image.get_width()>1024 or image.get_height()>1024:
+			return {"error":"Missing or unsupported texture: "+dependency.path}
+		bindings[dependency.id] = ImageTexture.create_from_image(image)
+	prepared["bindings"] = bindings
+	return prepared
+
+## Detached CPU preparation, safe for a private worker. Texture handles belong to the caller.
+static func prepare_data(data: Dictionary) -> Dictionary:
 	var checked := Codec.new().validate(data)
 	if not checked.ok() or data.format=="bezier-terrain-v1":
 		return {"error":"Invalid portable scene"}
@@ -104,22 +127,7 @@ static func prepare(data: Dictionary, directory: String) -> Dictionary:
 		var transform := imported.asset.geometry_to_local(instance.id)
 		if effect.get("projectedLight",false) and (not transform.basis.is_conformal() or transform.basis.determinant()<=1e-9):
 			return {"error":"Projected sunlight requires a positive conformal terrain placement."}
-	var bindings: Dictionary[String,Texture2D] = {}
-	for dependency: Dictionary in scene.dependencies:
-		if dependency.kind!="texture":
-			continue
-		var filename := dependency_path(directory,dependency.path)
-		if filename.is_empty():
-			return {"error":"Missing or unsafe texture: "+dependency.path}
-		var image: Image
-		if filename.begins_with("res://") and ResourceLoader.exists(filename,"Texture2D"):
-			image = (ResourceLoader.load(filename,"Texture2D") as Texture2D).get_image()
-		else:
-			image = Image.load_from_file(filename)
-		if image == null or image.is_empty() or image.get_width()>1024 or image.get_height()>1024:
-			return {"error":"Missing or unsupported texture: "+dependency.path}
-		bindings[dependency.id] = ImageTexture.create_from_image(image)
-	return {"asset":imported.asset,"material":material,"bindings":bindings,"scene":scene}
+	return {"asset":imported.asset,"material":material,"scene":scene}
 
 static func apply(prepared: Dictionary, terrain: BezierTerrain3D, water: BezierWater3D,
 		projector: BezierProjectedLight3D, environment: Environment) -> Error:

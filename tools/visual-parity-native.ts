@@ -4,9 +4,10 @@ import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import pins from '../spikes/native-rendering/toolchain.json' with {type: 'json'};
 
-const [binary, input, output, renderer = 'gl_compatibility'] = process.argv.slice(2);
-assert(binary && input && output && ['gl_compatibility', 'forward_plus', 'mobile'].includes(renderer),
-  'Usage: visual-parity-native GODOT FIXTURES NEW_OUTPUT [RENDERER]');
+const [binary, input, output, renderer = 'gl_compatibility', geometry] = process.argv.slice(2);
+assert(binary && input && output && ['gl_compatibility', 'forward_plus', 'mobile'].includes(renderer) &&
+  (!geometry || geometry === 'generated'),
+  'Usage: visual-parity-native GODOT FIXTURES NEW_OUTPUT [RENDERER [generated]]');
 const engine = resolve(binary);
 const fixtures = resolve(input);
 const destination = resolve(output);
@@ -38,7 +39,7 @@ function run(name: string, args: string[]): void {
 run('import', ['--headless', '--import', '--quit']);
 run('render', ['--audio-driver', 'Dummy', '--rendering-method', renderer,
   '--rendering-driver', renderer === 'gl_compatibility' ? 'opengl3' : 'vulkan',
-  '--', fixtures, captures]);
+  '--', fixtures, captures, ...(geometry ? [geometry] : [])]);
 const report = JSON.parse(readFileSync(join(captures, 'report.json'), 'utf8'));
 assert.equal(report.backend, renderer);
 assert.deepEqual(report.failures, []);

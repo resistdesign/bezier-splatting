@@ -6,6 +6,8 @@ The workbench opens on **Original basin** with animated water and projected sunl
 
 The toolbar displays host-rendered FPS and mean frame time over roughly 400 ms. **Preview** pauses/resumes scene rendering and the readout. Use the paired actual browser and native captures for changes to terrain, water, lighting or camera coverage. [World Explorer regression guide and signed launch commands](../visual-parity/README.md).
 
+**Generator** opens the deterministic landscape controls. Regenerate a detached preview, then confirm replacement to publish one document revision. Cancel restores the previous authored terrain and water. [Generator workflow and verification](../landscape/authoring/README.md).
+
 The left panel lists the active document and scene participants. Click terrain in the viewport to inspect the stable patch ID, UV, world position and control-height range. Inspector text is selectable. **Lit**, **Patch edges**, **Sunlight** and **Triangles** switch the shared addon path. **Sunlight** inspects the built-in bed with water hidden. **Triangles** uses the addon's indexed comparison at fixed density. On a small window the **Scene / Inspector** control switches the side panel while the viewport stays mounted. The viewport resizes at device-pixel density up to 3,072 pixels per axis. The zoom preference changes interface size independently from camera zoom.
 
 ## Input bindings

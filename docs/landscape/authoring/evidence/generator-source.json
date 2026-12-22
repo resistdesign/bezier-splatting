@@ -1,0 +1,193 @@
+{
+  "digests": {
+    "hills": "6b2118ebbaeb61a1ddddff5c445de26f1c7f9ebf72a326ea3e4742077189653f",
+    "island-cells": "75b98209fc83af9cadf49a2e4470935467c462a5a019232c55ea6938a4c0541e",
+    "islands": "ced06c89bdf723cd6f307f10ea67e34753979271a7a9bf39d3cfabfb551f24e2",
+    "large-world": "b58787670a474accad83cbf033b124d50c19a302c8c3a38edb4190a8e4984eda",
+    "original-basin": "b1c75dfc20fc1502d421c0fb69c1727068d57234aaddda1929a9f9b71d486717",
+    "river": "0c317a409b96fc27f6ba4771ad4b54c5884814c9c57ec729d37d36facfd4d75b",
+    "seeded-lake": "dcf130a6482c164f4be946285cb1104c08f38504a2de69f7e7d2587f126c1f52",
+    "steep-seams": "782beb1b23eb8371f3065a62b0ed0cf18e37cad3c70390df6c2723ddad1a4228"
+  },
+  "failures": [],
+  "hills": {
+    "allocator_delta_with_preview_bytes": 82860,
+    "coefficient_max_error": 2.3815571026375437e-7,
+    "generation": {
+      "active_usec": 2648,
+      "completed_rows": 15,
+      "peak_numeric_bytes": 5256,
+      "retained_numeric_bytes": 4608,
+      "total_rows": 15
+    },
+    "probe_max_error": 0,
+    "probes": 0,
+    "seams": {
+      "c0": 0,
+      "c1": 6.661338147750939e-16,
+      "edges": 60
+    }
+  },
+  "island-cells": {
+    "allocator_delta_with_preview_bytes": 316740,
+    "coefficient_max_error": 1.1855429971063813e-7,
+    "generation": {
+      "active_usec": 10283,
+      "completed_rows": 27,
+      "peak_numeric_bytes": 20232,
+      "retained_numeric_bytes": 18432,
+      "total_rows": 27
+    },
+    "probe_max_error": 0,
+    "probes": 0,
+    "seams": {
+      "c0": 0,
+      "c1": 3.3306690738754696e-16,
+      "edges": 264
+    }
+  },
+  "islands": {
+    "allocator_delta_with_preview_bytes": 82860,
+    "coefficient_max_error": 1.1420835122066819e-7,
+    "generation": {
+      "active_usec": 2810,
+      "completed_rows": 15,
+      "peak_numeric_bytes": 5256,
+      "retained_numeric_bytes": 4608,
+      "total_rows": 15
+    },
+    "probe_max_error": 0,
+    "probes": 0,
+    "seams": {
+      "c0": 0,
+      "c1": 3.3306690738754696e-16,
+      "edges": 60
+    }
+  },
+  "large-world": {
+    "allocator_delta_with_preview_bytes": 19908204,
+    "coefficient_max_error": 4.328024445499068e-7,
+    "generation": {
+      "active_usec": 463051,
+      "completed_rows": 195,
+      "peak_numeric_bytes": 1258056,
+      "retained_numeric_bytes": 1179648,
+      "total_rows": 195
+    },
+    "probe_max_error": 2.809161746449018e-7,
+    "probes": 5,
+    "seams": {
+      "c0": 0,
+      "c1": 1.3322676295501878e-15,
+      "edges": 18240
+    }
+  },
+  "large_roundtrip": {
+    "elapsed_usec": 5477426,
+    "encoded_bytes": 3059723
+  },
+  "matrix": {
+    "cases": 30,
+    "edges": 123960,
+    "max_c0": 0,
+    "max_c1": 4.263256414560601e-14,
+    "max_observed_row_usec": 3153
+  },
+  "original-basin": {
+    "allocator_delta_with_preview_bytes": 82860,
+    "coefficient_max_error": 2.150094422503912e-7,
+    "generation": {
+      "active_usec": 1197,
+      "completed_rows": 15,
+      "peak_numeric_bytes": 5256,
+      "retained_numeric_bytes": 4608,
+      "total_rows": 15
+    },
+    "probe_max_error": 5.332432839733059e-8,
+    "probes": 5,
+    "seams": {
+      "c0": 0,
+      "c1": 6.661338147750939e-16,
+      "edges": 60
+    }
+  },
+  "river": {
+    "allocator_delta_with_preview_bytes": 82860,
+    "coefficient_max_error": 2.3673566929005574e-7,
+    "generation": {
+      "active_usec": 2573,
+      "completed_rows": 15,
+      "peak_numeric_bytes": 5256,
+      "retained_numeric_bytes": 4608,
+      "total_rows": 15
+    },
+    "probe_max_error": 0,
+    "probes": 0,
+    "seams": {
+      "c0": 0,
+      "c1": 6.661338147750939e-16,
+      "edges": 60
+    }
+  },
+  "seeded-lake": {
+    "allocator_delta_with_preview_bytes": 316740,
+    "coefficient_max_error": 2.3723031539191197e-7,
+    "generation": {
+      "active_usec": 8750,
+      "completed_rows": 27,
+      "peak_numeric_bytes": 20232,
+      "retained_numeric_bytes": 18432,
+      "total_rows": 27
+    },
+    "probe_max_error": 4.070517176102406e-7,
+    "probes": 5,
+    "seams": {
+      "c0": 0,
+      "c1": 1.3322676295501878e-15,
+      "edges": 264
+    }
+  },
+  "settings": "all seven settings and invalid ranges checked",
+  "steep-seams": {
+    "allocator_delta_with_preview_bytes": 82860,
+    "coefficient_max_error": 4.6456552915685734e-7,
+    "generation": {
+      "active_usec": 2977,
+      "completed_rows": 15,
+      "peak_numeric_bytes": 5256,
+      "retained_numeric_bytes": 4608,
+      "total_rows": 15
+    },
+    "probe_max_error": 8.636326226385549e-8,
+    "probes": 5,
+    "seams": {
+      "c0": 0,
+      "c1": 1.3322676295501878e-15,
+      "edges": 60
+    }
+  },
+  "transactions": {
+    "after_cancel_allocator_delta_bytes": 2760,
+    "before_cancel_allocator_delta_bytes": 2341844,
+    "cancelled_job": {
+      "active_usec": 281780,
+      "completed_rows": 120,
+      "peak_numeric_bytes": 336456,
+      "retained_numeric_bytes": 0,
+      "total_rows": 195
+    },
+    "failed_allocator_delta_bytes": 2036,
+    "failed_job": {
+      "active_usec": 2,
+      "completed_rows": 0,
+      "peak_numeric_bytes": 0,
+      "retained_numeric_bytes": 0,
+      "total_rows": 0
+    },
+    "outcome": "checked"
+  },
+  "independent_process_replay": {
+    "fixtures": 8,
+    "matched": true
+  }
+}
