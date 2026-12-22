@@ -73,6 +73,8 @@ This is the dependency-ordered baseline adopted in #46. **Live issues and merged
 
 ## Review gates
 
+- Performance recovery [#92](https://github.com/resistdesign/bezier-splatting/issues/92) gates #27 and later authoring. The owner reviews the original algorithm inventory, matched #92 browser and native performance, retained reference fidelity and any remaining delta before successor work. Apply the [performance regression procedure](performance-fidelity/README.md) to subsequent runtime and preview changes.
+
 - Foundation: #3/#4/#5/#40/#6/#47/#7 establish reproducible native integration, mathematical schema/evaluator and documented tooling. The `#3` proof selects exact Godot/Estragon and graphics backend with evidence.
 - Terrain runtime: #8–#16 yield native adaptive splats and scene/physics integration; #17–#21 and #23 add water and projected light.
 - First local app and playable alpha: #24–#32 standalone Estragon authoring; #33–#38 native gameplay, benchmarks, packaging, docs and owner review.
