@@ -1,0 +1,108 @@
+{
+	"adapter": "AMD Radeon Pro 5300M OpenGL Engine",
+	"backend": "gl_compatibility",
+	"cached": {
+		"cached_submissions": 0,
+		"fps": 120.006150315204,
+		"frame_ms": {
+			"p50": 11.851,
+			"p95": 13.537
+		},
+		"frames": 32,
+		"mirror": {
+			"cpu_update_usec": 393,
+			"draw_calls": 18,
+			"omitted_meshes": 1,
+			"primitives": 8216,
+			"resolution": [
+				364,
+				234
+			],
+			"status": "cached",
+			"updates": 16,
+			"viewport_cpu_ms": 0.0,
+			"viewport_gpu_ms": 0.0
+		},
+		"mirror_cpu_ms": null,
+		"mirror_gpu_ms": null,
+		"refreshes": 0,
+		"video_bytes": 21258135.0
+	},
+	"clip_restore_error": 0,
+	"distortion_pixels": 2795,
+	"failures": [],
+	"fallback_difference": 26016,
+	"graphical": true,
+	"leak_control": {
+		"blue": 27,
+		"green": 172,
+		"red": 147
+	},
+	"live": {
+		"cached_submissions": -1,
+		"fps": 120.182828127289,
+		"frame_ms": {
+			"p50": 10.195,
+			"p95": 13.559
+		},
+		"frames": 32,
+		"mirror": {
+			"cpu_update_usec": 337,
+			"draw_calls": 18,
+			"omitted_meshes": 1,
+			"primitives": 8216,
+			"resolution": [
+				364,
+				234
+			],
+			"status": "live",
+			"updates": 60,
+			"viewport_cpu_ms": 0.368999987840652,
+			"viewport_gpu_ms": 0.0
+		},
+		"mirror_cpu_ms": {
+			"p50": 0.412000000476837,
+			"p95": 0.541000008583069
+		},
+		"mirror_gpu_ms": null,
+		"refreshes": 32,
+		"video_bytes": 21258135.0
+	},
+	"markers": {
+		"blue": 27,
+		"green": 172,
+		"red": 0
+	},
+	"moving": {
+		"cached_submissions": -1,
+		"fps": 120.171093594505,
+		"frame_ms": {
+			"p50": 11.971,
+			"p95": 13.081
+		},
+		"frames": 32,
+		"mirror": {
+			"cpu_update_usec": 352,
+			"draw_calls": 18,
+			"omitted_meshes": 1,
+			"primitives": 8216,
+			"resolution": [
+				364,
+				234
+			],
+			"status": "refreshed",
+			"updates": 91,
+			"viewport_cpu_ms": 0.266000002622604,
+			"viewport_gpu_ms": 0.0
+		},
+		"mirror_cpu_ms": {
+			"p50": 0.43299999833107,
+			"p95": 0.532999992370605
+		},
+		"mirror_gpu_ms": null,
+		"refreshes": 31,
+		"video_bytes": 21258135.0
+	},
+	"packaged": true,
+	"terrain_clip_pixels": 8915
+}

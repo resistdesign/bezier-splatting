@@ -8,6 +8,7 @@ const Surface = preload("res://addons/bezier_splatting/rendering/water_surface.g
 const DepthSurface = preload("res://addons/bezier_splatting/rendering/water_depth.gdshader")
 const ResolvedSurface = preload("res://addons/bezier_splatting/rendering/water_resolved.gdshader")
 const DirectSurface = preload("res://addons/bezier_splatting/rendering/water_direct.gdshader")
+const ReflectionView = preload("res://addons/bezier_splatting/rendering/planar_reflection.gd")
 const MAX_CHARTS := 4096
 enum OpticalMode { OPAQUE, DIRECT, RESOLVED }
 const DEPTH_PRIORITY := -100
@@ -30,6 +31,16 @@ const OPTICAL_PRIORITY := -99
 @export var tint_enabled: bool = true
 @export var absorption := Vector3(0.20, 0.07, 0.045)
 @export var reflection_fallback := Color(0.59, 0.75, 0.79)
+@export_group("Planar Reflection")
+@export var reflection_enabled: bool = false
+@export var reflection_cache: bool = true
+@export_range(0.1, 1.0) var reflection_scale: float = 0.5
+@export_range(1.0, 2048.0) var reflection_distance: float = 128.0
+@export_range(0.0, 3.0) var reflection_distortion: float = 1.0
+## Bump for procedural or in-place inputs that do not emit Resource.changed.
+@export var reflection_scene_revision: int
+@export var reflection_meshes: Array[MeshInstance3D] = []
+@export var reflection_lights: Array[Light3D] = []
 @export_group("")
 @export var terrain: BezierTerrain3D
 @export var grid := Vector2i(8, 8)
@@ -56,9 +67,20 @@ var _valid: bool
 var _follow_terrain: bool
 var _material_signature: Array = []
 var _effective_mode: OpticalMode = OpticalMode.OPAQUE
+var _reflection: ReflectionView
+var _reflection_state: Array = []
+var _reflection_status := "disabled"
 
 func _ready() -> void:
 	add_to_group("bezier_water_bodies")
+	process_priority = 50
+
+## Optional debug readback source. The runtime does not read this texture to CPU.
+func reflection_texture() -> ViewportTexture:
+	return _reflection.get_texture() if is_instance_valid(_reflection) and _reflection_status == "active" else null
+
+func reflection_stats() -> Dictionary:
+	return _reflection.stats() if is_instance_valid(_reflection) and _reflection_status == "active" else {"status":_reflection_status}
 
 func effective_amplitude() -> float:
 	return 0.0 if flat else amplitude
@@ -143,6 +165,7 @@ func _process(delta: float) -> void:
 		_configuration = signature
 		_rebuild(valid, can_dry)
 	if not _valid or camera == null:
+		_update_reflection(null, Vector2.ZERO)
 		return
 	var framebuffer := get_viewport().get_visible_rect().size * get_viewport().scaling_3d_scale
 	var view := [camera.get_instance_id(), camera.get_camera_transform(), camera.projection,
@@ -151,6 +174,7 @@ func _process(delta: float) -> void:
 	if view != _view:
 		_view = view
 		_submit(camera, framebuffer)
+	_update_reflection(camera, framebuffer)
 	var material_signature := [wave_time, color, roughness, geometry_only, refraction_amount,
 		tint_enabled, absorption, reflection_fallback]
 	if material_signature != _material_signature:
@@ -158,6 +182,54 @@ func _process(delta: float) -> void:
 		for instance: GeometryInstance3D in _active.values():
 			_apply_material_parameters(instance.material_override as ShaderMaterial)
 	_stats["cpu_update_usec"] = Time.get_ticks_usec()-start
+
+func _update_reflection(camera: Camera3D, framebuffer: Vector2) -> void:
+	var reason := "disabled"
+	var state: Array = []
+	if reflection_enabled:
+		reason = "no visible optical water"
+		if camera != null and is_visible_in_tree() and not _active.is_empty() and _effective_mode != OpticalMode.OPAQUE:
+			var up := (global_transform.basis.inverse().transposed()*Vector3.UP).normalized()
+			var plane := Plane(up, global_transform*Vector3(0.0,level,0.0))
+			var eye := camera.get_camera_transform().origin
+			var bounds := global_transform*local_bounds()
+			var distance := eye.distance_to(eye.clamp(bounds.position,bounds.end))
+			var limit := clampf(reflection_distance, 1.0, 2048.0) if is_finite(reflection_distance) else 1.0
+			reason = "below mean plane or out of range"
+			if plane.distance_to(eye)>0.001 and distance<limit:
+				reason = "active"
+				if not is_instance_valid(_reflection):
+					_reflection = ReflectionView.new()
+					_reflection.name = "PlanarReflection"
+					add_child(_reflection)
+				var scale := clampf(reflection_scale,0.1,1.0) if is_finite(reflection_scale) else 0.5
+				_reflection.refresh(camera, plane, framebuffer, scale, limit, reflection_cache,
+					reflection_scene_revision, terrain, reflection_meshes, reflection_lights)
+				var distortion := clampf(reflection_distortion,0.0,3.0) if is_finite(reflection_distortion) else 0.0
+				state = [_reflection.get_texture(), _reflection.projection_from_world(), global_transform, distortion]
+	if reason != "active" and is_instance_valid(_reflection):
+		_reflection.pause()
+		if not reflection_enabled:
+			_reflection.free()
+			_reflection = null
+	_reflection_status = reason
+	if state != _reflection_state:
+		_reflection_state = state
+		for instance: GeometryInstance3D in _active.values():
+			_bind_reflection(instance.material_override as ShaderMaterial)
+
+func _bind_reflection(material: ShaderMaterial) -> void:
+	if material.shader == Surface:
+		return
+	var optical := material.next_pass as ShaderMaterial if material.next_pass != null else material
+	optical.set_shader_parameter("reflection_available", not _reflection_state.is_empty())
+	if _reflection_state.is_empty():
+		optical.set_shader_parameter("planar_reflection", null)
+		return
+	optical.set_shader_parameter("planar_reflection", _reflection_state[0])
+	optical.set_shader_parameter("reflection_from_world", _reflection_state[1])
+	optical.set_shader_parameter("water_to_world", _reflection_state[2])
+	optical.set_shader_parameter("reflection_distortion", _reflection_state[3])
 
 func _rebuild(valid: bool, can_dry: bool) -> void:
 	for instance: GeometryInstance3D in _active.values():
@@ -299,6 +371,7 @@ func _make_chart_material(chart: Plan.Chart, n: int) -> ShaderMaterial:
 			pass_material.set_shader_parameter("world_to_water", global_transform.affine_inverse())
 			pass_material.set_shader_parameter("water_extent", Vector4(extent.position.x, extent.position.y, extent.end.x, extent.end.y))
 	_apply_material_parameters(material)
+	_bind_reflection(material)
 	return material
 
 func _terrain_can_cull(camera: Camera3D) -> bool:

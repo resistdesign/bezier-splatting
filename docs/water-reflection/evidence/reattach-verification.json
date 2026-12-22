@@ -1,0 +1,56 @@
+[
+  {
+    "backend": "gl_compatibility",
+    "failures": [],
+    "markers": {
+      "blue": 27,
+      "green": 172,
+      "red": 0
+    },
+    "leak_control": {
+      "blue": 27,
+      "green": 172,
+      "red": 147
+    },
+    "terrain_clip_pixels": 8915,
+    "clip_restore_error": 0,
+    "distortion_pixels": 2795,
+    "fallback_difference": 26016
+  },
+  {
+    "backend": "forward_plus",
+    "failures": [],
+    "markers": {
+      "blue": 27,
+      "green": 172,
+      "red": 0
+    },
+    "leak_control": {
+      "blue": 27,
+      "green": 172,
+      "red": 147
+    },
+    "terrain_clip_pixels": 11792,
+    "clip_restore_error": 0,
+    "distortion_pixels": 3560,
+    "fallback_difference": 26016
+  },
+  {
+    "backend": "mobile",
+    "failures": [],
+    "markers": {
+      "blue": 27,
+      "green": 172,
+      "red": 0
+    },
+    "leak_control": {
+      "blue": 27,
+      "green": 172,
+      "red": 147
+    },
+    "terrain_clip_pixels": 8916,
+    "clip_restore_error": 0,
+    "distortion_pixels": 3356,
+    "fallback_difference": 26016
+  }
+]

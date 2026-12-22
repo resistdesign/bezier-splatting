@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["experiments/goldens/**/*.ts", "tools/native-spike.ts", "tools/asset-format.ts", "tools/geometry-check.ts", "tools/general-surface.ts", "tools/landscape-check.ts", "tools/native-projects.ts", "tools/addon-check.ts", "tools/terrain-check.ts", "tools/lod-check.ts", "tools/physics-check.ts", "tools/runtime-check.ts", "tools/water-check.ts", "tools/water-optics-check.ts"]
+  "include": ["experiments/goldens/**/*.ts", "tools/native-spike.ts", "tools/asset-format.ts", "tools/geometry-check.ts", "tools/general-surface.ts", "tools/landscape-check.ts", "tools/native-projects.ts", "tools/addon-check.ts", "tools/terrain-check.ts", "tools/lod-check.ts", "tools/physics-check.ts", "tools/runtime-check.ts", "tools/water-check.ts", "tools/water-optics-check.ts", "tools/water-reflection-check.ts"]
 }

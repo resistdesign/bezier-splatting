@@ -26,8 +26,9 @@ func _verify() -> void:
 		return
 	var water := terrain.get_node("Water") as BezierWater3D
 	if (water == null or water.rendering_counts().get("splats", 0) <= 0
-			or water.rendering_counts().get("depth_submissions", 0) <= 0):
-		push_error("Workbench preview did not mount native resolved water")
+			or water.rendering_counts().get("depth_submissions", 0) <= 0
+			or water.reflection_stats().get("updates", 0) <= 0):
+		push_error("Workbench preview did not mount native resolved water and reflection")
 		quit(1)
 		return
 	var sun := terrain.get_node("Sun") as DirectionalLight3D
