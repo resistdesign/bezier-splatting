@@ -27,13 +27,22 @@ func _ready() -> void:
 	if terrain.install_terrain(imported.asset) != OK:
 		push_error("Preview submission failed")
 		return
+	var water := BezierWater3D.new()
+	water.body_id = "preview-lake"
+	water.name = "Water"
+	water.extent = Rect2(-12, -12, 24, 24)
+	water.grid = Vector2i(12, 12)
+	water.terrain = terrain
+	add_child(water)
 	$Camera.look_at(Vector3.ZERO)
 	$Sun.rotation_degrees = Vector3(-55,-35,0)
 	var sample := terrain.sample_geometry(2.0, -1.0)
 	$Prop.position = sample.position + Vector3.UP * 0.5
 	if "--smoke" in OS.get_cmdline_user_args():
 		await get_tree().process_frame
+		await get_tree().process_frame
 		if (terrain.rendering_counts().get("patches", 0) != 36 or terrain.sample_geometry(0, 0) == null
+				or water.rendering_counts().get("splats", 0) <= 0
 				or not FileAccess.file_exists("res://addons/bezier_splatting/contract/bezier-assets-v1.schema.json")):
 			push_error("Terrain startup failed")
 			get_tree().quit(1)

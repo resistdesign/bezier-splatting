@@ -24,6 +24,11 @@ func _verify() -> void:
 		push_error("Workbench did not mount the GGX toolbar and the shared native preview")
 		quit(1)
 		return
+	var water := terrain.get_node("Water") as BezierWater3D
+	if water == null or water.rendering_counts().get("splats", 0) <= 0:
+		push_error("Workbench preview did not mount native water")
+		quit(1)
+		return
 	var sun := terrain.get_node("Sun") as DirectionalLight3D
 	var prop := terrain.get_node("Prop") as MeshInstance3D
 	if not sun.shadow_enabled or sun.shadow_caster_mask != 3 or prop.layers != 2:

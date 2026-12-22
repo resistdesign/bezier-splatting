@@ -1,0 +1,290 @@
+class_name BezierWater3D
+extends Node3D
+## One bounded analytical water body. Coordinates are local source units.
+const Wave = preload("res://addons/bezier_splatting/runtime/water_wave.gd")
+const Plan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
+const Surface = preload("res://addons/bezier_splatting/rendering/water_surface.gdshader")
+const MAX_CHARTS := 4096
+
+@export var body_id: String = "water"
+@export var material_id: String = "water-color"
+@export var extent := Rect2(-4, -4, 8, 8)
+@export var level: float = 0.15
+@export_range(0, 1000) var amplitude: float = 1.0
+@export var flat: bool = false
+@export var animated: bool = true
+@export var wave_time: float = 0.0
+@export var color: Color = Color(0.05, 0.35, 0.55)
+@export_range(0, 1) var roughness: float = 0.25
+@export var geometry_only: bool = false
+@export var terrain: BezierTerrain3D
+@export var grid := Vector2i(8, 8)
+@export_range(1, 64) var minimum_density: int = 8
+@export_range(1, 64) var maximum_density: int = 40
+@export_range(0.01, 8) var pixel_error: float = 1.25
+@export var adaptive: bool = true
+@export var reference_triangles: bool = false
+@export var dry_culling: bool = true
+@export var view_culling: bool = true
+@export_range(1, Plan.MAX_CELLS) var cell_budget: int = Plan.MAX_CELLS
+
+var _plan := Plan.new()
+var _active: Dictionary[int, GeometryInstance3D] = {}
+var _densities: Dictionary[int, int] = {}
+var _quad := QuadMesh.new()
+var _reference_meshes: Dictionary[int, ArrayMesh] = {}
+var _stats: Dictionary = {}
+var _configuration: Array = []
+var _view: Array = []
+var _chart_size: Vector2
+var _dry: int
+var _valid: bool
+var _follow_terrain: bool
+var _material_signature: Array = []
+
+func _ready() -> void:
+	add_to_group("bezier_water_bodies")
+
+func effective_amplitude() -> float:
+	return 0.0 if flat else amplitude
+
+func sample(point: Vector2, time: float = NAN) -> Wave.Sample:
+	if not _valid_settings() or not point.is_finite() or not (
+			point.x >= extent.position.x and point.x <= extent.end.x and
+			point.y >= extent.position.y and point.y <= extent.end.y):
+		return null
+	var seconds := wave_time if is_nan(time) else time
+	if not is_finite(seconds):
+		return null
+	return Wave.sample(point, seconds, effective_amplitude(), level)
+
+func sample_height(point: Vector2, time: float = NAN) -> float:
+	var hit := sample(point, time)
+	return hit.height if hit != null else NAN
+
+func local_bounds() -> AABB:
+	var height := Wave.height_bound(effective_amplitude())
+	return AABB(Vector3(extent.position.x, level-height, extent.position.y),
+		Vector3(extent.size.x, height*2.0, extent.size.y))
+
+func rendering_counts() -> Dictionary:
+	return _stats.duplicate()
+
+func _valid_settings() -> bool:
+	return (not body_id.is_empty() and not material_id.is_empty() and extent.position.is_finite() and extent.size.is_finite()
+		and extent.end.is_finite() and extent.size.x > 0 and extent.size.y > 0
+		and extent.position.abs().x <= 1e6 and extent.position.abs().y <= 1e6
+		and extent.end.abs().x <= 1e6 and extent.end.abs().y <= 1e6
+		and is_finite(level) and absf(level) <= 1e6 and is_finite(amplitude)
+		and amplitude >= 0 and amplitude <= 1000 and grid.x > 0 and grid.y > 0
+		and int(grid.x) * int(grid.y) <= MAX_CHARTS and is_finite(pixel_error)
+		and is_finite(wave_time))
+
+func _overlaps() -> bool:
+	# Same world, projected bounds. Reject later bodies deterministically, including duplicate IDs.
+	var hull := global_transform * local_bounds()
+	var footprint := Rect2(Vector2(hull.position.x, hull.position.z), Vector2(hull.size.x, hull.size.z))
+	for other: Node in get_tree().get_nodes_in_group("bezier_water_bodies"):
+		if other == self or not other is BezierWater3D or other.get_instance_id() > get_instance_id():
+			continue
+		var body := other as BezierWater3D
+		if body.get_world_3d() != get_world_3d() or not body._valid_settings() or not body.global_transform.is_finite():
+			continue
+		var bounds := body.global_transform * body.local_bounds()
+		if body.body_id == body_id or footprint.intersects(Rect2(Vector2(bounds.position.x, bounds.position.z),
+				Vector2(bounds.size.x, bounds.size.z))):
+			return true
+	return false
+
+func _process(delta: float) -> void:
+	var start := Time.get_ticks_usec()
+	if animated:
+		wave_time += delta
+	var camera := get_viewport().get_camera_3d()
+	var terrain_revision := terrain.terrain_revision if is_instance_valid(terrain) else -1
+	var terrain_transform := terrain.geometry_to_world() if is_instance_valid(terrain) and terrain.is_inside_tree() else Transform3D.IDENTITY
+	var source_ready := not _follow_terrain or (is_instance_valid(terrain) and terrain.is_inside_tree() and terrain.is_configured())
+	if _follow_terrain and source_ready and global_transform != terrain_transform:
+		global_transform = terrain_transform
+	var valid := source_ready and _valid_settings() and global_transform.is_finite() and absf(global_transform.basis.determinant()) > 1e-12 and not _overlaps()
+	var can_dry := dry_culling and _terrain_can_cull(camera)
+	var signature := [valid, body_id, extent, grid, level, amplitude, flat, dry_culling, reference_triangles,
+		global_transform, terrain, terrain_revision, terrain_transform, can_dry]
+	if signature != _configuration:
+		_configuration = signature
+		_rebuild(valid, can_dry)
+	if not _valid or camera == null:
+		return
+	var framebuffer := get_viewport().get_visible_rect().size * get_viewport().scaling_3d_scale
+	var view := [camera.get_instance_id(), camera.get_camera_transform(), camera.projection,
+		camera.fov, camera.size, camera.near, camera.far, camera.keep_aspect, camera.frustum_offset,
+		framebuffer, minimum_density, maximum_density, pixel_error, adaptive, view_culling, cell_budget]
+	if view != _view:
+		_view = view
+		_submit(camera, framebuffer)
+	var material_signature := [wave_time, color, roughness, geometry_only]
+	if material_signature != _material_signature:
+		_material_signature = material_signature
+		for instance: GeometryInstance3D in _active.values():
+			_apply_material_parameters(instance.material_override as ShaderMaterial)
+	_stats["cpu_update_usec"] = Time.get_ticks_usec()-start
+
+func _rebuild(valid: bool, can_dry: bool) -> void:
+	for instance: GeometryInstance3D in _active.values():
+		instance.free()
+	_active.clear()
+	_densities.clear()
+	_reference_meshes.clear()
+	_view.clear()
+	_plan = Plan.new()
+	_dry = 0
+	_valid = valid
+	_stats = {"status": "invalid or overlapping water body"}
+	if not valid:
+		return
+	_chart_size = extent.size / Vector2(grid)
+	var displacement := Wave.height_bound(effective_amplitude())
+	var curvature := Wave.curvature_bound(effective_amplitude())
+	var chunk := Plan.Chunk.new()
+	for z in grid.y:
+		for x in grid.x:
+			var origin := extent.position + Vector2(x, z) * _chart_size
+			if can_dry and _dry_chart(Rect2(origin, _chart_size), level + displacement):
+				_dry += 1
+				continue
+			var chart := Plan.Chart.new()
+			chart.index = z * grid.x + x
+			chart.bounds = AABB(Vector3(origin.x, level-displacement, origin.y),
+				Vector3(_chart_size.x, 2*displacement, _chart_size.y))
+			chart.error = curvature * _chart_size.length_squared() * 0.5
+			chunk.charts.append(chart)
+			_plan.chart_count += 1
+			if chunk.charts.size() == 36:
+				_plan.chunks.append(chunk)
+				chunk = Plan.Chunk.new()
+	if not chunk.charts.is_empty():
+		_plan.chunks.append(chunk)
+
+func _dry_chart(rect: Rect2, maximum_height: float) -> bool:
+	# Only prove dryness when the terrain and water share the exact source frame.
+	# Otherwise rely on native depth. Every intersected terrain control hull must be dry.
+	var asset := terrain.asset
+	var bounds := asset.bounds_in_source_units()
+	var origin := Vector2(bounds[0], bounds[2])
+	var domain := Rect2(origin, Vector2(bounds[3]-bounds[0], bounds[5]-bounds[2]))
+	if not domain.encloses(rect):
+		return false
+	var step := asset.patch_size_in_source_units()
+	var dimensions := asset.grid_dimensions()
+	var first := Vector2i(((rect.position-origin)/step).floor()).clamp(Vector2i.ZERO, dimensions-Vector2i.ONE)
+	var last := Vector2i(((rect.end-origin)/step).floor()).clamp(Vector2i.ZERO, dimensions-Vector2i.ONE)
+	for z in range(first.y, last.y+1):
+		for x in range(first.x, last.x+1):
+			for height: float in asset.patch_heights(z*dimensions.x+x):
+				if height <= maximum_height + 0.0001:
+					return false
+	return true
+
+func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
+	var maximum := clampi(maximum_density, 1, 64)
+	var planned := _plan.plan(camera, global_transform, framebuffer, clampi(minimum_density, 1, maximum),
+		maximum, maxf(pixel_error, 0.01), adaptive, view_culling, false, cell_budget)
+	var wanted: Dictionary[int, int] = {}
+	for candidate: Plan.Candidate in planned.candidates:
+		wanted[candidate.chart.index] = candidate.resolution
+	for index: int in _active.keys():
+		if not wanted.has(index):
+			_active[index].free()
+			_active.erase(index)
+			_densities.erase(index)
+	for candidate: Plan.Candidate in planned.candidates:
+		var chart := candidate.chart
+		var index := chart.index
+		var n := candidate.resolution
+		if not _active.has(index) or _densities[index] != n:
+			if _active.has(index):
+				_active[index].free()
+			var hull := chart.bounds.grow(0.0001)
+			var instance: GeometryInstance3D
+			if reference_triangles:
+				var reference := MeshInstance3D.new()
+				if not _reference_meshes.has(n):
+					_reference_meshes[n] = Batches._reference_grid(n)
+				reference.mesh = _reference_meshes[n]
+				instance = reference
+			else:
+				instance = Batches.carrier_batch(_quad, n*n, hull)
+			instance.custom_aabb = hull
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var material := ShaderMaterial.new()
+			material.shader = Surface
+			bind_wave_state(material)
+			_apply_material_parameters(material)
+			material.set_shader_parameter("chart_origin", Vector2(chart.bounds.position.x, chart.bounds.position.z))
+			material.set_shader_parameter("chart_extent", _chart_size)
+			material.set_shader_parameter("resolution", n)
+			material.set_shader_parameter("splats", not reference_triangles)
+			instance.material_override = material
+			add_child(instance)
+			_active[index] = instance
+			_densities[index] = n
+		var edges := Vector4i.ZERO
+		var x := index % grid.x
+		var adjacent := [index-1 if x>0 else -1, index+1 if x<grid.x-1 else -1, index-grid.x, index+grid.x]
+		for side in 4:
+			edges[side] = mini(n, wanted.get(adjacent[side], n))
+		_active[index].material_override.set_shader_parameter("edge_density", edges)
+	_stats = planned.stats
+	_stats.merge({"status":"ready", "patches":grid.x*grid.y, "dry_patches":_dry,
+		"frustum_culled_patches":_stats.culled_patches, "splats":0 if reference_triangles else _stats.cells,
+		"carrier_triangles":0 if reference_triangles else _stats.cells*2,
+		"reference_triangles":_stats.cells*2 if reference_triangles else 0, "batch_submissions":_active.size()}, true)
+
+func _terrain_can_cull(camera: Camera3D) -> bool:
+	return (is_instance_valid(terrain) and terrain.is_inside_tree() and terrain.is_configured()
+		and terrain.get_world_3d() == get_world_3d() and terrain.is_visible_in_tree()
+		and terrain.geometry_to_world() == global_transform and terrain.surface_mode == 0
+		and terrain.rendering_counts().get("patches", 0) > 0
+		and camera != null and (camera.cull_mask & terrain.render_layers) != 0)
+
+## Copy a portable water record into this body. The source must have an explicit
+## placement selected. Reapply after replacing its authored water definition.
+func install_from_terrain(source: BezierTerrain3D, id: String) -> Error:
+	if not is_inside_tree() or not is_instance_valid(source) or not source.is_configured() or not source.is_inside_tree():
+		return ERR_UNCONFIGURED
+	var metadata := source.asset.metadata()
+	for record: Dictionary in metadata.water:
+		if record.id != id or record.terrainInstanceId != source.placement_id:
+			continue
+		for material: Dictionary in metadata.materials:
+			if material.id != record.materialId:
+				continue
+			var bounds := source.asset.bounds_in_source_units()
+			var channels: Array = material.baseColor
+			body_id = id
+			material_id = material.id
+			extent = Rect2(bounds[0], bounds[2], bounds[3]-bounds[0], bounds[5]-bounds[2])
+			level = record.level
+			amplitude = record.waveAmplitude
+			color = Color(channels[0], channels[1], channels[2], channels[3])
+			roughness = material.roughness
+			terrain = source
+			_follow_terrain = true
+			global_transform = source.geometry_to_world()
+			return OK
+	return ERR_DOES_NOT_EXIST
+
+## Bind the exact body state to another pass using water_wave.gdshaderinc.
+## Effects should call this with the same frame's wave_time as the surface.
+func bind_wave_state(material: ShaderMaterial) -> void:
+	Wave.bind(material)
+	material.set_shader_parameter("water_level", level)
+	material.set_shader_parameter("wave_amplitude", effective_amplitude())
+	material.set_shader_parameter("wave_time", wave_time)
+
+func _apply_material_parameters(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("wave_time", wave_time)
+	material.set_shader_parameter("water_color", color)
+	material.set_shader_parameter("roughness", roughness)
+	material.set_shader_parameter("geometry_only", geometry_only)
