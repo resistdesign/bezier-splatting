@@ -34,7 +34,7 @@ var _atlases: Dictionary[int, ImageTexture] = {}
 var _dirty_atlases: Dictionary[int, bool] = {}
 var _dirty_bounds: Dictionary[int, bool] = {}
 var _dirty_seams: Dictionary[int, bool] = {}
-var _selection: Dictionary[int, int] = {}
+var _selection: PackedInt32Array
 var _meshes: Dictionary[int, ArrayMesh] = {}
 var _corner_layout: PackedVector2Array
 var _mesh_bytes: int
@@ -67,7 +67,7 @@ func clear_groups() -> void:
 	for group in groups.values():
 		group.instance.free()
 	groups.clear()
-	_selection.clear()
+	_selection = PackedInt32Array()
 	_atlases.clear()
 	_meshes.clear()
 	_mesh_bytes = 0
@@ -77,44 +77,32 @@ func clear_groups() -> void:
 	_stable_stats.clear()
 
 
-func sync(owner: Node3D, candidates: Array[Plan.Candidate], wanted: Dictionary, layers: int,
+func sync(owner: Node3D, selection: PackedInt32Array, shadow_count: int, layers: int,
 		cast_shadows: bool, make_material: Callable) -> Dictionary:
 	var scene_options := Vector2i(layers, int(cast_shadows))
-	if not _stable_stats.is_empty() and candidates.size() == _selection.size() and _last_scene_options == scene_options \
-			and _dirty_bounds.is_empty() and _dirty_seams.is_empty():
-		var unchanged := true
-		for candidate in candidates:
-			if _selection.get(candidate.chart.index, 0) != candidate.resolution * 2 + int(cast_shadows and not candidate.camera_visible):
-				unchanged = false
-				break
-		if unchanged:
-			return _stable_stats.duplicate()
-	var selection: Dictionary[int, int] = {}
+	if not _stable_stats.is_empty() and _last_scene_options == scene_options \
+			and _dirty_seams.is_empty() and selection == _selection:
+		return _stable_stats.duplicate()
 	var dirty := _dirty_seams.duplicate()
-	var shadow_count := 0
-	for candidate in candidates:
-		var index := candidate.chart.index
-		var shadow_only := cast_shadows and not candidate.camera_visible
-		var signature := candidate.resolution * 2 + int(shadow_only)
-		selection[index] = signature
-		if _selection.get(index,0) != signature:
-			_touch_neighbors(index, dirty)
-		shadow_count += int(shadow_only)
-	for index: int in _selection:
-		if not selection.has(index):
-			_touch_neighbors(index, dirty)
+	if _selection.is_empty():
+		for chunk in chunk_members.size():
+			dirty[chunk] = true
+	elif selection != _selection:
+		for index in selection.size():
+			if selection[index] != _selection[index]:
+				_touch_neighbors(index, dirty)
 	_selection = selection
 	# Rebin only chunks with changed membership, coefficients or connected edges.
 	var bins: Dictionary[Vector3i, Array] = {}
-	for candidate in candidates:
-		var index := candidate.chart.index
-		var chunk := patches[index].chunk
-		if not dirty.has(chunk):
-			continue
-		var key := Vector3i(chunk, candidate.resolution, int(cast_shadows and not candidate.camera_visible))
-		if not bins.has(key):
-			bins[key] = []
-		bins[key].append(index)
+	for chunk: int in dirty:
+		for index: int in chunk_members[chunk]:
+			var selected := selection[index]
+			if selected == 0:
+				continue
+			var key := Vector3i(chunk, absi(selected), int(selected < 0))
+			if not bins.has(key):
+				bins[key] = []
+			bins[key].append(index)
 	var removed := 0
 	for key: Vector3i in groups.keys():
 		if dirty.has(key.x) and not bins.has(key):
@@ -139,7 +127,7 @@ func sync(owner: Node3D, candidates: Array[Plan.Candidate], wanted: Dictionary, 
 		var group := groups[key]
 		var batch := group.instance.multimesh
 		repacked += 1
-		var payload := _pack(group, members, wanted, key.y)
+		var payload := _pack(group, members, selection, key.y)
 		var different := group.payload != payload
 		if different:
 			if batch.instance_count < members.size():
@@ -190,14 +178,20 @@ func _touch_neighbors(index: int, dirty: Dictionary) -> void:
 			dirty[patches[linked].chunk] = true
 
 
-func _pack(group: Group, members: Array, wanted: Dictionary, resolution: int) -> PackedInt32Array:
-	members.sort()
+func _pack(group: Group, members: Array, selection: PackedInt32Array, resolution: int) -> PackedInt32Array:
 	var payload := PackedInt32Array()
 	payload.resize(members.size()*5)
 	var cursor := 0
 	group.mixed_edges = 0
 	for index: int in members:
-		var density := edge_densities(patches[index], resolution, wanted)
+		var neighbors := patches[index].neighbors
+		var density := Vector4i.ZERO
+		for side in 4:
+			var neighbor := neighbors[side]
+			if neighbor >= 0:
+				var selected := absi(selection[neighbor])
+				if selected != 0 and selected != resolution:
+					density[side] = mini(selected, resolution)
 		payload[cursor] = index
 		for side in 4:
 			payload[cursor+side+1] = density[side]

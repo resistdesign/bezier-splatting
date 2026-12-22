@@ -12,16 +12,40 @@ import workloads from '../tests/performance/workloads.json' with {type:'json'};
 type InstrumentedWindow = Window & {
   golden: {gl: WebGL2RenderingContext; frame(ms: number): void; setCamera(camera: Camera): void};
   labStats: Record<string, unknown>;
+  v9Profile: Record<string, Record<string, number>>;
 };
 
-async function measure(settings: Scene & {close: Camera}, width: number, height: number) {
+function withPassTimers(html: string): string {
+  // Insert observation into a transient copy of the validated v9 HTML. Keep the frozen file byte-identical.
+  const insert = (marker: string, before: string, after = '') => {
+    assert.equal(html.split(marker).length, 2, 'Missing or ambiguous v9 marker: ' + marker);
+    html = html.replace(marker, () => before + '\n' + marker + '\n' + after);
+  };
+  insert('function renderTerrain(p,vp,c,eye,clip,shadowPass){', '',
+    'const profileName = shadowPass ? "shadow" : clip ? "reflection" : "terrain"; const profileBegin = performance.now();');
+  insert('const candidates=useCull?chunks.filter(ch=>!outsideFrustum(ch,8,c.radius,vp,clip,c.y,ch.size)).flatMap(ch=>ch.list):patches;',
+    'const profilePlan = performance.now();');
+  insert('for(const {patch,n} of ordered){', 'const profileSubmit = performance.now();');
+  insert('if(!clip&&!shadowPass)mainVisible=visible;',
+    'window.v9Profile[profileName] = {planner_ms: profileSubmit-profilePlan, submit_ms: performance.now()-profileBegin, candidates: candidates.length, patches: visible, cells: count};');
+  insert('if(lightActive)drawProjectedLight(c,t/1000);', 'const profileLight = performance.now();',
+    'if(lightActive)window.v9Profile.projected_light = {submit_ms: performance.now()-profileLight};');
+  insert('function resolveWater(){', '', 'const profileDepth = performance.now();');
+  insert('// One fullscreen resolve: nearest water vs opaque terrain; shade only visible water.',
+    'window.v9Profile.water_depth = {submit_ms: performance.now()-profileDepth, cells: waterCount, patches: waterPatches}; const profileOptics = performance.now();');
+  insert('waterUniforms(waterResolveProgram,true);bindTex(waterResolveProgram,"waterDepth",waterDepthTarget.d,7);\n  gl.drawArrays(gl.TRIANGLES,0,3);', '',
+    'window.v9Profile.water_optical = {submit_ms: performance.now()-profileOptics, triangles: 1};');
+  return html;
+}
+
+async function measure(settings: Scene & {close: Camera}, width: number, height: number, sustained: boolean) {
   const browser = window as unknown as InstrumentedWindow;
   const {gl, frame, setCamera} = browser.golden;
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
   const adapter = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   if (!/Radeon.*5300M/i.test(adapter)) throw Error('Expected Radeon Pro 5300M, received ' + adapter);
   const report = {adapter, userAgent: navigator.userAgent, dpr: devicePixelRatio, width, height,
-    version: gl.getParameter(gl.VERSION), settings, phases: {} as Record<string, unknown>};
+    version: gl.getParameter(gl.VERSION), settings, sustained, phases: {} as Record<string, unknown>};
   let draws = 0;
   const draw = gl.drawArrays.bind(gl);
   const instanced = gl.drawArraysInstanced.bind(gl);
@@ -31,12 +55,13 @@ async function measure(settings: Scene & {close: Camera}, width: number, height:
   const phases = settings.name === 'owner' ? ['stationary', 'orbit', 'close-orbit', 'close-stationary', 'pan-zoom'] : ['stationary', 'orbit'];
   for (const phase of phases) {
     const chosen = phase.startsWith('close') ? settings.close : settings.camera;
-    const count = settings.name === 'large-world' ? 12 : 30;
+    const count = sustained ? 90 : settings.name === 'large-world' ? 12 : 30;
     const records: unknown[] = [];
-    for (let repeat = 0; repeat < 2; repeat++) {
+    for (let repeat = 0; repeat < (sustained ? 3 : 2); repeat++) {
       setCamera(chosen);
       for (let i = 0; i < 6; i++) {
         await wait();
+        browser.v9Profile = {};
         frame(settings.waveSeconds * 1000);
       }
       let previous = await wait();
@@ -50,9 +75,10 @@ async function measure(settings: Scene & {close: Camera}, width: number, height:
         }
         setCamera(current);
         draws = 0;
+        browser.v9Profile = {};
         const started = performance.now();
         frame(settings.waveSeconds * 1000 + i * (1000 / 60));
-        records.push({...browser.labStats, repeat, raf_ms: now - previous, submit_ms: performance.now() - started, draws});
+        records.push({...browser.labStats, passes: browser.v9Profile, repeat, raf_ms: now - previous, submit_ms: performance.now() - started, draws});
         previous = now;
       }
       if (repeat === 0) {
@@ -67,12 +93,12 @@ async function measure(settings: Scene & {close: Camera}, width: number, height:
   return report;
 }
 
-const [name, widthInput, heightInput, output] = process.argv.slice(2);
+const [name, widthInput, heightInput, output, mode] = process.argv.slice(2);
 const entry = workloads.find(workload => workload.name === name);
 const width = Number(widthInput);
 const height = Number(heightInput);
-assert(entry && Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0 && output && process.env.CHROME,
-  'Usage: CHROME=... node tools/performance-browser.ts WORKLOAD PIXEL_WIDTH PIXEL_HEIGHT NEW_OUTPUT');
+assert(entry && Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0 && output && process.env.CHROME && (!mode || mode === 'sustained'),
+  'Usage: CHROME=... node tools/performance-browser.ts WORKLOAD PIXEL_WIDTH PIXEL_HEIGHT NEW_OUTPUT [sustained]');
 verifyPrototypes();
 const directory = resolve(output);
 mkdirSync(directory);
@@ -99,7 +125,8 @@ const server = createServer(async (request, response) => {
     return;
   }
   const controls = manifest.renderControls as RenderControls;
-  const html = instrument('v9').replace('<script>', `<script>
+  const html = withPassTimers(instrument('v9')).replace('<script>', `<script>
+  window.v9Profile = {};
   const context = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function(type, options) {
     return context.call(this, type, type === 'webgl2' ? {...options, powerPreference: 'high-performance'} : options);
@@ -108,7 +135,7 @@ const server = createServer(async (request, response) => {
   </script><script>`);
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   response.end(html + `<script>
-  (${measure})(${JSON.stringify(scene)},${width},${height})
+  (${measure})(${JSON.stringify(scene)},${width},${height},${mode === 'sustained'})
     .then(value => fetch('/result',{method:'POST',body:JSON.stringify(value)}))
     .catch(error => fetch('/result',{method:'POST',body:JSON.stringify({error:String(error)})}));
   </script>`);

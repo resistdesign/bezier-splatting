@@ -9,13 +9,20 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 	var view := scene.get_viewport()
 	var path := folder.path_join("report.json")
 	var interpolated := OS.get_cmdline_user_args().has("--performance-interpolated-normals")
+	var trace := OS.get_cmdline_user_args().has("--performance-trace")
+	var capture := not OS.get_cmdline_user_args().has("--performance-no-captures")
+	var sustained := OS.get_cmdline_user_args().has("--performance-sustained")
+	var direct_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-direct-water")
+	var shadow_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-no-shadows")
 	var workloads: Array = JSON.parse_string(FileAccess.get_file_as_string("res://performance/workloads.json"))
 	if view is SubViewport:
 		get_window().mode = Window.MODE_MAXIMIZED
 	var report := {"adapter":RenderingServer.get_video_adapter_name(),"driver":RenderingServer.get_video_adapter_api_version(),
 		"backend":RenderingServer.get_current_rendering_method(),"engine":Engine.get_version_info().string,
 		"os":OS.get_version(),"max_fps":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
-		"refresh_hz":DisplayServer.screen_get_refresh_rate(),"interpolated_normals":interpolated,"workloads":{}}
+		"refresh_hz":DisplayServer.screen_get_refresh_rate(),"interpolated_normals":interpolated,
+		"captures_enabled":capture,"sustained":sustained,"diagnostic_direct_water":direct_diagnostic,
+		"diagnostic_no_shadows":shadow_diagnostic,"workloads":{}}
 	RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),true)
 	await _frames(20)
 	report["window_mode"] = get_window().mode
@@ -34,6 +41,11 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		Reference.configure(scene.terrain,scene.water,scene.projector,scene.camera,scene.world.environment,pose.distance,settings.waveSeconds)
 		if interpolated:
 			scene.terrain.exact_normals = false
+		if direct_diagnostic:
+			scene.water.optical_mode = BezierWater3D.OpticalMode.DIRECT
+		if shadow_diagnostic:
+			scene.projector.sun.shadow_enabled = false
+			scene.terrain.preserve_shadow_casters = false
 		scene.water.animated = false
 		scene.water.wave_time = settings.waveSeconds
 		(scene.get_node("Prop") as Node3D).hide()
@@ -44,13 +56,17 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		for phase: String in phases:
 			var records: Array[Dictionary] = []
 			var chosen: Dictionary = settings.close if phase.begins_with("close") else settings.camera
-			var count := 12 if settings.name=="large-world" else 30
-			for repeat_index in 2:
+			var count := 90 if sustained else (12 if settings.name=="large-world" else 30)
+			for repeat_index in (3 if sustained else 2):
 				_camera(scene,chosen,radius,0.0)
 				scene.water.wave_time = settings.waveSeconds
 				await _frames(6)
 				var previous := Time.get_ticks_usec()
 				for i in count:
+					var start := Time.get_ticks_usec()
+					var mark := trace and i == 0
+					if mark:
+						print("BENCH %s %s repeat %d begin %d" % [settings.name,phase,repeat_index,start])
 					var moving: bool = phase in ["orbit","close-orbit","pan-zoom"]
 					var offset := float(i+1)*0.015 if moving else 0.0
 					var current := chosen.duplicate(true)
@@ -61,10 +77,15 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 					# Explicit wave phases are identical for reproducible moving and stationary runs.
 					scene.water.wave_time = settings.waveSeconds+float(i)*0.0166666666667
 					await get_tree().process_frame
+					var process_start := Time.get_ticks_usec()
 					await RenderingServer.frame_post_draw
 					var now := Time.get_ticks_usec()
+					if mark:
+						print("BENCH process_frame %d post_draw %d" % [process_start,now])
 					var sample := BezierQualityProfile.diagnostics(scene.terrain,scene.water,scene.projector)
 					sample["host_ms"] = (now-previous)/1000.0
+					sample["to_process_ms"] = (process_start-start)/1000.0
+					sample["process_through_draw_ms"] = (now-process_start)/1000.0
 					sample["viewport_cpu_ms"] = RenderingServer.viewport_get_measured_render_time_cpu(view.get_viewport_rid())
 					sample["viewport_gpu_ms"] = RenderingServer.viewport_get_measured_render_time_gpu(view.get_viewport_rid())
 					sample["visible_draws"] = view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
@@ -73,7 +94,7 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 					sample["repeat"] = repeat_index
 					records.append(sample)
 					previous = now
-				if repeat_index==0:
+				if repeat_index==0 and capture:
 					view.get_texture().get_image().save_png(folder.path_join(settings.name+"-"+phase+".png"))
 			result.phases[phase] = records
 			report.workloads[settings.name] = result

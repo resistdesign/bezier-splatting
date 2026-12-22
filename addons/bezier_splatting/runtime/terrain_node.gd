@@ -355,6 +355,10 @@ func set_reflection_clip(plane: Vector4) -> void:
 		_batches.reflection_clip(plane)
 
 func sync_render_view() -> void:
+	# The mirror renders on demand. Its cache must include pending geometry
+	# even when the reflected camera never moves after installation.
+	if _rebuild_pending:
+		_rebuild()
 	if _batches is Adaptive and is_visible_in_tree():
 		_batches.sync_view()
 
@@ -500,6 +504,8 @@ func _schedule_rebuild() -> void:
 
 
 func _rebuild() -> void:
+	if not _rebuild_pending:
+		return
 	_rebuild_pending = false
 	if not is_inside_tree():
 		return

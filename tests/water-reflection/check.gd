@@ -25,6 +25,14 @@ func _run() -> void:
 	if report.packaged:
 		_check(not OS.has_feature("editor") and not DirAccess.dir_exists_absolute("res://addons/estragon"), "standalone game")
 	_fixture()
+	if graphical:
+		for frame in 6:
+			await _frames(1)
+			if _updates() > 0:
+				break
+		var first_terrain: Dictionary = water.reflection_stats().get("terrain", {})
+		_check(first_terrain.get("cells", first_terrain.get("splats", 0)) > 0,
+			"first scheduled mirror frame includes terrain before it is cached")
 	await _frames()
 	var initial_updates := _updates()
 	var initial := _capture(water.reflection_texture(),"reflection")
@@ -217,6 +225,7 @@ func _fixture() -> void:
 	camera.look_at(Vector3(0,0,-1))
 	camera.current = true
 	terrain = BezierTerrain3D.new()
+	terrain.adaptive_lod = true
 	view.add_child(terrain)
 	var patches: Array[Dictionary] = []
 	for z in 4:

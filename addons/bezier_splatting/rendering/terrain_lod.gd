@@ -167,14 +167,12 @@ func sync_view() -> void:
 func update_view(camera: Camera3D,size: Vector2) -> void:
 	_view_updates += 1
 	var start:=Time.get_ticks_usec()
+	var grouped := batch_submissions and _surface_mode == 0 and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]
 	var plan:=_plan.plan(camera,global_transform,size,clampi(minimum,1,64),clampi(maximum,minimum,64),
-		maxf(pixel_error,0.01),adaptive,cull,cast_shadows and shadow_casters,budget)
+		maxf(pixel_error,0.01),adaptive,cull,cast_shadows and shadow_casters,budget,grouped)
 	var planned_usec:=Time.get_ticks_usec()-start
-	var wanted: Dictionary={}
-	for candidate: Plan.Candidate in plan.candidates:
-		wanted[candidate.chart.index]=candidate.resolution
 	var submission: Dictionary
-	if batch_submissions and _surface_mode == 0 and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]:
+	if grouped:
 		for instance: MultiMeshInstance3D in _active.values():
 			instance.free()
 		_active.clear()
@@ -183,10 +181,14 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 		_meshes.clear()
 		_reference_carrier_bytes = 0
 		_pending_reference_coefficients = 0
-		submission = _grouped.sync(self, plan.candidates, wanted, render_layers, cast_shadows, _group_material)
+		submission = _grouped.sync(self, plan.selection, plan.stats.submitted_patches - plan.stats.visible_patches,
+			render_layers, cast_shadows, _group_material)
 		submission["resized_batches"] = plan.stats.changed_lod
 	else:
 		_grouped.clear_groups()
+		var wanted: Dictionary = {}
+		for candidate: Plan.Candidate in plan.candidates:
+			wanted[candidate.chart.index] = candidate.resolution
 		submission = _submit_reference(plan.candidates, wanted)
 	_stats=plan.stats
 	_stats.merge(submission)

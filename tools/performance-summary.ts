@@ -26,6 +26,9 @@ const fields = [
   'reflection.cpu_update_usec', 'reflection.viewport_cpu_ms', 'reflection.viewport_gpu_ms',
   'reflection.draw_calls', 'reflection.primitives', 'projected_light.cpu_update_usec',
   'reflection.terrain.planning_usec', 'reflection.terrain.update_usec', 'reflection.terrain.cells',
+  'to_process_ms', 'process_through_draw_ms', 'passes.terrain.planner_ms', 'passes.reflection.planner_ms',
+  'passes.terrain.cells', 'passes.reflection.cells', 'passes.terrain.submit_ms', 'passes.reflection.submit_ms',
+  'passes.shadow.submit_ms', 'passes.water_depth.submit_ms', 'passes.water_optical.submit_ms', 'passes.projected_light.submit_ms',
 ];
 
 function summarize(phases: Phases) {
@@ -38,6 +41,12 @@ function summarize(phases: Phases) {
       });
       return [field, distribution(values)];
     }).filter(([, value]) => value !== null));
+    const completion = records.map(row => row.host_ms).filter((value): value is number => typeof value === 'number');
+    if (completion.length) {
+      summary.host_over_60hz_budget = completion.filter(ms => ms > 1000 / 60).length;
+      summary.first_host_ms_by_repeat = records.filter((record, index) =>
+        index === 0 || record.repeat !== records[index - 1].repeat).map(record => record.host_ms);
+    }
     return [phase, summary];
   }));
 }

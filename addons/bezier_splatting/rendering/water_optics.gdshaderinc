@@ -47,16 +47,17 @@ vec3 local_position(vec3 view_position, mat4 inverse_view) {
 	return (world_to_water * inverse_view * vec4(view_position, 1.0)).xyz;
 }
 
-bool valid_refraction(vec3 p, vec3 surface, mat4 inverse_view, bool from_below) {
+bool valid_refraction(vec3 p, vec3 surface, mat4 inverse_view, bool from_below,
+		out vec3 local, out float height) {
 	// The displaced screen ray must still hit a receiver behind the interface.
 	if (p.z >= surface.z - 0.002) {
 		return false;
 	}
-	vec3 local = local_position(p, inverse_view);
+	local = local_position(p, inverse_view);
 	if (any(lessThan(local.xz, water_extent.xy)) || any(greaterThan(local.xz, water_extent.zw))) {
 		return false;
 	}
-	float height = water_jet(local.xz).x;
+	height = water_jet(local.xz).x;
 	return from_below ? local.y >= height - 0.025 : local.y <= height + 0.025;
 }
 
@@ -88,18 +89,22 @@ void fragment() {
 			vec2 shifted = SCREEN_UV + shift;
 			vec3 candidate;
 			vec3 candidate_color;
-			if (refraction_amount > 0.0 && all(greaterThanEqual(shifted, vec2(0.0))) &&
+			vec3 candidate_local;
+			float candidate_height;
+			bool refracted = refraction_amount > 0.0 && all(greaterThanEqual(shifted, vec2(0.0))) &&
 					all(lessThanEqual(shifted, vec2(1.0))) &&
 					receiver(shifted, INV_PROJECTION_MATRIX, candidate, candidate_color) &&
-					valid_refraction(candidate, VERTEX, INV_VIEW_MATRIX, from_below)) {
+					valid_refraction(candidate, VERTEX, INV_VIEW_MATRIX, from_below, candidate_local, candidate_height);
+			if (refracted) {
 				p = candidate;
 				lit = candidate_color;
-				local = local_position(p, INV_VIEW_MATRIX);
+				local = candidate_local;
 			}
 			float wet_path = 0.0;
 			if (tint_enabled && !from_below && all(greaterThanEqual(local.xz, water_extent.xy)) &&
 					all(lessThanEqual(local.xz, water_extent.zw))) {
-				float wet = smoothstep(0.0, 0.025, water_jet(local.xz).x - local.y);
+				float receiver_height = refracted ? candidate_height : water_jet(local.xz).x;
+				float wet = smoothstep(0.0, 0.025, receiver_height - local.y);
 				wet_path = clamp(length(p - VERTEX), 0.0, 12.0) * wet;
 			}
 			// Surface-only underwater view: above-interface receivers have no

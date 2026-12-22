@@ -97,6 +97,8 @@ func run() -> void:
 	var low:=Plan.projected_scale(camera,Vector2(480,320),10)
 	var high:=Plan.projected_scale(camera,Vector2(960,640),10)
 	check(is_equal_approx(high,low*2),"framebuffer sensitivity")
+	check(is_equal_approx(Plan.stretch_bound(Basis.IDENTITY),1.0),"orthogonal unit transform preserves the projected error scale")
+	check_dense_reuse()
 	check_edge_updates(viewport)
 	report={"cases":cases,"rejected_carrier_vertices":witnesses,"failures":failures}
 	var file:=FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
@@ -105,6 +107,39 @@ func run() -> void:
 	print(JSON.stringify(report))
 	quit(0 if failures.is_empty() else 1)
 
+
+func check_dense_reuse() -> void:
+	var dense := Plan.new()
+	var reference := Plan.new()
+	for planner in [dense, reference]:
+		for group in 8:
+			var chunk := Plan.Chunk.new()
+			for slot in 24:
+				var chart := Plan.Chart.new()
+				chart.index = group*24+slot
+				chart.bounds = AABB(Vector3(group*2.0-8.0,0.0,-slot*0.8),Vector3(2.0,0.4,0.8))
+				chart.error = 0.01 + (slot % 5)*0.03
+				chunk.charts.append(chart)
+			planner.chunks.append(chunk)
+		planner.chart_count = 192
+	var reused := 0
+	for step in 40:
+		var close_view := step >= 15 and step < 30
+		camera.position = Vector3(step*0.018, 3.0, 1.5) if close_view else Vector3(step*0.025, 18.0, 30.0)
+		camera.look_at(Vector3(1.0,0.0,-8.0))
+		camera.near = 0.2 + step*0.004
+		var budget := 4200 if step in [10, 22, 32] else Plan.MAX_CELLS
+		var expected := reference.plan(camera,Transform3D.IDENTITY,Vector2(2720,1796),4,32,0.35,true,true,true,budget)
+		var actual := dense.plan(camera,Transform3D.IDENTITY,Vector2(2720,1796),4,32,0.35,true,true,true,budget,true)
+		var expected_selection := PackedInt32Array()
+		expected_selection.resize(reference.chart_count)
+		for candidate: Plan.Candidate in expected.candidates:
+			expected_selection[candidate.chart.index] = candidate.resolution if candidate.camera_visible else -candidate.resolution
+		check(actual.selection == expected_selection, "dense reuse preserves visibility and density through camera or budget change")
+		for key in ["cells", "visible_patches", "submitted_patches", "lod_min", "lod_max", "changed_lod"]:
+			check(actual.stats[key] == expected.stats[key], "dense plan preserves " + key)
+		reused += actual.stats.reused_chunks
+	check(reused > 0, "moving dense path exercises conservative chunk reuse")
 
 func check_edge_updates(viewport: Viewport) -> void:
 	var flat: Array[float] = []
