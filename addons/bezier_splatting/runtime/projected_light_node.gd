@@ -13,6 +13,10 @@ const PACKED_GAIN := 4.0
 @export var inspect_ground := false
 ## Modulate native direct lighting in both water-visible and inspection views.
 @export var filter_receivers := false
+## When enabled, hiding water suspends projection unless inspection is requested.
+@export var suspend_hidden_water := false
+## Explicit map consumers can keep the diagnostic irradiance even with all effects off.
+@export var skip_unused_projection := false
 @export var receiver_tint := true
 @export var concentration := true
 @export var depletion := true
@@ -39,12 +43,18 @@ var _draw_key: Array = []
 var _frame_key: Array = []
 var _stats: Dictionary = {}
 var _updates: int
+var _last_update_frame: int = -1
 var _builds: int
 var _bound_meshes: Dictionary[BezierWetReceiverMaterial, bool] = {}
 var _receiver_state: Array = []
+var _resume_pending: bool
 
 func _ready() -> void:
 	process_priority = 70
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_resume_pending = true
 
 func _exit_tree() -> void:
 	_release_receiver()
@@ -60,23 +70,33 @@ func _release_receiver() -> void:
 	_terrain = null
 
 func irradiance_texture() -> ViewportTexture:
-	return _view.get_texture() if _stats.get("status") == "active" else null
+	return _view.get_texture() if _stats.get("status") == "active" and is_instance_valid(_view) else null
 
 func projection_stats() -> Dictionary:
 	var result := _stats.duplicate()
-	if _stats.get("status") == "active":
+	if _stats.get("status") == "active" and is_instance_valid(_view):
 		var rid := _view.get_viewport_rid()
 		result["viewport_cpu_ms"] = RenderingServer.viewport_get_measured_render_time_cpu(rid)
 		result["viewport_gpu_ms"] = RenderingServer.viewport_get_measured_render_time_gpu(rid)
 		result["splat_batches"] = 1
+		result["scheduled_this_frame"] = _last_update_frame == Engine.get_process_frames()
 	return result
 
 func _process(_delta: float) -> void:
 	var started := Time.get_ticks_usec()
+	if _resume_pending:
+		_resume_pending = false
+		invalidate_render_targets()
 	var terrain := water.terrain if is_instance_valid(water) else null
 	var camera := get_viewport().get_camera_3d()
 	if not enabled or not _supported(terrain, camera):
 		_suspend("disabled" if not enabled else "requires colocated water, scalar terrain, camera and directional light")
+		return
+	if suspend_hidden_water and not inspect_ground and not water.is_visible_in_tree():
+		_suspend("hidden water")
+		return
+	if suspend_hidden_water and water.entirely_dry() and mesh_receivers.is_empty():
+		_suspend("entirely dry water")
 		return
 	if sun.light_energy <= 0.0 or (sun.light_cull_mask & terrain.render_layers) == 0:
 		_suspend("sun does not illuminate receiver")
@@ -87,6 +107,20 @@ func _process(_delta: float) -> void:
 		return
 	if _terrain != terrain:
 		_release_receiver()
+	var per_pixel := not bool(ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
+	var direct := filter_receivers and per_pixel
+	var gain := clampf(strength,0.0,1.0) if is_finite(strength) else 0.0
+	if filter_receivers and (not direct or (skip_unused_projection and ((not concentration and not depletion) or gain == 0.0))):
+		if is_instance_valid(_view):
+			_release_receiver()
+		_release_target()
+		if direct and receiver_tint:
+			_publish_receiver(terrain, water.extent, 0.0, 1.0, true)
+			_stats = {"status":"tint only","receiver_mode":"direct","ground_bound":_terrain == terrain,
+				"mesh_receivers":_bound_meshes.size(),"updates":_updates,"rays":0}
+		else:
+			_suspend("receiver effects disabled" if direct else "vertex shading fallback")
+		return
 	var receiver_side := clampi(receiver_resolution, 17, 257)
 	var receiver_key := [terrain.get_instance_id(), terrain.terrain_revision, receiver_side, packed_receiver]
 	if receiver_key != _receiver_key:
@@ -115,9 +149,7 @@ func _process(_delta: float) -> void:
 		_material.set_shader_parameter("launch_rect", _rect_uniform(launch))
 		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_updates += 1
-	var gain := clampf(strength,0.0,1.0) if is_finite(strength) else 0.0
-	var per_pixel := not bool(ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
-	var direct := filter_receivers and per_pixel
+		_last_update_frame = Engine.get_process_frames()
 	if direct or (inspect_ground and not filter_receivers and gain > 0.0):
 		_publish_receiver(terrain, region, gain, PACKED_GAIN if packed else 1.0, direct)
 	else:
@@ -139,11 +171,13 @@ func _publish_receiver(terrain: BezierTerrain3D, region: Rect2, gain: float, dec
 	var solar := sun.global_basis.z.normalized()
 	var absorption := sunlight_absorption.clamp(Vector3.ZERO,Vector3.ONE*10.0) \
 		if sunlight_absorption.is_finite() else Vector3.ZERO
-	var state := [_updates, direct, gain, transform, solar, receiver_tint, concentration, depletion, absorption]
+	var target: Texture2D = _view.get_texture() if is_instance_valid(_view) else null
+	var state := [_updates, target, direct, gain, transform, solar, receiver_tint, concentration, depletion, absorption,
+		water.wave_time, water.level, water.effective_amplitude(), water.extent]
 	var refresh := _terrain != terrain or state != _receiver_state
 	if refresh:
 		_receiver_state = state
-		_binding.texture = _view.get_texture()
+		_binding.texture = target
 		_binding.region = region
 		_binding.extent = water.extent
 		_binding.to_source = transform
@@ -154,8 +188,8 @@ func _publish_receiver(terrain: BezierTerrain3D, region: Rect2, gain: float, dec
 		_binding.sun_direction = solar
 		_binding.world_scale = water.global_basis.y.length()
 		_binding.tint = receiver_tint
-		_binding.concentration = concentration
-		_binding.depletion = depletion
+		_binding.concentration = concentration and target != null
+		_binding.depletion = depletion and target != null
 		_binding.absorption = absorption
 		if terrain.publish_projected_light(self, _binding):
 			_terrain = terrain
@@ -185,10 +219,23 @@ func _supported(terrain: BezierTerrain3D, camera: Camera3D) -> bool:
 
 func _suspend(reason: String) -> void:
 	_release_receiver()
-	if is_instance_valid(_view):
-		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_frame_key.clear()
+	_release_target()
 	_stats = {"status":reason}
+
+func invalidate_render_targets() -> void:
+	_suspend("invalidated")
+
+func _release_target() -> void:
+	if is_instance_valid(_view):
+		_view.free()
+		_view = null
+		_draw = null
+		_material = null
+		_binding.texture = null
+		_grid = Grid.new()
+		_receiver_key.clear()
+		_draw_key.clear()
+	_frame_key.clear()
 
 func _region(camera: Camera3D, domain: Rect2, radius: float) -> Rect2:
 	var inverse := water.global_transform.affine_inverse()

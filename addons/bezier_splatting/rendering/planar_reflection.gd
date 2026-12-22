@@ -14,7 +14,9 @@ var _light_views: Dictionary[int, Light3D] = {}
 var _resources: Dictionary[Resource, bool] = {}
 var _property_names: Dictionary[Resource, PackedStringArray] = {}
 var _previous: Array = []
+var _previous_pose: Transform3D
 var _generation: int
+var _last_draw_frame: int = -120
 var _dirty: bool = true
 var _stats: Dictionary = {}
 
@@ -42,7 +44,7 @@ func pause() -> void:
 
 func refresh(source: Camera3D, plane: Plane, framebuffer: Vector2, scale: float, far_limit: float,
 		cache: bool, scene_revision: int, terrain: BezierTerrain3D,
-		meshes: Array[MeshInstance3D], lights: Array[Light3D]) -> void:
+		meshes: Array[MeshInstance3D], lights: Array[Light3D], interval: int = 1) -> void:
 	var started := Time.get_ticks_usec()
 	var camera_pose := source.get_camera_transform()
 	var basis := camera_pose.basis.orthonormalized()
@@ -53,7 +55,7 @@ func refresh(source: Camera3D, plane: Plane, framebuffer: Vector2, scale: float,
 	var far_plane := maxf(source.near + 0.01, minf(far_limit, source.far))
 	var environment := source.environment if source.environment != null else source.get_world_3d().environment
 	var clip := Vector4(plane.normal.x, plane.normal.y, plane.normal.z, -plane.d)
-	var signature: Array = [source.get_instance_id(), reflected, source.projection, source.fov, source.size,
+	var signature: Array = [source.get_instance_id(), source.projection, source.fov, source.size,
 		source.frustum_offset, source.keep_aspect, source.near, far_plane, target, source.cull_mask, clip,
 		environment, source.attributes, scene_revision]
 	var watched: Dictionary[Resource, bool] = {}
@@ -69,7 +71,9 @@ func refresh(source: Camera3D, plane: Plane, framebuffer: Vector2, scale: float,
 	var omissions := _sync_meshes(meshes, source, clip, plane, signature, watched)
 	_sync_lights(lights, source, plane, signature)
 	_update_watches(watched)
-	var redraw := not cache or _dirty or signature != _previous
+	var frame := Engine.get_process_frames()
+	var pose_changed := reflected != _previous_pose
+	var redraw := _dirty or signature != _previous or ((pose_changed or not cache) and frame-_last_draw_frame >= interval)
 	if redraw:
 		if size != target:
 			size = target
@@ -85,10 +89,12 @@ func refresh(source: Camera3D, plane: Plane, framebuffer: Vector2, scale: float,
 		camera.environment = environment
 		camera.attributes = source.attributes
 		_previous = signature
+		_previous_pose = reflected
 		_dirty = false
 		_generation += 1
+		_last_draw_frame = frame
 		render_target_update_mode = UPDATE_ONCE
-	_stats = {"status":"live" if not cache else ("refreshed" if redraw else "cached"),
+	_stats = {"status":("live" if not cache else "refreshed") if redraw else ("cadence hold" if pose_changed or not cache else "cached"),
 		"updates":_generation, "resolution":[target.x,target.y], "omitted_meshes":omissions,
 		"cpu_update_usec":Time.get_ticks_usec()-started}
 
@@ -102,6 +108,7 @@ func stats() -> Dictionary:
 	result["viewport_gpu_ms"] = RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	result["draw_calls"] = get_render_info(RENDER_INFO_TYPE_VISIBLE, RENDER_INFO_DRAW_CALLS_IN_FRAME)
 	result["primitives"] = get_render_info(RENDER_INFO_TYPE_VISIBLE, RENDER_INFO_PRIMITIVES_IN_FRAME)
+	result["scheduled_this_frame"] = _last_draw_frame == Engine.get_process_frames()
 	return result
 
 func _sync_terrain(source: BezierTerrain3D, main: Camera3D, clip: Vector4,

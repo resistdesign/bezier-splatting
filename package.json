@@ -29,7 +29,8 @@
     "water:optics-check": "node tools/water-optics-check.ts",
     "water:reflection-check": "node tools/water-reflection-check.ts",
     "water:light-check": "node tools/projected-light-check.ts",
-    "water:receivers-check": "node tools/filtered-receivers-check.ts"
+    "water:receivers-check": "node tools/filtered-receivers-check.ts",
+    "water:quality-check": "node tools/quality-profiles-check.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

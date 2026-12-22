@@ -34,6 +34,9 @@ const OPTICAL_PRIORITY := -99
 @export_group("Planar Reflection")
 @export var reflection_enabled: bool = false
 @export var reflection_cache: bool = true
+## Minimum frame interval for camera-motion or forced refreshes of the mirror.
+## Scene, projection and size changes always refresh immediately.
+@export_range(1, 120) var reflection_interval_frames: int = 1
 @export_range(0.1, 1.0) var reflection_scale: float = 0.5
 @export_range(1.0, 2048.0) var reflection_distance: float = 128.0
 @export_range(0.0, 3.0) var reflection_distortion: float = 1.0
@@ -70,10 +73,15 @@ var _effective_mode: OpticalMode = OpticalMode.OPAQUE
 var _reflection: ReflectionView
 var _reflection_state: Array = []
 var _reflection_status := "disabled"
+var _resume_pending: bool
 
 func _ready() -> void:
 	add_to_group("bezier_water_bodies")
 	process_priority = 50
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_resume_pending = true
 
 ## Optional debug readback source. The runtime does not read this texture to CPU.
 func reflection_texture() -> ViewportTexture:
@@ -107,6 +115,21 @@ func local_bounds() -> AABB:
 func rendering_counts() -> Dictionary:
 	return _stats.duplicate()
 
+## Conservative proof for the current water/terrain pair, independent of visibility.
+func entirely_dry() -> bool:
+	return _valid and _dry == grid.x * grid.y
+
+## Recreate owned targets and chart materials after an explicit renderer reset.
+func invalidate_render_targets() -> void:
+	_reflection_state.clear()
+	for instance: GeometryInstance3D in _active.values():
+		_bind_reflection(instance.material_override as ShaderMaterial)
+	if is_instance_valid(_reflection):
+		_reflection.free()
+		_reflection = null
+	_reflection_status = "invalidated"
+	_configuration.clear()
+
 ## This is the initial single-sample Mobile optical contract from ADR-0002.
 ## Geometry remains available if that viewport cannot supply resolved opaque depth.
 func optical_capabilities() -> Dictionary:
@@ -115,6 +138,7 @@ func optical_capabilities() -> Dictionary:
 	var supported := backend != "mobile" or viewport == null or viewport.msaa_3d == Viewport.MSAA_DISABLED
 	return {"backend":backend, "opaque_depth_available":supported,
 		"requested_mode":optical_mode, "effective_mode":_mode_for(supported),
+		"status":"disabled" if optical_mode == OpticalMode.OPAQUE or geometry_only else ("supported" if supported else "unsupported"),
 		"reason":"" if supported else "Mobile MSAA depth is unavailable; use single sample for water optics."}
 
 func _mode_for(supported: bool) -> OpticalMode:
@@ -148,6 +172,9 @@ func _overlaps() -> bool:
 
 func _process(delta: float) -> void:
 	var start := Time.get_ticks_usec()
+	if _resume_pending:
+		_resume_pending = false
+		invalidate_render_targets()
 	if animated:
 		wave_time += delta
 	var camera := get_viewport().get_camera_3d()
@@ -164,6 +191,13 @@ func _process(delta: float) -> void:
 	if signature != _configuration:
 		_configuration = signature
 		_rebuild(valid, can_dry)
+	if not is_visible_in_tree():
+		if not _active.is_empty():
+			_rebuild(valid, can_dry)
+		_view.clear()
+		_stats = {"status":"hidden","splats":0,"batch_submissions":0,"depth_submissions":0,"optical_submissions":0}
+		_update_reflection(null, Vector2.ZERO)
+		return
 	if not _valid or camera == null:
 		_update_reflection(null, Vector2.ZERO)
 		return
@@ -204,14 +238,14 @@ func _update_reflection(camera: Camera3D, framebuffer: Vector2) -> void:
 					add_child(_reflection)
 				var scale := clampf(reflection_scale,0.1,1.0) if is_finite(reflection_scale) else 0.5
 				_reflection.refresh(camera, plane, framebuffer, scale, limit, reflection_cache,
-					reflection_scene_revision, terrain, reflection_meshes, reflection_lights)
+					reflection_scene_revision, terrain, reflection_meshes, reflection_lights,
+					clampi(reflection_interval_frames,1,120))
 				var distortion := clampf(reflection_distortion,0.0,3.0) if is_finite(reflection_distortion) else 0.0
 				state = [_reflection.get_texture(), _reflection.projection_from_world(), global_transform, distortion]
 	if reason != "active" and is_instance_valid(_reflection):
 		_reflection.pause()
-		if not reflection_enabled:
-			_reflection.free()
-			_reflection = null
+		_reflection.free()
+		_reflection = null
 	_reflection_status = reason
 	if state != _reflection_state:
 		_reflection_state = state

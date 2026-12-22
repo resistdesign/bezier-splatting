@@ -5,6 +5,7 @@ const Entry = preload("../../addons/estragon/runtime/node/estragon_2d.gd")
 const Row = preload("../../addons/estragon/runtime/node/hbox.gd")
 const Text = preload("../../addons/estragon/runtime/node/text.gd")
 const Button = preload("../../addons/estragon/runtime/node/button.gd")
+const Terrain = preload("../../addons/bezier_splatting/preview/terrain.gd")
 
 @bindable var preview_visible: bool = true
 
@@ -21,3 +22,7 @@ func build_view() -> Element:
 func toggle_preview() -> void:
     preview_visible = not preview_visible
     preview.visible = preview_visible
+    var viewport := preview.get_node("Viewport") as SubViewport
+    var scene := viewport.get_node("Terrain") as Terrain
+    scene.set_preview_visible(preview_visible)
+    viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if preview_visible else SubViewport.UPDATE_DISABLED

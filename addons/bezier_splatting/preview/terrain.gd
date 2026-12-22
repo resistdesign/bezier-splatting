@@ -3,6 +3,18 @@ extends Node3D
 const Job = preload("res://addons/bezier_splatting/generation/landscape_job.gd")
 
 @onready var terrain: BezierTerrain3D = $Patches
+var _inspection: bool
+
+func set_preview_visible(active: bool) -> void:
+	visible = active
+	var projector := get_node_or_null("ProjectedLight") as BezierProjectedLight3D
+	if projector != null:
+		projector.inspect_ground = active and _inspection
+
+func apply_quality_profile(profile: BezierQualityProfile) -> Error:
+	var water := get_node_or_null("Water") as BezierWater3D
+	var projector := get_node_or_null("ProjectedLight") as BezierProjectedLight3D
+	return profile.apply(terrain, water, projector) if profile != null else ERR_INVALID_PARAMETER
 
 func _ready() -> void:
 	var options := {"preset":"hills","seed":312,"relief":1.0,"scale":1.0,"detail":0.4,"size":24,"grid":6}
@@ -44,6 +56,12 @@ func _ready() -> void:
 	projector.filter_receivers = true
 	add_child(projector)
 	var inspect := "--inspect-light" in OS.get_cmdline_user_args()
+	_inspection = inspect
+	projector.inspect_ground = inspect
+	var profile := BezierQualityProfile.preset(BezierQualityProfile.recommended_tier())
+	if apply_quality_profile(profile) != OK:
+		push_error("Preview quality application failed")
+		return
 	if inspect:
 		water.hide()
 	$Camera.look_at(Vector3.ZERO)
@@ -54,10 +72,9 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var pass_ready: bool = projector.projection_stats().get("ground_bound", false) \
-			and (inspect or water.reflection_stats().get("updates", 0) > 0)
+			and (inspect or not profile.reflection or water.reflection_stats().get("updates", 0) > 0)
 		if (terrain.rendering_counts().get("patches", 0) != 36 or terrain.sample_geometry(0, 0) == null
-				or water.rendering_counts().get("splats", 0) <= 0
-				or water.rendering_counts().get("depth_submissions", 0) <= 0
+				or (not inspect and water.rendering_counts().get("splats", 0) <= 0)
 				or not pass_ready
 				or not FileAccess.file_exists("res://addons/bezier_splatting/contract/bezier-assets-v1.schema.json")):
 			push_error("Terrain startup failed")

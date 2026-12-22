@@ -1,0 +1,1859 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"backend": "mobile",
+	"failures": [],
+	"geometry_comparison": {
+		"mean_rgb_error": 0.0,
+		"pixels_above_0_05": 0,
+		"splats": {
+			"adapter": "AMD Radeon Pro 5300M",
+			"backend": "mobile",
+			"cpu_ms": {
+				"p50": 0.291000008583069,
+				"p95": 0.382999986410141
+			},
+			"draws": 46,
+			"driver_status": "see backend feature status",
+			"fps": 59.928460400397,
+			"frame_ms": {
+				"p50": 16.656,
+				"p95": 17.306
+			},
+			"framebuffer": [
+				600.0,
+				450.0
+			],
+			"gpu_ms": {
+				"p50": 8.01299953460693,
+				"p95": 13.2559995651245
+			},
+			"light_cpu_ms": null,
+			"light_gpu_ms": null,
+			"light_refresh_samples": 0,
+			"lighting": {
+				"analytic_fragment_normals": true,
+				"diagnostics": [],
+				"direct_light_mask": 4294967295,
+				"directional_pcss_available": false,
+				"headless": false,
+				"light_type": "DirectionalLight3D",
+				"rendering_driver": "vulkan",
+				"rendering_method": "mobile",
+				"retains_off_camera_casters": true,
+				"shadow_caster_mask": 4294967295,
+				"shadow_enabled": true,
+				"terrain_casts_shadows": true,
+				"terrain_layers": 1
+			},
+			"mirror_cpu_ms": null,
+			"mirror_gpu_ms": null,
+			"mirror_refresh_samples": 0,
+			"optics": {
+				"backend": "mobile",
+				"effective_mode": 2,
+				"opaque_depth_available": true,
+				"reason": "",
+				"requested_mode": 2,
+				"status": "supported"
+			},
+			"output_texture_size": [
+				600,
+				450
+			],
+			"primitives": 38912,
+			"projected_light": {
+				"carrier_triangles": 8192,
+				"cpu_update_usec": 69,
+				"decode_scale": 1.0,
+				"ground_bound": true,
+				"map_resolution": 256,
+				"mesh_receivers": 0,
+				"packed_irradiance": false,
+				"packed_receiver": false,
+				"rays": 4096,
+				"receiver_builds": 9,
+				"receiver_bytes": 66564,
+				"receiver_mode": "direct",
+				"receiver_resolution": 129,
+				"region": [
+					-12.0,
+					-12.0,
+					24.0,
+					24.0
+				],
+				"scheduled_this_frame": false,
+				"splat_batches": 1,
+				"status": "active",
+				"target_bytes": 524288,
+				"updates": 199,
+				"viewport_cpu_ms": 0.0390000008046627,
+				"viewport_gpu_ms": 1.94200003147125
+			},
+			"recommended_tier": 2,
+			"reflection": {
+				"status": "disabled"
+			},
+			"terrain": {
+				"carrier_triangles": 8192,
+				"coefficients": 256,
+				"patch_submissions": 16,
+				"patches": 16,
+				"reference_triangles": 0,
+				"splats": 4096
+			},
+			"video_bytes": 64115168.0,
+			"water": {
+				"batch_submissions": 30,
+				"budget_limited": 0,
+				"carrier_triangles": 15360,
+				"cells": 7680,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"cpu_update_usec": 114,
+				"culled_patches": 0,
+				"depth_submissions": 30,
+				"dry_patches": 6,
+				"effective_min": 8,
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"frustum_culled_patches": 0,
+				"lod_max": 16,
+				"lod_min": 16,
+				"optical_mode": 2,
+				"optical_submissions": 30,
+				"patch_tests": 0,
+				"patches": 36,
+				"reference_triangles": 0,
+				"sort_usec": 4,
+				"splats": 7680,
+				"status": "ready",
+				"submitted_patches": 30,
+				"total_raster_triangles": 30720,
+				"total_submissions": 60,
+				"visible_chunks": 1,
+				"visible_patches": 30
+			}
+		},
+		"triangles": {
+			"adapter": "AMD Radeon Pro 5300M",
+			"backend": "mobile",
+			"cpu_ms": {
+				"p50": 0.275999993085861,
+				"p95": 0.393999993801117
+			},
+			"draws": 46,
+			"driver_status": "see backend feature status",
+			"fps": 59.9887895949444,
+			"frame_ms": {
+				"p50": 16.684,
+				"p95": 18.069
+			},
+			"framebuffer": [
+				600.0,
+				450.0
+			],
+			"gpu_ms": {
+				"p50": 3.16300010681152,
+				"p95": 11.5620002746582
+			},
+			"light_cpu_ms": null,
+			"light_gpu_ms": null,
+			"light_refresh_samples": 0,
+			"lighting": {
+				"analytic_fragment_normals": true,
+				"diagnostics": [],
+				"direct_light_mask": 4294967295,
+				"directional_pcss_available": false,
+				"headless": false,
+				"light_type": "DirectionalLight3D",
+				"rendering_driver": "vulkan",
+				"rendering_method": "mobile",
+				"retains_off_camera_casters": true,
+				"shadow_caster_mask": 4294967295,
+				"shadow_enabled": true,
+				"terrain_casts_shadows": true,
+				"terrain_layers": 1
+			},
+			"mirror_cpu_ms": null,
+			"mirror_gpu_ms": null,
+			"mirror_refresh_samples": 0,
+			"optics": {
+				"backend": "mobile",
+				"effective_mode": 2,
+				"opaque_depth_available": true,
+				"reason": "",
+				"requested_mode": 2,
+				"status": "supported"
+			},
+			"output_texture_size": [
+				600,
+				450
+			],
+			"primitives": 38912,
+			"projected_light": {
+				"carrier_triangles": 8192,
+				"cpu_update_usec": 67,
+				"decode_scale": 1.0,
+				"ground_bound": true,
+				"map_resolution": 256,
+				"mesh_receivers": 0,
+				"packed_irradiance": false,
+				"packed_receiver": false,
+				"rays": 4096,
+				"receiver_builds": 9,
+				"receiver_bytes": 66564,
+				"receiver_mode": "direct",
+				"receiver_resolution": 129,
+				"region": [
+					-12.0,
+					-12.0,
+					24.0,
+					24.0
+				],
+				"scheduled_this_frame": false,
+				"splat_batches": 1,
+				"status": "active",
+				"target_bytes": 524288,
+				"updates": 199,
+				"viewport_cpu_ms": 0.0390000008046627,
+				"viewport_gpu_ms": 1.94200003147125
+			},
+			"recommended_tier": 2,
+			"reflection": {
+				"status": "disabled"
+			},
+			"terrain": {
+				"carrier_triangles": 0,
+				"coefficients": 256,
+				"patch_submissions": 16,
+				"patches": 16,
+				"reference_triangles": 8192,
+				"splats": 0
+			},
+			"video_bytes": 63567520.0,
+			"water": {
+				"batch_submissions": 30,
+				"budget_limited": 0,
+				"carrier_triangles": 0,
+				"cells": 7680,
+				"changed_lod": 0,
+				"chunk_tests": 1,
+				"cpu_update_usec": 110,
+				"culled_patches": 0,
+				"depth_submissions": 30,
+				"dry_patches": 6,
+				"effective_min": 8,
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"frustum_culled_patches": 0,
+				"lod_max": 16,
+				"lod_min": 16,
+				"optical_mode": 2,
+				"optical_submissions": 30,
+				"patch_tests": 0,
+				"patches": 36,
+				"reference_triangles": 15360,
+				"sort_usec": 4,
+				"splats": 0,
+				"status": "ready",
+				"submitted_patches": 30,
+				"total_raster_triangles": 30720,
+				"total_submissions": 60,
+				"visible_chunks": 1,
+				"visible_patches": 30
+			}
+		}
+	},
+	"graphical": true,
+	"packaged": false,
+	"profiles": {
+		"desktop": {
+			"fixed": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.275000005960464,
+					"p95": 0.395999997854233
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 60.0098266091072,
+				"frame_ms": {
+					"p50": 16.681,
+					"p95": 17.309
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 3.68099999427795,
+					"p95": 9.25899982452393
+				},
+				"light_cpu_ms": null,
+				"light_gpu_ms": null,
+				"light_refresh_samples": 0,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": null,
+				"mirror_gpu_ms": null,
+				"mirror_refresh_samples": 0,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 2,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 2,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 127872,
+				"projected_light": {
+					"carrier_triangles": 8192,
+					"cpu_update_usec": 60,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 256,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 4096,
+					"receiver_builds": 7,
+					"receiver_bytes": 66564,
+					"receiver_mode": "direct",
+					"receiver_resolution": 129,
+					"region": [
+						-12.0,
+						-12.0,
+						24.0,
+						24.0
+					],
+					"scheduled_this_frame": false,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 524288,
+					"updates": 7,
+					"viewport_cpu_ms": 0.0,
+					"viewport_gpu_ms": 0.0
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"cpu_update_usec": 115,
+					"draw_calls": 16,
+					"omitted_meshes": 0,
+					"primitives": 8192,
+					"resolution": [
+						300,
+						225
+					],
+					"scheduled_this_frame": false,
+					"status": "cached",
+					"updates": 2,
+					"viewport_cpu_ms": 0.0,
+					"viewport_gpu_ms": 0.0
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 0,
+					"carrier_payload_bytes": 28416,
+					"carrier_triangles": 4992,
+					"cells": 2496,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 24,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 165,
+					"removed_batches": 0,
+					"resized_batches": 0,
+					"shadow_only_patches": 0,
+					"sort_usec": 3,
+					"splats": 2496,
+					"submitted_patches": 16,
+					"update_usec": 274,
+					"view_updates": 2,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 66068064.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 61440,
+					"cells": 30720,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"cpu_update_usec": 239,
+					"culled_patches": 0,
+					"depth_submissions": 30,
+					"dry_patches": 6,
+					"effective_min": 8,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 32,
+					"lod_min": 32,
+					"optical_mode": 2,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 4,
+					"splats": 30720,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 122880,
+					"total_submissions": 60,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			},
+			"fixed_live": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.30799999833107,
+					"p95": 0.388999998569489
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 60.0209698263331,
+				"frame_ms": {
+					"p50": 16.66,
+					"p95": 17.085
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 1.92799997329712,
+					"p95": 6.48099994659424
+				},
+				"light_cpu_ms": {
+					"p50": 0.0390000008046627,
+					"p95": 0.0540000014007092
+				},
+				"light_gpu_ms": {
+					"p50": 0.259999990463257,
+					"p95": 2.16499996185303
+				},
+				"light_refresh_samples": 31,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": null,
+				"mirror_gpu_ms": null,
+				"mirror_refresh_samples": 0,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 2,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 2,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 127872,
+				"projected_light": {
+					"carrier_triangles": 8192,
+					"cpu_update_usec": 246,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 256,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 4096,
+					"receiver_builds": 7,
+					"receiver_bytes": 66564,
+					"receiver_mode": "direct",
+					"receiver_resolution": 129,
+					"region": [
+						-12.0,
+						-12.0,
+						24.0,
+						24.0
+					],
+					"scheduled_this_frame": true,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 524288,
+					"updates": 38,
+					"viewport_cpu_ms": 0.0540000014007092,
+					"viewport_gpu_ms": 2.09299993515015
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"cpu_update_usec": 126,
+					"draw_calls": 16,
+					"omitted_meshes": 0,
+					"primitives": 8192,
+					"resolution": [
+						300,
+						225
+					],
+					"scheduled_this_frame": false,
+					"status": "cached",
+					"updates": 2,
+					"viewport_cpu_ms": 0.0,
+					"viewport_gpu_ms": 0.0
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 0,
+					"carrier_payload_bytes": 28416,
+					"carrier_triangles": 4992,
+					"cells": 2496,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 24,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 165,
+					"removed_batches": 0,
+					"resized_batches": 0,
+					"shadow_only_patches": 0,
+					"sort_usec": 3,
+					"splats": 2496,
+					"submitted_patches": 16,
+					"update_usec": 274,
+					"view_updates": 2,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 66068064.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 61440,
+					"cells": 30720,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"cpu_update_usec": 424,
+					"culled_patches": 0,
+					"depth_submissions": 30,
+					"dry_patches": 6,
+					"effective_min": 8,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 32,
+					"lod_min": 32,
+					"optical_mode": 2,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 4,
+					"splats": 30720,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 122880,
+					"total_submissions": 60,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			},
+			"moving": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.193000003695488,
+					"p95": 0.301999986171722
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 60.0200692106423,
+				"frame_ms": {
+					"p50": 16.654,
+					"p95": 16.893
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 1.89199995994568,
+					"p95": 3.19199991226196
+				},
+				"light_cpu_ms": {
+					"p50": 0.0379999987781048,
+					"p95": 0.046000000089407
+				},
+				"light_gpu_ms": {
+					"p50": 0.261000007390976,
+					"p95": 2.57100009918213
+				},
+				"light_refresh_samples": 31,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": {
+					"p50": 0.370999991893768,
+					"p95": 0.433999985456467
+				},
+				"mirror_gpu_ms": {
+					"p50": 0.736000001430511,
+					"p95": 0.968999981880188
+				},
+				"mirror_refresh_samples": 31,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 2,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 2,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 127872,
+				"projected_light": {
+					"carrier_triangles": 8192,
+					"cpu_update_usec": 260,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 256,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 4096,
+					"receiver_builds": 7,
+					"receiver_bytes": 66564,
+					"receiver_mode": "direct",
+					"receiver_resolution": 129,
+					"region": [
+						-12.0,
+						-12.0,
+						24.0,
+						24.0
+					],
+					"scheduled_this_frame": true,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 524288,
+					"updates": 70,
+					"viewport_cpu_ms": 0.0379999987781048,
+					"viewport_gpu_ms": 0.256999999284744
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"cpu_update_usec": 197,
+					"draw_calls": 16,
+					"omitted_meshes": 0,
+					"primitives": 8192,
+					"resolution": [
+						300,
+						225
+					],
+					"scheduled_this_frame": true,
+					"status": "refreshed",
+					"updates": 33,
+					"viewport_cpu_ms": 0.361999988555908,
+					"viewport_gpu_ms": 0.674000024795532
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 0,
+					"carrier_payload_bytes": 28416,
+					"carrier_triangles": 4992,
+					"cells": 2496,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 24,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 191,
+					"removed_batches": 0,
+					"resized_batches": 0,
+					"shadow_only_patches": 0,
+					"sort_usec": 3,
+					"splats": 2496,
+					"submitted_patches": 16,
+					"update_usec": 310,
+					"view_updates": 33,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 66068064.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 61440,
+					"cells": 30720,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"cpu_update_usec": 1103,
+					"culled_patches": 0,
+					"depth_submissions": 30,
+					"dry_patches": 6,
+					"effective_min": 8,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 32,
+					"lod_min": 32,
+					"optical_mode": 2,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 4,
+					"splats": 30720,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 122880,
+					"total_submissions": 60,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			}
+		},
+		"integrated": {
+			"fixed": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.275000005960464,
+					"p95": 0.347000002861023
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 60.0114021664116,
+				"frame_ms": {
+					"p50": 16.668,
+					"p95": 18.133
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 3.34100008010864,
+					"p95": 8.92700004577637
+				},
+				"light_cpu_ms": null,
+				"light_gpu_ms": null,
+				"light_refresh_samples": 0,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": null,
+				"mirror_gpu_ms": null,
+				"mirror_refresh_samples": 0,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 2,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 2,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 71552,
+				"projected_light": {
+					"carrier_triangles": 2048,
+					"cpu_update_usec": 65,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 128,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 1024,
+					"receiver_builds": 8,
+					"receiver_bytes": 16900,
+					"receiver_mode": "direct",
+					"receiver_resolution": 65,
+					"region": [
+						-12.0,
+						-12.0,
+						24.0,
+						24.0
+					],
+					"scheduled_this_frame": false,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 131072,
+					"updates": 71,
+					"viewport_cpu_ms": 0.0379999987781048,
+					"viewport_gpu_ms": 0.250999987125397
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"cpu_update_usec": 126,
+					"draw_calls": 16,
+					"omitted_meshes": 0,
+					"primitives": 8192,
+					"resolution": [
+						150,
+						113
+					],
+					"scheduled_this_frame": false,
+					"status": "cached",
+					"updates": 34,
+					"viewport_cpu_ms": 0.368000000715256,
+					"viewport_gpu_ms": 0.757000029087067
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 12288,
+					"carrier_payload_bytes": 40704,
+					"carrier_triangles": 2432,
+					"cells": 1216,
+					"changed_lod": 4,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 2,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 16,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 188,
+					"removed_batches": 0,
+					"resized_batches": 4,
+					"shadow_only_patches": 0,
+					"sort_usec": 3,
+					"splats": 1216,
+					"submitted_patches": 16,
+					"update_usec": 408,
+					"view_updates": 34,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 64287328.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 34560,
+					"cells": 17280,
+					"changed_lod": 30,
+					"chunk_tests": 1,
+					"cpu_update_usec": 265,
+					"culled_patches": 0,
+					"depth_submissions": 30,
+					"dry_patches": 6,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 24,
+					"lod_min": 24,
+					"optical_mode": 2,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 4,
+					"splats": 17280,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 69120,
+					"total_submissions": 60,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			},
+			"fixed_live": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.316000014543533,
+					"p95": 0.402999997138977
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 59.9483320313305,
+				"frame_ms": {
+					"p50": 16.697,
+					"p95": 17.261
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 1.60500001907349,
+					"p95": 7.05700016021729
+				},
+				"light_cpu_ms": {
+					"p50": 0.0379999987781048,
+					"p95": 0.0439999997615814
+				},
+				"light_gpu_ms": {
+					"p50": 1.97200000286102,
+					"p95": 4.69199991226196
+				},
+				"light_refresh_samples": 31,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": null,
+				"mirror_gpu_ms": null,
+				"mirror_refresh_samples": 0,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 2,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 2,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 71552,
+				"projected_light": {
+					"carrier_triangles": 2048,
+					"cpu_update_usec": 242,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 128,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 1024,
+					"receiver_builds": 8,
+					"receiver_bytes": 16900,
+					"receiver_mode": "direct",
+					"receiver_resolution": 65,
+					"region": [
+						-12.0,
+						-12.0,
+						24.0,
+						24.0
+					],
+					"scheduled_this_frame": true,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 131072,
+					"updates": 102,
+					"viewport_cpu_ms": 0.0379999987781048,
+					"viewport_gpu_ms": 0.12899999320507
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"cpu_update_usec": 125,
+					"draw_calls": 16,
+					"omitted_meshes": 0,
+					"primitives": 8192,
+					"resolution": [
+						150,
+						113
+					],
+					"scheduled_this_frame": false,
+					"status": "cached",
+					"updates": 34,
+					"viewport_cpu_ms": 0.368000000715256,
+					"viewport_gpu_ms": 0.757000029087067
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 12288,
+					"carrier_payload_bytes": 40704,
+					"carrier_triangles": 2432,
+					"cells": 1216,
+					"changed_lod": 4,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 2,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 16,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 188,
+					"removed_batches": 0,
+					"resized_batches": 4,
+					"shadow_only_patches": 0,
+					"sort_usec": 3,
+					"splats": 1216,
+					"submitted_patches": 16,
+					"update_usec": 408,
+					"view_updates": 34,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 64287328.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 34560,
+					"cells": 17280,
+					"changed_lod": 30,
+					"chunk_tests": 1,
+					"cpu_update_usec": 423,
+					"culled_patches": 0,
+					"depth_submissions": 30,
+					"dry_patches": 6,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 24,
+					"lod_min": 24,
+					"optical_mode": 2,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 4,
+					"splats": 17280,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 69120,
+					"total_submissions": 60,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			},
+			"moving": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.29899999499321,
+					"p95": 0.544000029563904
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 59.9855284912515,
+				"frame_ms": {
+					"p50": 16.691,
+					"p95": 16.947
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 1.62199997901917,
+					"p95": 3.34800004959106
+				},
+				"light_cpu_ms": {
+					"p50": 0.0390000008046627,
+					"p95": 0.0570000000298023
+				},
+				"light_gpu_ms": {
+					"p50": 0.130999997258186,
+					"p95": 2.12100005149841
+				},
+				"light_refresh_samples": 31,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": {
+					"p50": 0.368000000715256,
+					"p95": 0.368000000715256
+				},
+				"mirror_gpu_ms": {
+					"p50": 0.757000029087067,
+					"p95": 0.757000029087067
+				},
+				"mirror_refresh_samples": 16,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 2,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 2,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 71552,
+				"projected_light": {
+					"carrier_triangles": 2048,
+					"cpu_update_usec": 320,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 128,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 1024,
+					"receiver_builds": 8,
+					"receiver_bytes": 16900,
+					"receiver_mode": "direct",
+					"receiver_resolution": 65,
+					"region": [
+						-12.0,
+						-12.0,
+						24.0,
+						24.0
+					],
+					"scheduled_this_frame": true,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 131072,
+					"updates": 134,
+					"viewport_cpu_ms": 0.0399999991059303,
+					"viewport_gpu_ms": 0.131999999284744
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"cpu_update_usec": 150,
+					"draw_calls": 16,
+					"omitted_meshes": 0,
+					"primitives": 8192,
+					"resolution": [
+						150,
+						113
+					],
+					"scheduled_this_frame": true,
+					"status": "refreshed",
+					"updates": 50,
+					"viewport_cpu_ms": 0.368000000715256,
+					"viewport_gpu_ms": 0.757000029087067
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 0,
+					"carrier_payload_bytes": 40704,
+					"carrier_triangles": 2432,
+					"cells": 1216,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 2,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 16,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 193,
+					"removed_batches": 0,
+					"resized_batches": 0,
+					"shadow_only_patches": 0,
+					"sort_usec": 3,
+					"splats": 1216,
+					"submitted_patches": 16,
+					"update_usec": 313,
+					"view_updates": 65,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 64287328.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 34560,
+					"cells": 17280,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"cpu_update_usec": 1059,
+					"culled_patches": 0,
+					"depth_submissions": 30,
+					"dry_patches": 6,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 24,
+					"lod_min": 24,
+					"optical_mode": 2,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 4,
+					"splats": 17280,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 69120,
+					"total_submissions": 60,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			}
+		},
+		"mobile": {
+			"fixed": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.24600000679493,
+					"p95": 0.319000005722046
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 60.1603272721804,
+				"frame_ms": {
+					"p50": 16.707,
+					"p95": 18.046
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 3.03600001335144,
+					"p95": 8.66600036621094
+				},
+				"light_cpu_ms": null,
+				"light_gpu_ms": null,
+				"light_refresh_samples": 0,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": null,
+				"mirror_gpu_ms": null,
+				"mirror_refresh_samples": 0,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 1,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 1,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 17792,
+				"projected_light": {
+					"carrier_triangles": 1152,
+					"cpu_update_usec": 66,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 128,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 576,
+					"receiver_builds": 8,
+					"receiver_bytes": 16900,
+					"receiver_mode": "direct",
+					"receiver_resolution": 65,
+					"region": [
+						-8.0,
+						-8.0,
+						16.0,
+						16.0
+					],
+					"scheduled_this_frame": false,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 131072,
+					"updates": 135,
+					"viewport_cpu_ms": 0.0379999987781048,
+					"viewport_gpu_ms": 0.129999995231628
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"status": "disabled"
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 0,
+					"carrier_payload_bytes": 40704,
+					"carrier_triangles": 2432,
+					"cells": 1216,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 2,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 16,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 189,
+					"removed_batches": 0,
+					"resized_batches": 0,
+					"shadow_only_patches": 0,
+					"sort_usec": 2,
+					"splats": 1216,
+					"submitted_patches": 16,
+					"update_usec": 296,
+					"view_updates": 66,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 63396064.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 15360,
+					"cells": 7680,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"cpu_update_usec": 107,
+					"culled_patches": 0,
+					"depth_submissions": 0,
+					"dry_patches": 6,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 16,
+					"lod_min": 16,
+					"optical_mode": 1,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 5,
+					"splats": 7680,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 15360,
+					"total_submissions": 30,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			},
+			"fixed_live": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.310999989509583,
+					"p95": 0.412000000476837
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 60.068064625729,
+				"frame_ms": {
+					"p50": 16.703,
+					"p95": 17.062
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 1.37100005149841,
+					"p95": 8.31099987030029
+				},
+				"light_cpu_ms": {
+					"p50": 0.0379999987781048,
+					"p95": 0.0509999990463257
+				},
+				"light_gpu_ms": {
+					"p50": 1.7960000038147,
+					"p95": 1.98699998855591
+				},
+				"light_refresh_samples": 31,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": null,
+				"mirror_gpu_ms": null,
+				"mirror_refresh_samples": 0,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 1,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 1,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 17792,
+				"projected_light": {
+					"carrier_triangles": 1152,
+					"cpu_update_usec": 334,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 128,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 576,
+					"receiver_builds": 8,
+					"receiver_bytes": 16900,
+					"receiver_mode": "direct",
+					"receiver_resolution": 65,
+					"region": [
+						-8.0,
+						-8.0,
+						16.0,
+						16.0
+					],
+					"scheduled_this_frame": true,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 131072,
+					"updates": 166,
+					"viewport_cpu_ms": 0.0419999994337559,
+					"viewport_gpu_ms": 0.133000001311302
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"status": "disabled"
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 0,
+					"carrier_payload_bytes": 40704,
+					"carrier_triangles": 2432,
+					"cells": 1216,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 2,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 16,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 189,
+					"removed_batches": 0,
+					"resized_batches": 0,
+					"shadow_only_patches": 0,
+					"sort_usec": 2,
+					"splats": 1216,
+					"submitted_patches": 16,
+					"update_usec": 296,
+					"view_updates": 66,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 63396064.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 15360,
+					"cells": 7680,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"cpu_update_usec": 367,
+					"culled_patches": 0,
+					"depth_submissions": 0,
+					"dry_patches": 6,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 16,
+					"lod_min": 16,
+					"optical_mode": 1,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 5,
+					"splats": 7680,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 15360,
+					"total_submissions": 30,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			},
+			"moving": {
+				"adapter": "AMD Radeon Pro 5300M",
+				"backend": "mobile",
+				"cpu_ms": {
+					"p50": 0.293000012636185,
+					"p95": 0.404000014066696
+				},
+				"draws": 46,
+				"driver_status": "see backend feature status",
+				"fps": 60.0252481199905,
+				"frame_ms": {
+					"p50": 16.633,
+					"p95": 17.337
+				},
+				"framebuffer": [
+					600.0,
+					450.0
+				],
+				"gpu_ms": {
+					"p50": 1.31099998950958,
+					"p95": 8.12100028991699
+				},
+				"light_cpu_ms": {
+					"p50": 0.0399999991059303,
+					"p95": 0.063000001013279
+				},
+				"light_gpu_ms": {
+					"p50": 0.131999999284744,
+					"p95": 1.94099998474121
+				},
+				"light_refresh_samples": 31,
+				"lighting": {
+					"analytic_fragment_normals": true,
+					"diagnostics": [],
+					"direct_light_mask": 4294967295,
+					"directional_pcss_available": false,
+					"headless": false,
+					"light_type": "DirectionalLight3D",
+					"rendering_driver": "vulkan",
+					"rendering_method": "mobile",
+					"retains_off_camera_casters": true,
+					"shadow_caster_mask": 4294967295,
+					"shadow_enabled": true,
+					"terrain_casts_shadows": true,
+					"terrain_layers": 1
+				},
+				"mirror_cpu_ms": null,
+				"mirror_gpu_ms": null,
+				"mirror_refresh_samples": 0,
+				"optics": {
+					"backend": "mobile",
+					"effective_mode": 1,
+					"opaque_depth_available": true,
+					"reason": "",
+					"requested_mode": 1,
+					"status": "supported"
+				},
+				"output_texture_size": [
+					600,
+					450
+				],
+				"primitives": 17792,
+				"projected_light": {
+					"carrier_triangles": 1152,
+					"cpu_update_usec": 269,
+					"decode_scale": 1.0,
+					"ground_bound": true,
+					"map_resolution": 128,
+					"mesh_receivers": 0,
+					"packed_irradiance": false,
+					"packed_receiver": false,
+					"rays": 576,
+					"receiver_builds": 8,
+					"receiver_bytes": 16900,
+					"receiver_mode": "direct",
+					"receiver_resolution": 65,
+					"region": [
+						-8.0,
+						-8.0,
+						16.0,
+						16.0
+					],
+					"scheduled_this_frame": true,
+					"splat_batches": 1,
+					"status": "active",
+					"target_bytes": 131072,
+					"updates": 198,
+					"viewport_cpu_ms": 0.0379999987781048,
+					"viewport_gpu_ms": 1.89999997615814
+				},
+				"recommended_tier": 2,
+				"reflection": {
+					"status": "disabled"
+				},
+				"terrain": {
+					"batch_submissions": 16,
+					"budget_limited": 0,
+					"carrier_creation_bytes": 0,
+					"carrier_payload_bytes": 40704,
+					"carrier_triangles": 2432,
+					"cells": 1216,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"coefficient_payload_bytes": 1024,
+					"coefficient_upload_bytes": 0,
+					"coefficients": 256,
+					"created_batches": 0,
+					"culled_patches": 0,
+					"effective_min": 2,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"grouped": false,
+					"instance_upload_bytes": 0,
+					"lod_max": 16,
+					"lod_min": 4,
+					"mixed_density_edges": 8,
+					"patch_submissions": 16,
+					"patch_tests": 0,
+					"patches": 16,
+					"planning_usec": 197,
+					"removed_batches": 0,
+					"resized_batches": 0,
+					"shadow_only_patches": 0,
+					"sort_usec": 3,
+					"splats": 1216,
+					"submitted_patches": 16,
+					"update_usec": 319,
+					"view_updates": 97,
+					"visible_chunks": 1,
+					"visible_patches": 16
+				},
+				"video_bytes": 63396064.0,
+				"water": {
+					"batch_submissions": 30,
+					"budget_limited": 0,
+					"carrier_triangles": 15360,
+					"cells": 7680,
+					"changed_lod": 0,
+					"chunk_tests": 1,
+					"cpu_update_usec": 825,
+					"culled_patches": 0,
+					"depth_submissions": 0,
+					"dry_patches": 6,
+					"effective_min": 4,
+					"framebuffer": [
+						600.0,
+						450.0
+					],
+					"frustum_culled_patches": 0,
+					"lod_max": 16,
+					"lod_min": 16,
+					"optical_mode": 1,
+					"optical_submissions": 30,
+					"patch_tests": 0,
+					"patches": 36,
+					"reference_triangles": 0,
+					"sort_usec": 4,
+					"splats": 7680,
+					"status": "ready",
+					"submitted_patches": 30,
+					"total_raster_triangles": 15360,
+					"total_submissions": 30,
+					"visible_chunks": 1,
+					"visible_patches": 30
+				}
+			}
+		}
+	}
+}

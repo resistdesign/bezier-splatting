@@ -322,6 +322,6 @@ func counts() -> Dictionary:
 	return _stats.duplicate()
 
 func projected_light_options(binding: LightBinding) -> void:
-	_projected_light = binding if binding.texture != null else null
+	_projected_light = binding if binding.texture != null or binding.direct else null
 	for instance: MultiMeshInstance3D in get_children():
 		binding.apply_terrain(instance.material_override)
