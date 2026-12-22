@@ -75,6 +75,11 @@ func _ready() -> void:
 			return
 		print("PASS shared terrain startup ("+builtin+")")
 		get_tree().quit()
+	var benchmark_index := args.find("--performance-proof")
+	if get_viewport() is Window and benchmark_index>=0 and benchmark_index+1<args.size():
+		var benchmark := (load("res://performance/benchmark.gd") as Script).new() as Node
+		add_child(benchmark)
+		benchmark.call_deferred("run",self,args[benchmark_index+1],args[benchmark_index+2] if benchmark_index+2<args.size() else "")
 
 func open_builtin(id: String) -> Error:
 	if id not in ["basin","lake","hills"]:

@@ -69,6 +69,7 @@ async function stage(engine: string, project: string, sdk?: string): Promise<voi
   mkdirSync(project);
   copy(join(root, sdk ? 'apps/modeler' : 'examples/terrain'), project);
   copy(join(root, addon), join(project, addon));
+  copy(join(root, 'tests/performance'), join(project, 'performance'));
   const shell = ['--headless', '--path', project];
   const importProject = (log: string) => run(engine,
     [...shell, '--import', '--recovery-mode'], join(project, log));
@@ -151,7 +152,7 @@ name="Local debug"
 platform="${target.platform}"
 runnable=true
 export_filter="all_resources"
-include_filter="addons/bezier_splatting/contract/*.json,addons/bezier_splatting/preview/fixtures/*.json${license}"
+include_filter="addons/bezier_splatting/contract/*.json,addons/bezier_splatting/preview/fixtures/*.json,performance/*.json${license}"
 exclude_filter="addons/estragon/editor/*,addons/bezier_splatting/editor/*,addons/bezier_splatting/plugin.cfg,workbench/compile.gd,workbench/smoke.gd,*.log"
 
 [preset.0.options]

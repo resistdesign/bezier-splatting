@@ -1,0 +1,6 @@
+[
+  {"name":"owner","terrain":{"preset":"lake","seed":312,"grid":48,"size":48,"relief":1,"scale":1,"detail":0.4},"camera":{"azimuth":0.8,"elevation":0.57,"distance":74,"pivot":[0,0.1,0]},"close":{"azimuth":-0.8,"elevation":0.15,"distance":3.2,"pivot":[7,0.15,2]},"waveSeconds":1.25},
+  {"name":"original-basin","terrain":{"preset":"original","seed":312,"grid":6,"size":24,"relief":1,"scale":1,"detail":0.4},"camera":{"azimuth":0.8,"elevation":0.57,"distance":37,"pivot":[0,0.1,0]},"close":{"azimuth":-0.8,"elevation":0.05,"distance":3.2,"pivot":[4.29,0.15,2]},"waveSeconds":1.25},
+  {"name":"seeded-lake","terrain":{"preset":"lake","seed":250887375,"grid":12,"size":24,"relief":1,"scale":1,"detail":0.4},"camera":{"azimuth":0.8,"elevation":0.57,"distance":34,"pivot":[0,0.1,0]},"close":{"azimuth":-0.8,"elevation":0.05,"distance":3.2,"pivot":[7.04,0.15,2]},"waveSeconds":2.5},
+  {"name":"large-world","terrain":{"preset":"lake","seed":250887375,"grid":96,"size":384,"relief":1.5,"scale":1,"detail":0.55},"camera":{"azimuth":0.9,"elevation":0.45,"distance":70,"pivot":[46,0.5,-32]},"close":{"azimuth":-0.8,"elevation":0.15,"distance":3.2,"pivot":[46,0.5,-32]},"waveSeconds":3.75}
+]
