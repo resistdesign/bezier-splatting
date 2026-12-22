@@ -1,0 +1,282 @@
+extends Node
+## Real viewport/controller acceptance harness. Only entered by the explicit proof switch.
+const Terrain = preload("res://addons/bezier_splatting/preview/terrain.gd")
+const Navigation = preload("res://workbench/camera_navigation.gd")
+const Reference = preload("res://addons/bezier_splatting/preview/terrain.tscn")
+var failures: Array[String] = []
+var graphical: bool
+var output: String
+var report: Dictionary = {}
+
+func run(host: Control, destination: String, legacy_capture: String = "") -> void:
+	output = destination
+	graphical = DisplayServer.get_name() != "headless"
+	report = {"graphical":graphical,"packaged":not OS.has_feature("editor"),
+		"adapter":RenderingServer.get_video_adapter_name(),"backend":RenderingServer.get_current_rendering_method()}
+	await _frames(10)
+	var preview := host.get("preview") as SubViewportContainer
+	var view := host.get("viewport") as SubViewport
+	var scene := host.get("scene") as Terrain
+	var nav := host.get("nav") as Navigation
+	var window := host.get_window()
+	_check(preview.get_parent().name=="ViewportSlot" and view.size.x>100 and view.size.y>100,"retained native viewport mounted")
+	_check(scene.terrain.is_configured() and scene.terrain.asset.patch_count()==36,"built-in landscape imports")
+	var snapshot := scene.terrain.asset
+	var revision := scene.terrain.terrain_revision
+	var baseline := nav.camera.transform
+	var water := scene.get_node("Water") as BezierWater3D
+	var projector := scene.get_node("ProjectedLight") as BezierProjectedLight3D
+	water.animated = false
+	water.wave_time = 1.25
+	await _frames()
+	if graphical:
+		await _parity(view,scene)
+		if not legacy_capture.is_empty():
+			_check(view.get_texture().get_image().save_png(legacy_capture)==OK,"native viewport capture")
+		window.grab_focus()
+		await _frames()
+		report.focused = window.has_focus()
+		_capture(window,"workbench")
+		_check(window.get_window_id()!=DisplayServer.INVALID_WINDOW_ID,"native desktop window")
+		_check(window.has_focus(),"desktop window takes native focus")
+		report.fixed = await _benchmark(view,scene,nav,false)
+		report.moving = await _benchmark(view,scene,nav,true)
+	elif not legacy_capture.is_empty():
+		_check(false,"capture needs a graphical run")
+	_press(host,"Save1")
+	var middle := InputEventMouseButton.new()
+	middle.button_index = MOUSE_BUTTON_MIDDLE
+	middle.pressed = true
+	host.call("viewport_input",middle)
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(60,-30)
+	host.call("viewport_input",motion)
+	_check(nav.camera.transform!=baseline,"mouse orbit changes camera")
+	motion.shift_pressed = true
+	var previous_pivot := nav.pivot
+	host.call("viewport_input",motion)
+	_check(nav.pivot!=previous_pivot,"shift drag pans camera")
+	window.focus_exited.emit()
+	_check(host.get("dragging")==0,"focus loss clears drag")
+	var pinch := InputEventMagnifyGesture.new()
+	pinch.factor = 1.5
+	var previous_scale := nav.scale
+	host.call("viewport_input",pinch)
+	_check(nav.scale<previous_scale,"trackpad magnification zooms")
+	_press(host,"Recall1")
+	_check(nav.camera.transform.is_equal_approx(baseline),"camera bookmark restores pose")
+	_press(host,"Projection")
+	_check(nav.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"perspective switch")
+	_press(host,"Projection")
+	_check(nav.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"orthographic switch")
+	_press(host,"Grid")
+	_check((host.get("guides") as MeshInstance3D).visible,"native grid and axes visible")
+	await _frames()
+	if graphical:
+		_capture(window,"grid")
+	_press(host,"Grid")
+	_press(host,"Seams")
+	await _frames()
+	_check(scene.terrain.seam_diagnostic==3,"patch diagnostics")
+	if graphical:
+		_capture(window,"diagnostic")
+	_press(host,"Triangles")
+	await _frames()
+	_check(scene.terrain.reference_triangles,"native triangle comparison")
+	_press(host,"Light")
+	await _frames()
+	_check(projector.inspect_ground and not water.visible,"sunlight inspection")
+	_press(host,"Lit")
+	await _frames()
+	_check(scene.terrain.asset==snapshot and scene.terrain.terrain_revision==revision,"view controls preserve authored snapshot")
+	_press(host,"PreviewToggle")
+	await _frames()
+	_check(not preview.visible and water.reflection_texture()==null and projector.irradiance_texture()==null,"hidden viewport retires target passes")
+	_press(host,"PreviewToggle")
+	await _frames()
+	_check(preview.visible and projector.projection_stats().get("ground_bound",false),"viewport restored")
+	var profile := BezierQualityProfile.preset(BezierQualityProfile.Tier.INTEGRATED)
+	_check(scene.apply_quality_profile(profile)==OK,"shared quality API")
+	await _frames()
+	_check(projector.projection_stats().get("rays",0)==1024,"shared profile changes live projector")
+	var native_dialog := host.get("dialog") as FileDialog
+	_check(native_dialog.use_native_dialog and native_dialog.file_mode==FileDialog.FILE_MODE_OPEN_FILE,"native file dialog configured")
+	native_dialog.canceled.emit()
+	_check(host.get("status")=="Open canceled","canceled open preserves document")
+	host.call("open_file","res://fixtures/missing.json")
+	await _import_finished(host)
+	var error_status: String = host.get("status")
+	_check(scene.terrain.asset==snapshot and not error_status.is_empty() and error_status!="Ready" and error_status!="Opening missing.json","failed open preserves snapshot and reports error")
+	var path := "res://fixtures/shore.json"
+	if not output.is_empty():
+		path = output.path_join("opened-fixture.json")
+		var file := FileAccess.open(path,FileAccess.WRITE)
+		file.store_buffer(FileAccess.get_file_as_bytes("res://fixtures/shore.json"))
+		file.close()
+	var file_hash := FileAccess.get_sha256(path)
+	native_dialog.file_selected.emit(path)
+	await _import_finished(host)
+	_check(scene.terrain.asset!=snapshot and scene.terrain.asset.patch_count()==4,"file selection imports bundled or external fixture")
+	_check(not water.visible and not projector.enabled,"imported terrain uses its own material without demo water")
+	var patch := scene.terrain.sample_geometry(-2,-2)
+	var point := nav.camera.unproject_position(patch.position)
+	host.call("pick_patch",point)
+	_check(String(host.get("selected")).begins_with("Patch "),"analytical picking populates inspector")
+	var world_size := nav.scale
+	_press(host,"FrameSelection")
+	_check(nav.scale<world_size,"frame patch moves to close view")
+	_press(host,"FrameWorld")
+	_check(nav.scale>0 and nav.scale>=world_size*0.99,"frame world restores large view")
+	_check(FileAccess.get_sha256(path)==file_hash,"opened file bytes remain unchanged")
+	await _frames(8)
+	if graphical:
+		_capture(window,"opened")
+	var source_view_id := view.get_instance_id()
+	window.size = Vector2i(Vector2(780,550)*window.content_scale_factor)
+	await _frames(10)
+	var logical := window.get_visible_rect().size
+	report.small = {"window":[window.size.x,window.size.y],"logical":[logical.x,logical.y],
+		"viewport":[view.size.x,view.size.y],"scale":window.content_scale_factor}
+	_check(view.get_instance_id()==source_view_id and view.size.x>=160 and view.size.y>=120,"small resize retains usable native viewport")
+	if graphical:
+		_check(absf(float(view.size.x)*preview.scale.x-(preview.get_parent() as Control).size.x)<=1.0,"device-pixel viewport fills logical slot")
+		_capture(window,"compact")
+		_check(host.get("compact"),"compact mode follows logical width")
+		_press(host,"Panels")
+		await _frames()
+		_check(view.get_instance_id()==source_view_id,"switching compact panels retains viewport")
+	_press(host,"Preferences")
+	await _frames()
+	var speed := nav.sensitivity
+	_press(host,"Faster")
+	_check(nav.sensitivity>speed,"adjustable navigation speed")
+	_press(host,"ScaleUp")
+	await _frames()
+	report.scaled = {"window":[window.size.x,window.size.y],"logical":[window.get_visible_rect().size.x,window.get_visible_rect().size.y],
+		"viewport":[view.size.x,view.size.y],"scale":window.content_scale_factor}
+	_check(view.get_instance_id()==source_view_id and view.size.x>=160,"interface-scale change preserves viewport")
+	if graphical:
+		_capture(window,"scaled")
+	_press(host,"Preferences")
+	_press(host,"BuiltIn")
+	await _frames()
+	_check(scene.terrain.asset==snapshot and scene.terrain.is_configured(),"restore built-in document")
+	_check(view.get_instance_id()==source_view_id,"viewport identity remains stable")
+	report.failures = failures
+	if not output.is_empty():
+		var file := FileAccess.open(output.path_join("report.json"),FileAccess.WRITE)
+		file.store_string(JSON.stringify(report,"\t"))
+	print("PASS Gogo/GGX workbench, native terrain and preview toggle" if failures.is_empty() else "FAIL workbench")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _benchmark(view: SubViewport, scene: Terrain, nav: Navigation, moving: bool) -> Dictionary:
+	var rid := view.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid,true)
+	var intervals: Array[float] = []
+	var cpu: Array[float] = []
+	var gpu: Array[float] = []
+	var original := nav.camera.transform
+	var old_yaw := nav.yaw
+	var old_near := nav.camera.near
+	var old_far := nav.camera.far
+	await _frames(8)
+	var started := Time.get_ticks_usec()
+	var previous := started
+	for i in 24:
+		if moving:
+			nav.orbit(Vector2(1.5,0))
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		intervals.append((now-previous)/1000.0)
+		previous = now
+		cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
+		var elapsed := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		if elapsed>0:
+			gpu.append(elapsed)
+	var water := scene.get_node("Water") as BezierWater3D
+	var projector := scene.get_node("ProjectedLight") as BezierProjectedLight3D
+	var result := BezierQualityProfile.diagnostics(scene.terrain,water,projector)
+	result.merge({"fps":24000000.0/(previous-started),"frame_ms":_percentiles(intervals),
+		"cpu_ms":_percentiles(cpu),"gpu_ms":_percentiles(gpu),
+		"draw_calls":view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		"primitives":view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		"video_bytes":Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)})
+	nav.yaw = old_yaw
+	nav.camera.transform = original
+	nav.camera.near = old_near
+	nav.camera.far = old_far
+	return result
+
+func _percentiles(samples: Array[float]) -> Variant:
+	if samples.is_empty():
+		return null
+	samples.sort()
+	return {"p50":samples[samples.size()>>1],"p95":samples[ceili(samples.size()*0.95)-1]}
+
+func _parity(view: SubViewport, scene: Terrain) -> void:
+	var reference := SubViewport.new()
+	reference.own_world_3d = true
+	reference.size = view.size
+	reference.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(reference)
+	var other := Reference.instantiate() as Terrain
+	reference.add_child(other)
+	var camera := other.get_node("Camera") as Camera3D
+	var source := scene.get_node("Camera") as Camera3D
+	camera.transform = source.transform
+	camera.projection = source.projection
+	camera.size = source.size
+	camera.near = source.near
+	camera.far = source.far
+	var water := other.get_node("Water") as BezierWater3D
+	water.animated = false
+	water.wave_time = 1.25
+	await _frames(12)
+	var a := view.get_texture().get_image()
+	var b := reference.get_texture().get_image()
+	var sum := 0.0
+	var changed := 0
+	_check(a.get_size()==b.get_size(),"reference framebuffer dimensions match")
+	for y in a.get_height():
+		for x in a.get_width():
+			var p := a.get_pixel(x,y)
+			var q := b.get_pixel(x,y)
+			var error := (absf(p.r-q.r)+absf(p.g-q.g)+absf(p.b-q.b))/3.0
+			sum += error
+			changed += int(error>0.025)
+	var mean := sum/(a.get_width()*a.get_height())
+	report.parity = {"size":[a.get_width(),a.get_height()],"mean_rgb_error":mean,"changed":changed,
+		"terrain":scene.terrain.rendering_counts()}
+	_check(mean<0.003 and changed<maxi(10,roundi(a.get_width()*a.get_height()*0.005)),"same native reference viewport at fixed camera and phase")
+	if not output.is_empty():
+		a.save_png(output.path_join("embedded.png"))
+		b.save_png(output.path_join("reference.png"))
+	reference.free()
+
+func _press(host: Control, name: String) -> void:
+	var button := host.find_child(name,true,false) as Button
+	_check(button!=null,"button "+name+" is mounted")
+	if button != null:
+		button.pressed.emit()
+
+func _import_finished(host: Control) -> void:
+	for i in 300:
+		if not host.get("importing"):
+			return
+		await _frames(1)
+	_check(false,"import did not complete")
+
+func _frames(count: int = 6) -> void:
+	for i in count:
+		await get_tree().process_frame
+		if graphical:
+			await RenderingServer.frame_post_draw
+
+func _capture(view: Viewport, name: String) -> void:
+	if not output.is_empty():
+		_check(view.get_texture().get_image().save_png(output.path_join(name+".png"))==OK,"capture "+name)
+
+func _check(ok: bool, label: String) -> void:
+	if not ok:
+		failures.append(label)
+		push_error(label)

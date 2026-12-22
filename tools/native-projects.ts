@@ -131,7 +131,7 @@ async function exportProject(engine: string, project: string, archive: string, d
   const modeler = existsSync(join(project, 'workbench/generated/Workbench.gd'));
   const name = modeler ? 'BezierModeler' : 'BezierTerrain';
   const preset = join(project, 'export_presets.cfg');
-  const license = modeler ? ',addons/estragon/LICENSE' : '';
+  const license = modeler ? ',addons/estragon/LICENSE,fixtures/*.json' : '';
   const platformOptions = process.platform === 'darwin'
     ? `application/bundle_identifier="games.papercraft.${name.toLowerCase()}"
 binary_format/architecture="universal"
