@@ -153,6 +153,8 @@ func _run() -> void:
 	await _frames()
 	_check(light.projection_stats().get("trajectories") == 0 and _draw_stats().get("status") == "active",
 		"Disabling projected illumination must preserve explicit terrain and static shadowing")
+	var reloaded := await _reload_terrain(terrain)
+	_check(reloaded, "Reloading the edited asset changed ordered terrain at the same pose")
 	_write({"adapter": RenderingServer.get_video_adapter_name(), "initial": main, "mirror": mirror,
 		"shadow_updates": [light_start.get("shadow_updates"), light_view.get("shadow_updates"),
 			after_move.get("shadow_updates"), light_changed.get("shadow_updates"), geometry_changed.get("shadow_updates")],
@@ -160,7 +162,19 @@ func _run() -> void:
 		"ground_shadow_luma_delta": ground_delta, "receiver_shadow_luma_delta": mesh_delta,
 		"standard_static_toggle_luma_delta": standard_delta,
 		"standard_to_unbound_luma_delta": _luma(standard, mesh_pixel) - _luma(bridge_control, mesh_pixel),
-		"depth_foreground_red": front.get_pixelv(center).r})
+		"depth_foreground_red": front.get_pixelv(center).r, "reload_pixels_equal": reloaded})
+
+func _reload_terrain(terrain: BezierTerrain3D) -> bool:
+	var path := _out.path_join("terrain-reload.res")
+	if ResourceSaver.save(terrain.asset, path) != OK:
+		return false
+	var before := _capture("before-asset-reload")
+	terrain.asset = null
+	await _frames()
+	terrain.asset = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as BezierTerrainAsset
+	await _frames()
+	var after := _capture("after-asset-reload")
+	return _draw_stats().get("status") == "active" and before.get_data() == after.get_data()
 
 func _check_packet() -> void:
 	var charts: Array[int] = [4, 1, 3, 0, 2]
