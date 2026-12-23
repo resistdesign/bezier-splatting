@@ -1,5 +1,7 @@
 # World Explorer execution and performance reference
 
+The [direct GPU water report](direct-gpu.md) covers the opt-in scene-integrated RenderingDevice candidate authorized in #92.
+
 The latest [close-orbit pacing report](pacing.md) contains the signed full-resolution comparisons, sustained runs, GPU-path probes and remaining acceptance gap.
 
 The [PR #93 continuation report](continuation.md) covers the first-motion fix, retained terrain planning and the subsequent signed Radeon runs. The original before/after run below remains the first PR #93 checkpoint.

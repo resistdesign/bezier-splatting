@@ -9,8 +9,9 @@ const DepthSurface = preload("res://addons/bezier_splatting/rendering/water_dept
 const ResolvedSurface = preload("res://addons/bezier_splatting/rendering/water_resolved.gdshader")
 const DirectSurface = preload("res://addons/bezier_splatting/rendering/water_direct.gdshader")
 const ReflectionView = preload("res://addons/bezier_splatting/rendering/planar_reflection.gd")
+const GPUResolve = preload("res://addons/bezier_splatting/rendering/direct_water/resolve_effect.gd")
 const MAX_CHARTS := 4096
-enum OpticalMode { OPAQUE, DIRECT, RESOLVED }
+enum OpticalMode { OPAQUE, DIRECT, RESOLVED, GPU_RESOLVED }
 const DEPTH_PRIORITY := -100
 const OPTICAL_PRIORITY := -99
 const INSTANCE_FLOATS := 16
@@ -78,6 +79,13 @@ var _reflection: ReflectionView
 var _reflection_state: Array = []
 var _reflection_status := "disabled"
 var _resume_pending: bool
+var _gpu: GPUResolve
+var _gpu_camera: Camera3D
+var _gpu_compositor: Compositor
+var _previous_compositor: Compositor
+var _gpu_charts: PackedInt32Array
+var _gpu_draws: Array[Vector3i]
+var _gpu_fault: String
 
 func _ready() -> void:
 	add_to_group("bezier_water_bodies")
@@ -86,6 +94,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED:
 		_resume_pending = true
+
+func _exit_tree() -> void:
+	_detach_gpu()
 
 ## Optional debug readback source. The runtime does not read this texture to CPU.
 func reflection_texture() -> ViewportTexture:
@@ -117,7 +128,10 @@ func local_bounds() -> AABB:
 		Vector3(extent.size.x, height*2.0, extent.size.y))
 
 func rendering_counts() -> Dictionary:
-	return _stats.duplicate()
+	var result := _stats.duplicate()
+	if _gpu != null:
+		result["gpu_resolve"] = _gpu.stats()
+	return result
 
 ## Conservative proof for the current water/terrain pair, independent of visibility.
 func entirely_dry() -> bool:
@@ -125,6 +139,8 @@ func entirely_dry() -> bool:
 
 ## Recreate owned targets and chart materials after an explicit renderer reset.
 func invalidate_render_targets() -> void:
+	_detach_gpu()
+	_gpu_fault = ""
 	_reflection_state.clear()
 	for instance: GeometryInstance3D in _active.values():
 		_bind_reflection(instance.material_override as ShaderMaterial)
@@ -140,6 +156,11 @@ func optical_capabilities() -> Dictionary:
 	var viewport := get_viewport() if is_inside_tree() else null
 	var backend := RenderingServer.get_current_rendering_method()
 	var supported := backend != "mobile" or viewport == null or viewport.msaa_3d == Viewport.MSAA_DISABLED
+	if optical_mode == OpticalMode.GPU_RESOLVED and not geometry_only:
+		var reason := _gpu_limit(viewport, backend)
+		return {"backend":backend, "opaque_depth_available":supported, "requested_mode":optical_mode,
+			"effective_mode":OpticalMode.GPU_RESOLVED if reason.is_empty() else (OpticalMode.RESOLVED if supported else OpticalMode.OPAQUE),
+			"status":"experimental" if reason.is_empty() else "unsupported", "reason":reason}
 	return {"backend":backend, "opaque_depth_available":supported,
 		"requested_mode":optical_mode, "effective_mode":_mode_for(supported),
 		"status":"disabled" if optical_mode == OpticalMode.OPAQUE or geometry_only else ("supported" if supported else "unsupported"),
@@ -147,6 +168,22 @@ func optical_capabilities() -> Dictionary:
 
 func _mode_for(supported: bool) -> OpticalMode:
 	return optical_mode if supported and not geometry_only else OpticalMode.OPAQUE
+
+func _gpu_limit(viewport: Viewport, backend: String) -> String:
+	if not _gpu_fault.is_empty():
+		return _gpu_fault
+	if backend != "forward_plus" or RenderingServer.get_rendering_device() == null:
+		return "Experimental direct GPU water requires graphical Forward+."
+	if viewport == null or viewport.msaa_3d != Viewport.MSAA_DISABLED or viewport.use_xr or reference_triangles:
+		return "Experimental direct GPU water requires a single-sample, non-XR splat viewport."
+	var camera := viewport.get_camera_3d()
+	if camera == null:
+		return "Experimental direct GPU water requires an active camera."
+	if camera.compositor != null and camera.compositor != _gpu_compositor:
+		for effect: CompositorEffect in camera.compositor.compositor_effects:
+			if effect is GPUResolve:
+				return "The active camera already has an experimental water body."
+	return ""
 
 func _valid_settings() -> bool:
 	return (not body_id.is_empty() and not material_id.is_empty() and extent.position.is_finite() and extent.size.is_finite()
@@ -189,6 +226,12 @@ func _process(delta: float) -> void:
 		global_transform = terrain_transform
 	var valid := source_ready and _valid_settings() and global_transform.is_finite() and absf(global_transform.basis.determinant()) > 1e-12 and not _overlaps()
 	var can_dry := dry_culling and _terrain_can_cull(camera)
+	if optical_mode != OpticalMode.GPU_RESOLVED:
+		_gpu_fault = ""
+	elif _gpu != null:
+		var status: String = _gpu.stats().status
+		if status != "active" and status != "pending":
+			_gpu_fault = "Experimental direct GPU water: " + status + "."
 	_effective_mode = optical_capabilities().effective_mode
 	var signature := [valid, body_id, extent, grid, level, amplitude, flat, dry_culling, reference_triangles,
 		global_transform, terrain, terrain_revision, terrain_transform, can_dry, _effective_mode]
@@ -196,6 +239,7 @@ func _process(delta: float) -> void:
 		_configuration = signature
 		_rebuild(valid, can_dry)
 	if not is_visible_in_tree():
+		_detach_gpu()
 		if not _active.is_empty():
 			_rebuild(valid, can_dry)
 		_view.clear()
@@ -203,6 +247,7 @@ func _process(delta: float) -> void:
 		_update_reflection(null, Vector2.ZERO)
 		return
 	if not _valid or camera == null:
+		_detach_gpu()
 		_update_reflection(null, Vector2.ZERO)
 		return
 	var framebuffer := get_viewport().get_visible_rect().size * get_viewport().scaling_3d_scale
@@ -214,6 +259,10 @@ func _process(delta: float) -> void:
 		_submit(camera, framebuffer)
 	_update_reflection(camera, framebuffer)
 	var solar := _optical_sun_direction()
+	if _effective_mode == OpticalMode.GPU_RESOLVED and _submitted > 0:
+		_publish_gpu(camera, solar)
+	else:
+		_detach_gpu()
 	var material_signature := [wave_time, color, roughness, geometry_only, refraction_amount,
 		tint_enabled, absorption, reflection_fallback, solar]
 	if material_signature != _material_signature:
@@ -221,6 +270,47 @@ func _process(delta: float) -> void:
 		for instance: GeometryInstance3D in _active.values():
 			_apply_material_parameters(instance.material_override as ShaderMaterial)
 	_stats["cpu_update_usec"] = Time.get_ticks_usec()-start
+
+func _detach_gpu() -> void:
+	if _gpu == null:
+		return
+	if is_instance_valid(_gpu_camera) and _gpu_camera.compositor == _gpu_compositor:
+		_gpu_camera.compositor = _previous_compositor
+	_gpu.release()
+	_gpu = null
+	_gpu_camera = null
+	_gpu_compositor = null
+	_previous_compositor = null
+
+func _publish_gpu(camera: Camera3D, solar: Vector3) -> void:
+	if _gpu_camera != camera or camera.compositor != _gpu_compositor:
+		_detach_gpu()
+		_gpu = GPUResolve.new()
+		_gpu_camera = camera
+		_previous_compositor = camera.compositor
+		_gpu_compositor = Compositor.new()
+		var effects: Array[CompositorEffect] = []
+		if _previous_compositor != null:
+			effects.assign(_previous_compositor.compositor_effects)
+		effects.append(_gpu)
+		_gpu_compositor.compositor_effects = effects
+		camera.compositor = _gpu_compositor
+	var reflect := not _reflection_state.is_empty()
+	var base := color.srgb_to_linear()
+	var sky := reflection_fallback.srgb_to_linear()
+	var absorb := absorption.clamp(Vector3.ZERO, Vector3.ONE * 10.0) if absorption.is_finite() else Vector3.ZERO
+	var refract_amount := clampf(refraction_amount, 0.0, 3.0) if is_finite(refraction_amount) else 0.0
+	_gpu.publish({"charts": _gpu_charts, "draws": _gpu_draws, "transform": global_transform,
+		"reflection_texture": (_reflection_state[0] as ViewportTexture).get_rid() if reflect else RID(),
+		"reflection_projection": _reflection_state[1] if reflect else Projection.IDENTITY,
+		"parameters": PackedFloat32Array([
+			level, effective_amplitude(), wave_time, grid.x,
+			extent.position.x, extent.position.y, _chart_size.x, _chart_size.y,
+			extent.position.x, extent.position.y, extent.end.x, extent.end.y,
+			base.r, base.g, base.b, base.a, sky.r, sky.g, sky.b, sky.a,
+			absorb.x, absorb.y, absorb.z, refract_amount, solar.x, solar.y, solar.z, float(tint_enabled),
+			_reflection_state[3] if reflect else 0.0, float(reflect),
+			float(camera.projection == Camera3D.PROJECTION_ORTHOGONAL), 0.0])})
 
 func _update_reflection(camera: Camera3D, framebuffer: Vector2) -> void:
 	var reason := "disabled"
@@ -339,7 +429,18 @@ func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
 	for candidate in candidates:
 		wanted[candidate.chart.index] = candidate.resolution
 	var mesh_stats: Dictionary
-	if reference_triangles:
+	if _effective_mode == OpticalMode.GPU_RESOLVED:
+		var bins := _group_payloads(wanted)
+		_gpu_charts = PackedInt32Array()
+		_gpu_draws = []
+		for density: int in bins:
+			var payload := PackedInt32Array(bins[density])
+			@warning_ignore("integer_division")
+			var draw := Vector3i(density, _gpu_charts.size() / 4, payload.size() / 4)
+			_gpu_draws.append(draw)
+			_gpu_charts.append_array(payload)
+		_submitted = _gpu_draws.size()
+	elif reference_triangles:
 		_submit_reference(candidates, wanted)
 		_submitted = _active.size()
 	else:
@@ -349,11 +450,13 @@ func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
 		"frustum_culled_patches":_stats.culled_patches, "splats":0 if reference_triangles else _stats.cells,
 		"carrier_triangles":0 if reference_triangles else _stats.cells*2,
 		"reference_triangles":_stats.cells*2 if reference_triangles else 0, "batch_submissions":_submitted}, true)
-	var depth_draws := _submitted if _effective_mode == OpticalMode.RESOLVED else 0
+	var gpu := _effective_mode == OpticalMode.GPU_RESOLVED
+	var depth_draws := _submitted if gpu or _effective_mode == OpticalMode.RESOLVED else 0
+	var optical_draws := int(_submitted > 0) if gpu else (_submitted if _effective_mode != OpticalMode.OPAQUE else 0)
 	_stats.merge({"optical_mode":_effective_mode, "depth_submissions":depth_draws,
-		"optical_submissions":_submitted if _effective_mode != OpticalMode.OPAQUE else 0,
-		"total_submissions":_submitted+depth_draws,
-		"total_raster_triangles":_stats.cells*2*(2 if depth_draws > 0 else 1),
+		"optical_submissions":optical_draws,
+		"total_submissions":_submitted+depth_draws if not gpu else depth_draws+optical_draws*2,
+		"total_raster_triangles":_stats.cells*2*(2 if depth_draws > 0 and not gpu else 1)+int(gpu)*optical_draws*2,
 		"planning_usec":planning_usec, "submission_usec":Time.get_ticks_usec()-started-planning_usec})
 	_stats.merge(mesh_stats)
 
@@ -363,7 +466,7 @@ func _edge_densities(index: int, n: int, wanted: Dictionary[int, int]) -> Vector
 		mini(n, wanted.get(index+1, n)) if x < grid.x-1 else n,
 		mini(n, wanted.get(index-grid.x, n)), mini(n, wanted.get(index+grid.x, n)))
 
-func _submit_groups(wanted: Dictionary[int, int]) -> Dictionary:
+func _group_payloads(wanted: Dictionary[int, int]) -> Dictionary[int, Array]:
 	var bins: Dictionary[int, Array] = {}
 	var indices := wanted.keys()
 	indices.sort()
@@ -375,6 +478,10 @@ func _submit_groups(wanted: Dictionary[int, int]) -> Dictionary:
 		var edges := _edge_densities(index, density, wanted)
 		for side in 4:
 			payload.append(((index >> (side*4)) & 15)*128 + edges[side])
+	return bins
+
+func _submit_groups(wanted: Dictionary[int, int]) -> Dictionary:
+	var bins := _group_payloads(wanted)
 	for density in _active:
 		if not bins.has(density):
 			(_active[density] as MultiMeshInstance3D).visible = false

@@ -39,6 +39,8 @@ func _run() -> void:
 	_check(primary.water.optical_capabilities().effective_mode == BezierWater3D.OpticalMode.RESOLVED, "resolved capability")
 	var secondary_before := await _capture(second, "second-view")
 	var resolved := await _capture(primary, "resolved")
+	if graphical and report.renderer == "forward_plus":
+		await _gpu_check(primary, resolved)
 	primary.water.hide()
 	await _frames()
 	var opaque := await _capture(primary, "opaque-receivers")
@@ -174,6 +176,14 @@ func _run() -> void:
 	await _frames()
 	if graphical:
 		var grazing := await _capture(primary, "grazing-resolved")
+		if report.renderer == "forward_plus":
+			primary.water.optical_mode = BezierWater3D.OpticalMode.GPU_RESOLVED
+			await _frames()
+			var gpu_grazing := await _capture(primary, "gpu-grazing-resolved")
+			report.gpu_grazing_error = _difference(grazing, gpu_grazing)
+			_check(report.gpu_grazing_error.mean < 0.01, "direct GPU grazing resolve agrees with nearest-depth baseline")
+			primary.water.optical_mode = BezierWater3D.OpticalMode.RESOLVED
+			await _frames()
 		report.resolved = await _measure(primary, false)
 		report.resolved_moving = await _measure(primary, true)
 		primary.water.optical_mode = BezierWater3D.OpticalMode.DIRECT
@@ -200,6 +210,39 @@ func _run() -> void:
 	var file := FileAccess.open(output.path_join("report.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify(report,"\t"))
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _gpu_check(fixture: Fixture, baseline: Image) -> void:
+	fixture.water.optical_mode = BezierWater3D.OpticalMode.GPU_RESOLVED
+	await _frames()
+	var counts := fixture.water.rendering_counts()
+	var gpu: Dictionary = counts.get("gpu_resolve", {})
+	report.gpu_resolve = gpu
+	_check(gpu.get("status") == "active" and gpu.get("resolve_draws") == 1, "one real compositor optical draw")
+	_check(gpu.get("upload_bytes") == 0, "stationary water chart data stays resident")
+	var resolved := await _capture(fixture, "gpu-resolved")
+	report.gpu_image_error = _difference(baseline, resolved)
+	_check(report.gpu_image_error.mean < 0.005, "direct GPU optics agree with native baseline")
+	var foreground := fixture.camera.unproject_position(fixture.foreground.position)
+	_check(_at(resolved, foreground).is_equal_approx(_at(baseline, foreground)), "native foreground survives GPU optics")
+	fixture.depth_probe.show()
+	await _frames()
+	var with_water := await _capture(fixture, "gpu-transparent-depth")
+	fixture.water.hide()
+	await _frames()
+	var without_water := await _capture(fixture, "gpu-transparent-no-water")
+	var pixel := fixture.camera.unproject_position(fixture.depth_probe.position)
+	_check(_at(without_water, pixel).b > 0.8 and _at(with_water, pixel).b < 0.8,
+		"GPU resolve writes depth for subsequent transparent geometry")
+	fixture.depth_probe.hide()
+	fixture.water.show()
+	fixture.view.msaa_3d = Viewport.MSAA_4X
+	await _frames()
+	_check(fixture.water.optical_capabilities().status == "unsupported" and
+		fixture.water.optical_capabilities().effective_mode == BezierWater3D.OpticalMode.RESOLVED,
+		"MSAA reports the experimental limitation and uses the baseline")
+	fixture.view.msaa_3d = Viewport.MSAA_DISABLED
+	fixture.water.optical_mode = BezierWater3D.OpticalMode.RESOLVED
+	await _frames()
 
 func _fixture(size: Vector2i, foreground_color: Color) -> Fixture:
 	var result := Fixture.new()

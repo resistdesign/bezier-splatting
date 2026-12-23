@@ -345,7 +345,12 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 	var effective_min: int=minimum
 	if submitted_count > 0:
 		effective_min=mini(minimum,maxi(1,floori(sqrt(float(budget)/submitted_count))))
-	var remaining: int=budget-submitted_count*effective_min*effective_min
+	var minimum_cells := effective_min * effective_min
+	# Plenty of far charts consume only their reserved minimum once the
+	# near-first budget is spent. Reuse the same cap until a chart consumes extras.
+	var available_cells := budget - (submitted_count - 1) * minimum_cells
+	var density_cap := floori(sqrt(float(maxi(available_cells, minimum_cells))))
+	var budget_binds := requested_cells > budget
 	var cells: int=implicit_count*minimum*minimum + reused_cells
 	var changed: int=0
 	var limited: int=0
@@ -366,14 +371,18 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 				selection[index] = 0
 	for candidate: Candidate in candidates:
 		var n := candidate.desired
-		if requested_cells > budget and n*n > remaining+effective_min*effective_min:
-			n = mini(n, floori(sqrt(float(maxi(remaining,0)+effective_min*effective_min))))
-			if n < candidate.desired and adaptive:
+		if budget_binds and n > density_cap:
+			n = density_cap
+			if adaptive:
 				@warning_ignore("integer_division")
 				n = n/4*4
 		n=maxi(n,effective_min)
-		remaining-=n*n-effective_min*effective_min
-		cells+=n*n
+		var allocated := n * n
+		if budget_binds and allocated > minimum_cells:
+			available_cells -= allocated - minimum_cells
+			if available_cells < density_cap * density_cap:
+				density_cap = floori(sqrt(float(maxi(available_cells, minimum_cells))))
+		cells+=allocated
 		limited+=int(n<candidate.desired)
 		changed+=int(candidate.previous_resolution != 0 and candidate.previous_resolution != n)
 		low=mini(low,n)

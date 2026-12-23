@@ -92,7 +92,13 @@ func _fixture(settings: Dictionary) -> void:
 	Reference.camera_pose(camera,pivot,az,el,distance,radius)
 	var world := scene.get_node("WorldEnvironment") as WorldEnvironment
 	Reference.configure(scene.terrain,water,light,camera,world.environment,distance,settings.waveSeconds)
+	if OS.get_cmdline_user_args().has("gpu-water"):
+		water.optical_mode = BezierWater3D.OpticalMode.GPU_RESOLVED
 	await _frames()
+	if OS.get_cmdline_user_args().has("gpu-water"):
+		var gpu: Dictionary = water.rendering_counts().get("gpu_resolve", {})
+		if gpu.get("status") != "active":
+			failures.append(settings.name + " experimental GPU resolve unavailable")
 
 func _sample_scene(settings: Dictionary) -> void:
 	var name: String = settings.name

@@ -74,6 +74,7 @@ This is the dependency-ordered baseline adopted in #46. **Live issues and merged
 ## Review gates
 
 - Performance recovery [#92](https://github.com/resistdesign/bezier-splatting/issues/92) gates #27 and later authoring. The owner reviews the original algorithm inventory, matched #92 browser and native performance, retained reference fidelity and any remaining delta before successor work. Apply the [performance regression procedure](performance-fidelity/README.md) to subsequent runtime and preview changes.
+- #92 also evaluates addon-owned GPU passes inside the existing Godot viewport. Adoption requires matching the reference pass strategy, depth and ordinary-scene integration, visual evidence and full-size physical-device pacing. The approved experiment keeps the stock material path selectable until owner disposition. [Direct GPU evidence](performance-fidelity/direct-gpu.md)
 
 - Foundation: #3/#4/#5/#40/#6/#47/#7 establish reproducible native integration, mathematical schema/evaluator and documented tooling. The `#3` proof selects exact Godot/Estragon and graphics backend with evidence.
 - Terrain runtime: #8–#16 yield native adaptive splats and scene/physics integration; #17–#21 and #23 add water and projected light.

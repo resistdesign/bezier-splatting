@@ -14,6 +14,7 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 	var sustained := OS.get_cmdline_user_args().has("--performance-sustained")
 	var direct_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-direct-water")
 	var shadow_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-no-shadows")
+	var gpu_water := OS.get_cmdline_user_args().has("--performance-gpu-water")
 	var selected_path := ""
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--performance-path="):
@@ -25,7 +26,7 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		"backend":RenderingServer.get_current_rendering_method(),"engine":Engine.get_version_info().string,
 		"os":OS.get_version(),"max_fps":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
 		"refresh_hz":DisplayServer.screen_get_refresh_rate(),"interpolated_normals":interpolated,
-		"captures_enabled":capture,"sustained":sustained,"diagnostic_direct_water":direct_diagnostic,
+		"captures_enabled":capture,"sustained":sustained,"diagnostic_direct_water":direct_diagnostic,"gpu_water":gpu_water,
 		"diagnostic_no_shadows":shadow_diagnostic,"workloads":{}}
 	RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),true)
 	await _frames(20)
@@ -47,6 +48,8 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 			scene.terrain.exact_normals = false
 		if direct_diagnostic:
 			scene.water.optical_mode = BezierWater3D.OpticalMode.DIRECT
+		if gpu_water:
+			scene.water.optical_mode = BezierWater3D.OpticalMode.GPU_RESOLVED
 		if shadow_diagnostic:
 			scene.projector.sun.shadow_enabled = false
 			scene.terrain.preserve_shadow_casters = false
@@ -54,6 +57,9 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		scene.water.wave_time = settings.waveSeconds
 		(scene.get_node("Prop") as Node3D).hide()
 		await _frames(10)
+		if gpu_water and scene.water.rendering_counts().get("gpu_resolve", {}).get("status") != "active":
+			failures.append("GPU water unavailable in " + str(settings.name) + ": " +
+				str(scene.water.optical_capabilities()) + " " + str(scene.water.rendering_counts().get("gpu_resolve", {})))
 		var result := {"framebuffer":[view.size.x,view.size.y] if view is SubViewport else [view.get_visible_rect().size.x,view.get_visible_rect().size.y],
 			"settings":settings,"phases":{}}
 		var phases: Array = ["stationary","orbit","close-orbit","close-stationary","pan-zoom"] if settings.name=="owner" else ["stationary","orbit"]
