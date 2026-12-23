@@ -9,6 +9,27 @@ uniform bool filtered_depletion = true;
 varying vec3 filtered_factor;
 varying float filtered_specular;
 
+#ifdef BEZIER_MESH_SHADOW_BRIDGE
+#include "res://addons/bezier_splatting/rendering/v9_light/visibility.gdshaderinc"
+uniform bool reference_shadow_enabled = false;
+uniform sampler2D reference_shadow_depth : filter_nearest, repeat_disable;
+uniform mat4 reference_shadow_projection;
+uniform float reference_shadow_bias;
+varying float static_terrain_visibility;
+
+float static_terrain_shadow(vec3 receiver_normal) {
+	if (!reference_shadow_enabled) {
+		return 1.0;
+	}
+	vec3 local = (projected_to_source * vec4(projected_position, 1.0)).xyz;
+	vec3 local_normal = normalize(mat3(projected_to_source) * receiver_normal);
+	vec3 sun = normalize(mat3(projected_to_source) * filtered_sun_direction);
+	// The native light callback already includes the native dynamic mesh atlas.
+	return v9_shadow_visibility(reference_shadow_depth, reference_shadow_depth,
+			reference_shadow_projection, local, local_normal, sun, reference_shadow_bias, false);
+}
+#endif
+
 vec3 receiver_filter() {
 	if (!projected_light_enabled) {
 		return vec3(1.0);
@@ -65,6 +86,9 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL &&
 			dot(normalize(mat3(INV_VIEW_MATRIX) * LIGHT), filtered_sun_direction) > 0.99999) {
 		multiplier = filtered_factor;
+		#ifdef BEZIER_MESH_SHADOW_BRIDGE
+			multiplier *= static_terrain_visibility;
+		#endif
 	}
 	vec3 illumination = LIGHT_COLOR * ATTENUATION * multiplier;
 	// Compatibility's native area-light branch lacks the directional flag.

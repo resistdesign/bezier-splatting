@@ -1,4 +1,5 @@
 shader_type spatial;
+#define BEZIER_MESH_SHADOW_BRIDGE
 #include "res://addons/bezier_splatting/rendering/projected_light_receiver.gdshaderinc"
 #include "res://addons/bezier_splatting/rendering/filtered_direct_light.gdshaderinc"
 
@@ -21,4 +22,5 @@ void fragment() {
 	SPECULAR = mesh_specular;
 	filtered_specular = mesh_specular;
 	filtered_factor = receiver_filter();
+	static_terrain_visibility = static_terrain_shadow(mat3(INV_VIEW_MATRIX) * NORMAL);
 }

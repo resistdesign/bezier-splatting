@@ -16,6 +16,7 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 	var shadow_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-no-shadows")
 	var gpu_water := OS.get_cmdline_user_args().has("--performance-gpu-water")
 	var algorithm_port := OS.get_cmdline_user_args().has("--performance-v9-port")
+	var ordered_port := OS.get_cmdline_user_args().has("--performance-v9-order")
 	var selected_path := ""
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--performance-path="):
@@ -28,7 +29,7 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		"os":OS.get_version(),"max_fps":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
 		"refresh_hz":DisplayServer.screen_get_refresh_rate(),"interpolated_normals":interpolated,
 		"captures_enabled":capture,"sustained":sustained,"diagnostic_direct_water":direct_diagnostic,
-		"gpu_water":gpu_water,"algorithm_port":algorithm_port,
+		"gpu_water":gpu_water,"algorithm_port":algorithm_port,"ordered_port":ordered_port,
 		"diagnostic_no_shadows":shadow_diagnostic,"workloads":{}}
 	RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),true)
 	await _frames(20)
@@ -52,6 +53,7 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 			scene.terrain.reference_port = true
 			scene.terrain.exact_normals = false
 			scene.water.reference_port = true
+		scene.terrain.reference_order_gpu = ordered_port
 		if direct_diagnostic:
 			scene.water.optical_mode = BezierWater3D.OpticalMode.DIRECT
 		if gpu_water:
@@ -63,6 +65,9 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		scene.water.wave_time = settings.waveSeconds
 		(scene.get_node("Prop") as Node3D).hide()
 		await _frames(10)
+		if ordered_port and scene.terrain.rendering_counts().get("ordered_gpu", {}).get("status") != "active":
+			failures.append("ordered terrain unavailable in " + str(settings.name) + ": " +
+				str(scene.terrain.rendering_counts().get("ordered_gpu", {})))
 		if algorithm_port and scene.terrain.rendering_counts().get("planner") != "world-explorer-v9":
 			failures.append("v9 port unavailable in " + str(settings.name) + ": " +
 				str(scene.terrain.rendering_counts().get("reference_port_status", "unconfigured")))
@@ -115,10 +120,16 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 								result.replay[phase]["water"] = _replay_pairs(sample.water.replay)
 							if sample.reflection.get("terrain", {}).has("replay"):
 								result.replay[phase]["reflection"] = _replay_pairs(sample.reflection.terrain.replay)
+							if ordered_port:
+								result.replay[phase]["terrain"] = _replay_pairs(sample.terrain.get("ordered_gpu", {}).get("order", []))
+								if sample.reflection.get("terrain", {}).has("replay"):
+									result.replay[phase]["reflection"] = _replay_pairs(sample.reflection.terrain.get("ordered_gpu", {}).get("order", []))
 						sample.terrain.erase("replay")
 						sample.water.erase("replay")
 						if sample.reflection.has("terrain"):
 							sample.reflection.terrain.erase("replay")
+							sample.reflection.terrain.get("ordered_gpu", {}).erase("order")
+						sample.terrain.get("ordered_gpu", {}).erase("order")
 					sample["host_ms"] = (now-previous)/1000.0
 					sample["to_process_ms"] = (process_start-start)/1000.0
 					sample["process_through_draw_ms"] = (now-process_start)/1000.0

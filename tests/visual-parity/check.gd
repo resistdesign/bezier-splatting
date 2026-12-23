@@ -37,7 +37,7 @@ func _run() -> void:
 			continue
 		await _fixture(settings)
 		var cache: Array = []
-		if args.has("v9-port"):
+		if args.has("v9-port") or args.has("v9-order"):
 			cache = await _reference_shadow_cache(settings.name)
 		await _sample_scene(settings)
 		if not cache.is_empty():
@@ -114,11 +114,13 @@ func _fixture(settings: Dictionary) -> void:
 	Reference.camera_pose(camera,pivot,az,el,distance,radius)
 	var world := scene.get_node("WorldEnvironment") as WorldEnvironment
 	Reference.configure(scene.terrain,water,light,camera,world.environment,distance,settings.waveSeconds)
-	var port := OS.get_cmdline_user_args().has("v9-port")
+	var ordered := OS.get_cmdline_user_args().has("v9-order")
+	var port := OS.get_cmdline_user_args().has("v9-port") or ordered
 	if OS.get_cmdline_user_args().has("gpu-water") or port:
 		water.optical_mode = BezierWater3D.OpticalMode.GPU_RESOLVED
 	if port:
 		scene.terrain.reference_port = true
+		scene.terrain.reference_order_gpu = ordered
 		scene.terrain.exact_normals = false
 		water.reference_port = true
 	await _frames()
@@ -128,6 +130,11 @@ func _fixture(settings: Dictionary) -> void:
 			failures.append(settings.name + " experimental GPU resolve unavailable")
 	if port and light.projection_stats().get("reference_port_status") != "active":
 		failures.append(settings.name + " v9 light unavailable: " + str(light.projection_stats()))
+	if ordered:
+		await _frames()
+		var submitted: Dictionary = scene.terrain.rendering_counts().get("ordered_gpu", {})
+		if submitted.get("status") != "active":
+			failures.append(settings.name + " ordered terrain unavailable: " + str(submitted))
 
 func _sample_scene(settings: Dictionary) -> void:
 	var name: String = settings.name

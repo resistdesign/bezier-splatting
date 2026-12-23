@@ -84,8 +84,6 @@ var _reflection_status := "disabled"
 var _resume_pending: bool
 var _gpu: GPUResolve
 var _gpu_camera: Camera3D
-var _gpu_compositor: Compositor
-var _previous_compositor: Compositor
 var _gpu_charts: PackedInt32Array
 var _gpu_draws: Array[Vector3i]
 var _gpu_fault: String
@@ -185,9 +183,9 @@ func _gpu_limit(viewport: Viewport, backend: String) -> String:
 	var camera := viewport.get_camera_3d()
 	if camera == null:
 		return "Experimental direct GPU water requires an active camera."
-	if camera.compositor != null and camera.compositor != _gpu_compositor:
+	if camera.compositor != null:
 		for effect: CompositorEffect in camera.compositor.compositor_effects:
-			if effect is GPUResolve:
+			if effect is GPUResolve and effect != _gpu:
 				return "The active camera already has an experimental water body."
 	return ""
 
@@ -280,27 +278,17 @@ func _process(delta: float) -> void:
 func _detach_gpu() -> void:
 	if _gpu == null:
 		return
-	if is_instance_valid(_gpu_camera) and _gpu_camera.compositor == _gpu_compositor:
-		_gpu_camera.compositor = _previous_compositor
+	BezierCameraCompositor.detach(_gpu_camera, _gpu)
 	_gpu.release()
 	_gpu = null
 	_gpu_camera = null
-	_gpu_compositor = null
-	_previous_compositor = null
 
 func _publish_gpu(camera: Camera3D, solar: Vector3) -> void:
-	if _gpu_camera != camera or camera.compositor != _gpu_compositor:
+	if _gpu_camera != camera or camera.compositor == null or not camera.compositor.compositor_effects.has(_gpu):
 		_detach_gpu()
 		_gpu = GPUResolve.new()
 		_gpu_camera = camera
-		_previous_compositor = camera.compositor
-		_gpu_compositor = Compositor.new()
-		var effects: Array[CompositorEffect] = []
-		if _previous_compositor != null:
-			effects.assign(_previous_compositor.compositor_effects)
-		effects.append(_gpu)
-		_gpu_compositor.compositor_effects = effects
-		camera.compositor = _gpu_compositor
+		BezierCameraCompositor.attach(camera, _gpu)
 	var reflect := not _reflection_state.is_empty()
 	var base := color.srgb_to_linear()
 	var sky := reflection_fallback.srgb_to_linear()

@@ -2,6 +2,7 @@
 layout(local_size_x=8, local_size_y=8) in;
 layout(set=0, binding=1) uniform sampler2D terrain_height;
 layout(set=0, binding=2) uniform sampler2D shadow_map;
+layout(set=0, binding=4) uniform sampler2D moving_shadow_map;
 layout(set=0, binding=3, std430) writeonly buffer Payload {
 	vec4 results[];
 } rays;
@@ -27,7 +28,11 @@ bool entry_visible(vec3 entry) {
 	if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) {
 		return true;
 	}
-	return q.z - params.range.z <= textureLod(shadow_map, q.xy, 0.0).r;
+	float closest = textureLod(shadow_map, q.xy, 0.0).r;
+	if (params.sampling.z > 0.5) {
+		closest = min(closest, textureLod(moving_shadow_map, q.xy, 0.0).r);
+	}
+	return q.z - params.range.z <= closest;
 }
 
 void main() {

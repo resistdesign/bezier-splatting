@@ -4,6 +4,8 @@ extends RefCounted
 const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Wave = preload("res://addons/bezier_splatting/runtime/water_wave.gd")
 const Power = preload("res://addons/bezier_splatting/rendering/terrain_power.gdshaderinc")
+const Tangent = preload("res://addons/bezier_splatting/rendering/v9_light/tangent.gdshaderinc")
+const MeshDepth = preload("res://addons/bezier_splatting/rendering/v9_light/mesh_depth.gdshaderinc")
 const WaveKernel = preload("res://addons/bezier_splatting/rendering/water_wave_kernel.gdshaderinc")
 const State = preload("res://addons/bezier_splatting/rendering/v9_light/state.gdshaderinc")
 const Coefficients = preload("res://addons/bezier_splatting/rendering/v9_light/coefficients.gdshaderinc")
@@ -15,6 +17,7 @@ const Kernel = preload("res://addons/bezier_splatting/rendering/v9_light/kernel.
 const PARAMETERS_BYTES := 224
 
 var texture := Texture2DRD.new()
+var static_shadow_texture := Texture2DRD.new()
 var _device: RenderingDevice
 var _owned: Array[RID] = []
 var _common: RID
@@ -22,6 +25,17 @@ var _height: RID
 var _shadow: RID
 var _map: RID
 var _shadow_framebuffer: RID
+var _moving_shadow: RID
+var _moving_framebuffer: RID
+var _moving_shader: RID
+var _moving_pipeline: RID
+var _moving_buffers: Dictionary[int, RID] = {}
+var _moving_key: Array = []
+var _moving_updates := 0
+var _moving_active := false
+var _light_projection: Projection
+var _shadow_bias_scale := 1.0
+var _surface_style := PackedFloat32Array([0, 0, 0, 0, 0.40, 0.15, 0.09, 0.85, 0.78, 0.78, 0.78, 1])
 var _map_framebuffer: RID
 var _controls: RID
 var _power: RID
@@ -38,12 +52,13 @@ var _shadow_pipeline: RID
 var _trajectory_pipeline: RID
 var _deposit_pipeline: RID
 var _index_arrays: Dictionary[int, RID]
-var _shadow_sun := Vector3.INF
+var _shadow_key: Array = []
 var _shadow_updates := 0
 var _ready := false
 var _geometry: Dictionary
 var _state_mutex := Mutex.new()
 var _stats := {"status":"pending"}
+var _shadow_binding: Dictionary = {}
 var _profile := OS.get_cmdline_user_args().has("--performance-v9-port")
 var _stamp_prefix := "BezierV9Light/%d/" % get_instance_id()
 
@@ -83,12 +98,28 @@ static func geometry(asset: BezierTerrainAsset, maximum: int) -> Dictionary:
 func prepare(source: Dictionary, resolution: int, ray_side: int) -> void:
 	RenderingServer.call_on_render_thread(_prepare.bind(source, resolution, ray_side))
 
-func schedule(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool) -> void:
-	RenderingServer.call_on_render_thread(_render.bind(sun, region, wave, shadows))
+func schedule(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool,
+		appearance: PackedFloat32Array = PackedFloat32Array(), casters: Array = [],
+		project: bool = true, static_casts: bool = true) -> void:
+	RenderingServer.call_on_render_thread(_render.bind(sun, region, wave, shadows, appearance, casters, project, static_casts))
+
+## Only compositor render callbacks may borrow these RIDs.
+func render_inputs() -> Dictionary:
+	if not _ready or _shadow_updates == 0:
+		return {}
+	return {"uniform": _common, "power": _power, "shadow": _shadow, "projected": _map,
+		"moving": _moving_shadow if _moving_active else _shadow,
+		"nearest": _nearest, "style": _surface_style, "updates": _shadow_updates}
 
 func stats() -> Dictionary:
 	_state_mutex.lock()
 	var result := _stats.duplicate()
+	_state_mutex.unlock()
+	return result
+
+func shadow_binding() -> Dictionary:
+	_state_mutex.lock()
+	var result := _shadow_binding.duplicate()
 	_state_mutex.unlock()
 	return result
 
@@ -99,6 +130,10 @@ func _release() -> void:
 	if _device == null:
 		return
 	texture.texture_rd_rid = RID()
+	static_shadow_texture.texture_rd_rid = RID()
+	for rid: RID in _moving_buffers.values():
+		_device.free_rid(rid)
+	_moving_buffers.clear()
 	for i in range(_owned.size()-1, -1, -1):
 		if _owned[i].is_valid():
 			_device.free_rid(_owned[i])
@@ -134,10 +169,11 @@ func _prepare(source: Dictionary, resolution: int, ray_side: int) -> void:
 	_shadow_framebuffer = _device.framebuffer_create([_shadow])
 	_map_framebuffer = _device.framebuffer_create([_map])
 	_height_shader = _shader("", "", State.code + Coefficients.code + HeightShader.code)
-	_shadow_shader = _shader(State.code + Coefficients.code + Power.code + ShadowShader.code, "void main() {}")
+	_shadow_shader = _shader(State.code + Coefficients.code + Power.code + Tangent.code + ShadowShader.code, "void main() {}")
+	_moving_shader = _shader(State.code + MeshDepth.code, "void main() {}")
 	_trajectory_shader = _shader("", "", State.code + WaveKernel.code + Trajectory.code)
 	_deposit_shader = _shader(State.code + Deposit.code, Kernel.code)
-	if not _height_shader.is_valid() or not _shadow_shader.is_valid() or not _trajectory_shader.is_valid() or not _deposit_shader.is_valid():
+	if not _height_shader.is_valid() or not _shadow_shader.is_valid() or not _moving_shader.is_valid() or not _trajectory_shader.is_valid() or not _deposit_shader.is_valid():
 		_report({"status":"v9 light shader compilation failed"})
 		return
 	_height_pipeline = _own(_device.compute_pipeline_create(_height_shader))
@@ -148,26 +184,62 @@ func _prepare(source: Dictionary, resolution: int, ray_side: int) -> void:
 	if not _ready:
 		_report({"status":"v9 light pipeline creation failed"})
 
-func _render(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool) -> void:
+func _render(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool,
+		appearance: PackedFloat32Array, casters: Array, project: bool, static_casts: bool) -> void:
 	if not _ready:
 		return
 	var started := Time.get_ticks_usec()
+	if not appearance.is_empty():
+		_surface_style = appearance
+	if not casters.is_empty() and not _moving_shadow.is_valid():
+		_moving_shadow = _make_texture(_geometry.shadow_side, RenderingDevice.DATA_FORMAT_D32_SFLOAT,
+			RenderingDevice.TEXTURE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)
+		_moving_framebuffer = _device.framebuffer_create([_moving_shadow])
+		_moving_pipeline = _pipeline(_moving_shader, _moving_framebuffer, true)
+	if not casters.is_empty() and not _moving_pipeline.is_valid():
+		_report({"status":"moving shadow pipeline creation failed"})
+		return
+	_moving_active = not casters.is_empty()
 	var encoded := _parameters(sun, region, wave, shadows)
 	_device.buffer_update(_common, 0, encoded.size(), encoded)
 	if _shadow_updates == 0:
 		_dispatch(_height_pipeline, _uniform_set(_height_shader, [_uniform(0,_common),
 			_uniform(1,_controls,RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER),
 			_uniform(2,_height,RenderingDevice.UNIFORM_TYPE_IMAGE)]), ceili(_geometry.height_side / 8.0))
-	if sun != _shadow_sun:
-		_shadow_sun = sun
-		_draw_shadow()
+	var shadow_key: Array = [sun, static_casts]
+	if shadow_key != _shadow_key:
+		_shadow_key = shadow_key
+		if static_casts:
+			_draw_shadow()
+		else:
+			_device.draw_list_begin(_shadow_framebuffer, RenderingDevice.DRAW_CLEAR_DEPTH, [], 1.0)
+			_device.draw_list_end()
 		_shadow_updates += 1
+		static_shadow_texture.texture_rd_rid = _shadow
+		_state_mutex.lock()
+		_shadow_binding = {"texture": static_shadow_texture, "projection": _light_projection, "bias": _shadow_bias_scale}
+		_state_mutex.unlock()
+	var moving_key: Array = [sun]
+	for caster: Dictionary in casters:
+		moving_key.append_array([caster.id, caster.transform])
+	if _moving_pipeline.is_valid() and moving_key != _moving_key:
+		_draw_moving(casters)
+		_moving_key = moving_key
+		_moving_updates += 1
+	if not project:
+		_report({"status":"active", "trajectories":0, "deposit_draws":0,
+			"shadow_updates":_shadow_updates, "shadow_cells":_geometry.cells,
+			"shadow_resource":_shadow.get_id(),
+			"moving_shadow_updates":_moving_updates, "moving_casters":casters.size(),
+			"height_resolution":_geometry.height_side})
+		return
 	var count: int = _geometry.rays
 	var timings := _previous_timings()
 	_stamp("trace")
 	_dispatch(_trajectory_pipeline, _uniform_set(_trajectory_shader, [_uniform(0,_common),
 		_sample(1,_height,_linear), _sample(2,_shadow,_nearest),
-		_uniform(3,_payload,RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER)]), ceili(count / 8.0))
+		_uniform(3,_payload,RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER),
+		_sample(4,_moving_shadow if _moving_active else _shadow,_nearest)]), ceili(count / 8.0))
 	_stamp("deposit")
 	var list := _device.draw_list_begin(_map_framebuffer, RenderingDevice.DRAW_CLEAR_COLOR_0, [Color(0,0,0,0)])
 	_device.draw_list_bind_render_pipeline(list, _deposit_pipeline)
@@ -180,8 +252,37 @@ func _render(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool) -> void:
 		texture.texture_rd_rid = _map
 	_report({"status":"active", "trajectories":count*count, "deposit_draws":1,
 		"shadow_updates":_shadow_updates, "shadow_cells":_geometry.cells,
+		"shadow_resource":_shadow.get_id(),
+		"moving_shadow_updates":_moving_updates, "moving_casters":casters.size(),
 		"height_resolution":_geometry.height_side, "cpu_submit_usec":Time.get_ticks_usec()-started,
 		"gpu_ms":timings})
+
+func _draw_moving(casters: Array) -> void:
+	var retained: Dictionary[int, bool] = {}
+	for caster: Dictionary in casters:
+		var id: int = caster.id
+		retained[id] = true
+		if not _moving_buffers.has(id):
+			_moving_buffers[id] = _device.storage_buffer_create(caster.bytes.size(), caster.bytes)
+	for id: int in _moving_buffers.keys():
+		if not retained.has(id):
+			_device.free_rid(_moving_buffers[id])
+			_moving_buffers.erase(id)
+	var list := _device.draw_list_begin(_moving_framebuffer, RenderingDevice.DRAW_CLEAR_DEPTH, [], 1.0)
+	_device.draw_list_bind_render_pipeline(list, _moving_pipeline)
+	for caster: Dictionary in casters:
+		var uniforms := _uniform_set(_moving_shader, [_uniform(0, _common),
+			_uniform(1, _moving_buffers[caster.id], RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER)])
+		if not uniforms.is_valid():
+			continue
+		_device.draw_list_bind_uniform_set(list, uniforms, 0)
+		var matrix := Projection(caster.transform as Transform3D)
+		var values := PackedFloat32Array()
+		for column: Vector4 in [matrix.x, matrix.y, matrix.z, matrix.w]:
+			values.append_array([column.x, column.y, column.z, column.w])
+		_device.draw_list_set_push_constant(list, values.to_byte_array(), 64)
+		_device.draw_list_draw(list, false, 1, caster.vertices)
+	_device.draw_list_end()
 
 func _stamp(label: String) -> void:
 	if _profile:
@@ -233,6 +334,8 @@ func _parameters(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool) -> P
 	var projection := Projection.create_orthogonal(-extent,extent,-extent,extent,1.0,2.0*depth+1.0)
 	var correction := Projection(Vector4(1,0,0,0),Vector4(0,-1,0,0),Vector4(0,0,0.5,0),Vector4(0,0,0.5,1))
 	var matrix := correction * projection * Projection(view.affine_inverse())
+	_light_projection = matrix
+	_shadow_bias_scale = 64.0 / (2.0 * depth)
 	var values := PackedFloat32Array()
 	for column: Vector4 in [matrix.x,matrix.y,matrix.z,matrix.w]:
 		values.append_array([column.x,column.y,column.z,column.w])
@@ -242,9 +345,9 @@ func _parameters(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool) -> P
 	var diameter := maxf(3.5, 2.8 * spacing)
 	var energy := 0.20 * spacing * spacing / (PI * diameter * diameter / 12.0)
 	values.append_array([bounds[0],bounds[2],width,_geometry.step,
-		wave.x,wave.y,wave.z,_geometry.rays,low,high,0.0025*64.0/(2.0*depth),float(shadows),
+		wave.x,wave.y,wave.z,_geometry.rays,low,high,0.0025*_shadow_bias_scale,float(shadows),
 		sun.x,sun.y,sun.z,_geometry.columns,region.get_center().x,region.get_center().y,region.size.x*0.5,diameter,
-		energy,_geometry.resolution,0.0,0.0])
+		energy,_geometry.resolution,float(_moving_active),0.0])
 	return values.to_byte_array()
 
 func _shader(vertex: String, fragment: String, compute: String = "") -> RID:

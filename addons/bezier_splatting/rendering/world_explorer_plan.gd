@@ -46,7 +46,8 @@ func rebuild(chunks: Array[Plan.Chunk], count: int) -> void:
 ## The frozen camera is perspective. Transform planes to source units and
 ## require a similarity transform so radial distance retains its meaning.
 func plan(camera: Camera3D, transform: Transform3D, framebuffer: Vector2, maximum: int,
-		pixel_error: float, adaptive: bool, cull: bool, mirror_plane: Vector4) -> Dictionary:
+		pixel_error: float, adaptive: bool, cull: bool, mirror_plane: Vector4,
+		mirror_source: Camera3D = null) -> Dictionary:
 	if camera.projection != Camera3D.PROJECTION_PERSPECTIVE or maximum < MINIMUM:
 		return {"status":"unsupported perspective or density"}
 	var scale := transform.basis.x.length()
@@ -60,8 +61,16 @@ func plan(camera: Camera3D, transform: Transform3D, framebuffer: Vector2, maximu
 	var footprint := 0.62 if water_tiles else RADIUS
 	var weight := footprint * footprint * focal * (1.0 if water_tiles else 1.5) / pixel_error
 	var planes: Array[Plane] = []
-	for plane: Plane in camera.get_frustum():
-		planes.append(inverse * plane)
+	if is_instance_valid(mirror_source) and mirror_plane != Vector4.ZERO:
+		# v9 mirrors the main projection, even when the mirror target's rounded
+		# dimensions produce a slightly different aspect ratio.
+		var mirror := Plane(Vector3(mirror_plane.x, mirror_plane.y, mirror_plane.z), -mirror_plane.w)
+		for plane: Plane in mirror_source.get_frustum():
+			var point := plane.normal * plane.d
+			planes.append(inverse * Plane(plane.normal.bounce(mirror.normal), mirror.project(point) * 2.0 - point))
+	else:
+		for plane: Plane in camera.get_frustum():
+			planes.append(inverse * plane)
 	if mirror_plane != Vector4.ZERO:
 		# The planner's outside planes point away from the accepted half-space.
 		planes.append(inverse * Plane(-Vector3(mirror_plane.x, mirror_plane.y, mirror_plane.z), mirror_plane.w))

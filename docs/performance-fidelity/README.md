@@ -1,5 +1,7 @@
 # World Explorer execution and performance reference
 
+The [ordered terrain and retained shadow report](ordered-terrain.md) covers the opt-in explicit draw path and shared terrain shadow cache.
+
 The [World Explorer v9 algorithm port](algorithm-port.md) traces the frozen procedures into the shared addon and records the signed Radeon results and remaining acceptance gates for #92.
 
 The [direct GPU water report](direct-gpu.md) covers the opt-in scene-integrated RenderingDevice candidate authorized in #92.

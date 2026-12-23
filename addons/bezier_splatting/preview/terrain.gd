@@ -14,6 +14,7 @@ var builtin: String = "basin"
 var view_pivot := Vector3(0,0.1,0)
 var _inspection: bool
 var _reference_port: bool
+var _reference_order_gpu: bool
 var _basin: BezierTerrainAsset
 var authored_document: Dictionary = {}
 var authored_water: bool = true
@@ -43,7 +44,8 @@ func _ready() -> void:
 	add_child(projector)
 	var args := OS.get_cmdline_user_args()
 	_inspection = args.has("--inspect-light")
-	_reference_port = args.has("--reference-v9")
+	_reference_order_gpu = args.has("--reference-v9-order")
+	_reference_port = args.has("--reference-v9") or _reference_order_gpu
 	var selection := args.find("--reference")
 	var requested := args[selection+1] if selection>=0 and selection+1<args.size() else "basin"
 	if open_builtin(requested) != OK:
@@ -163,6 +165,7 @@ func install_prepared_composition(data: Dictionary, prepared: Dictionary) -> Err
 func _apply_reference_port() -> void:
 	if _reference_port:
 		terrain.reference_port = true
+		terrain.reference_order_gpu = _reference_order_gpu
 		terrain.exact_normals = false
 		water.reference_port = true
 		if water.optical_mode == BezierWater3D.OpticalMode.RESOLVED:

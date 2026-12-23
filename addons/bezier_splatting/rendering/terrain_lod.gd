@@ -4,6 +4,8 @@ const Plan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
 const WorldExplorer = preload("res://addons/bezier_splatting/rendering/world_explorer_plan.gd")
 const WorldExplorerShader = preload("res://addons/bezier_splatting/rendering/terrain_v9.gdshader")
 const WorldExplorerReflection = preload("res://addons/bezier_splatting/rendering/terrain_v9_reflection.gdshader")
+const OrderedDraw = preload("res://addons/bezier_splatting/rendering/ordered_terrain/draw_effect.gd")
+const LightSpace = preload("res://addons/bezier_splatting/rendering/v9_light/projected_pass.gd")
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
@@ -56,6 +58,11 @@ var _reference_carrier_bytes: int
 var _pending_reference_coefficients: int
 var _view_updates: int
 var reference_port: bool
+var reference_order_gpu: bool
+var ordered_light: LightSpace
+var mirror_source: Camera3D
+var _ordered_camera: Camera3D
+var _ordered_effect: OrderedDraw
 var _reference_plan := WorldExplorer.new()
 var _reference_visible := Grouped.new()
 var _reference_shadows := Grouped.new()
@@ -167,15 +174,27 @@ func _link_edge(grid: Grid, index: int, side: int, opposite: int, edge: String, 
 func _process(_delta: float) -> void:
 	sync_view()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_detach_ordered()
+		_last_view.clear()
+
+func _exit_tree() -> void:
+	_detach_ordered()
+
 func sync_view() -> void:
 	var camera:=get_viewport().get_camera_3d()
-	if camera==null:
+	if camera==null or not is_visible_in_tree():
+		_detach_ordered()
 		return
 	var size:=get_viewport().get_visible_rect().size*get_viewport().scaling_3d_scale
+	var status: String = _ordered_effect.stats().status if _ordered_effect != null else "inactive"
+	var attached := _ordered_effect != null and camera.compositor != null and camera.compositor.compositor_effects.has(_ordered_effect)
 	var signature: Array=[camera.get_instance_id(),camera.global_transform,camera.projection,camera.fov,camera.size,
 		camera.near,camera.far,camera.keep_aspect,camera.frustum_offset,camera.h_offset,camera.v_offset,
 		global_transform,size,minimum,maximum,pixel_error,adaptive,cull,shadow_casters,cast_shadows,render_layers,budget,
-		batch_submissions,_surface_mode,reference_port]
+		batch_submissions,_surface_mode,reference_port,reference_order_gpu,ordered_light,mirror_source,status,attached,
+		camera.cull_mask]
 	if signature==_last_view:
 		return
 	_last_view=signature
@@ -190,9 +209,13 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 		if not _reference_ready:
 			_prepare_reference_groups()
 		var candidate := _reference_plan.plan(camera, global_transform, size, maximum,
-			maxf(pixel_error, 0.01), adaptive, cull, _reflection_plane)
+			maxf(pixel_error, 0.01), adaptive, cull, _reflection_plane, mirror_source if reference_order_gpu else null)
 		_reference_status = candidate.status
-		if _reference_status == "active" and _sync_reference_shadows():
+		var ordered := _reference_status == "active" and _publish_ordered(camera, candidate)
+		if ordered:
+			_reference_visible.clear_groups()
+			_reference_shadows.clear_groups()
+		if _reference_status == "active" and (ordered or _sync_reference_shadows()):
 			_grouped.clear_groups()
 			for instance: MultiMeshInstance3D in _active.values():
 				instance.free()
@@ -200,22 +223,23 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 			_resolutions.clear()
 			_edge_densities.clear()
 			var planner_usec := Time.get_ticks_usec()-start
-			var submission := _reference_visible.sync(self, candidate.selection, 0, render_layers,
-				false, _v9_material, candidate.order)
+			var submission := {"grouped":false, "batch_submissions":0, "native_visible_batches":0} if ordered else \
+				_reference_visible.sync(self, candidate.selection, 0, render_layers, false, _v9_material, candidate.order)
 			_stats = candidate.stats
 			_stats.merge(submission)
 			_stats.merge({"planner":"world-explorer-v9", "planning_usec":planner_usec,
 				"update_usec":Time.get_ticks_usec()-start, "view_updates":_view_updates,
-				"shadow_cells":_shadow_cells if cast_shadows else 0,
+				"shadow_cells":_shadow_cells if cast_shadows and not ordered else 0,
 				"shadow_batch_submissions":_reference_shadows.groups.size(),
 				"splats":_stats.cells,"carrier_triangles":_stats.cells*2,
 				"coefficients":_records.size()*16,"patch_submissions":_stats.submitted_patches})
 			if _reference_replay:
-				var ordered: Array[Vector2i] = []
+				var replay: Array[Vector2i] = []
 				for index: int in candidate.order:
-					ordered.append(Vector2i(index, candidate.selection[index]))
-				_stats["replay"] = ordered
+					replay.append(Vector2i(index, candidate.selection[index]))
+				_stats["replay"] = replay
 			return
+	_detach_ordered()
 	_reference_visible.clear_groups()
 	_reference_shadows.clear_groups()
 	var plan:=_plan.plan(camera,global_transform,size,clampi(minimum,1,64),clampi(maximum,minimum,64),
@@ -247,6 +271,46 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 		"view_updates":_view_updates,
 		"splats":_stats.cells,"carrier_triangles":_stats.cells*2,"coefficients":_records.size()*16,
 		"patch_submissions":_stats.submitted_patches})
+
+func _publish_ordered(camera: Camera3D, candidate: Dictionary) -> bool:
+	var grain := _material_binding.reference_grain() if _material_binding != null else null
+	var viewport := get_viewport()
+	var environment := camera.environment if camera.environment != null else camera.get_world_3d().environment
+	var screen_effects := environment != null and (environment.ssao_enabled or environment.ssil_enabled or
+		environment.ssr_enabled or environment.sdfgi_enabled or environment.volumetric_fog_enabled)
+	if not reference_order_gpu or ordered_light == null or grain == null or _normal_view or _cells or _coverage \
+			or _exact or screen_effects or viewport.msaa_3d != Viewport.MSAA_DISABLED or viewport.use_taa or viewport.use_xr \
+			or RenderingServer.get_current_rendering_method() != "forward_plus":
+		_detach_ordered()
+		return false
+	if _ordered_camera != camera or camera.compositor == null or not camera.compositor.compositor_effects.has(_ordered_effect):
+		_detach_ordered()
+		_ordered_camera = camera
+		_ordered_effect = OrderedDraw.new()
+		BezierCameraCompositor.attach(camera, _ordered_effect)
+	var status: String = _ordered_effect.stats().status
+	var draw := status in ["ready", "active"]
+	var correction := Vector2.ONE
+	if is_instance_valid(mirror_source):
+		var source_projection := mirror_source.get_camera_projection()
+		var native_projection := camera.get_camera_projection()
+		correction = Vector2(source_projection.x.x / native_projection.x.x, source_projection.y.y / native_projection.y.y)
+	var chart_order: Array[int] = []
+	if (camera.cull_mask & render_layers) != 0:
+		chart_order = candidate.order
+	_ordered_effect.publish({"charts": PackedInt32Array(chart_order).to_byte_array(),
+		"runs": OrderedDraw.ordered_runs(chart_order, candidate.selection), "cells": candidate.stats.cells,
+		"light": ordered_light, "grain": grain.get_rid(), "clip": _reflection_plane,
+		"transform": global_transform, "aspect_correction": correction, "draw": draw})
+	return draw
+
+func _detach_ordered() -> void:
+	if _ordered_effect == null:
+		return
+	BezierCameraCompositor.detach(_ordered_camera, _ordered_effect)
+	_ordered_effect.release()
+	_ordered_effect = null
+	_ordered_camera = null
 
 func _prepare_reference_groups() -> void:
 	_reference_plan.rebuild(_plan.chunks, _records.size())
@@ -435,7 +499,10 @@ func material_options(binding: MaterialBinding) -> void:
 	_material_binding = binding if binding.enabled() else null
 
 func counts() -> Dictionary:
-	return _stats.duplicate()
+	var result := _stats.duplicate()
+	if reference_order_gpu:
+		result["ordered_gpu"] = _ordered_effect.stats() if _ordered_effect != null else {"status": "fallback"}
+	return result
 
 func reflection_clip(plane: Vector4) -> void:
 	_reflection_plane = plane

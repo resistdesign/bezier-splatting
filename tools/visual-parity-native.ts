@@ -6,8 +6,8 @@ import pins from '../spikes/native-rendering/toolchain.json' with {type: 'json'}
 
 const [binary, input, output, renderer = 'gl_compatibility', geometry, opticalMode] = process.argv.slice(2);
 assert(binary && input && output && ['gl_compatibility', 'forward_plus', 'mobile'].includes(renderer) &&
-  (!geometry || geometry === 'generated') && (!opticalMode || (renderer === 'forward_plus' && ['gpu-water', 'v9-port'].includes(opticalMode))),
-  'Usage: visual-parity-native GODOT FIXTURES NEW_OUTPUT [RENDERER [generated [gpu-water|v9-port]]]');
+  (!geometry || geometry === 'generated') && (!opticalMode || (renderer === 'forward_plus' && ['gpu-water', 'v9-port', 'v9-order'].includes(opticalMode))),
+  'Usage: visual-parity-native GODOT FIXTURES NEW_OUTPUT [RENDERER [generated [gpu-water|v9-port|v9-order]]]');
 const engine = resolve(binary);
 const fixtures = resolve(input);
 const destination = resolve(output);

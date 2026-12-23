@@ -328,6 +328,16 @@ var _material_source: Array = []
 var _reflection_plane := Vector4.ZERO
 var _projected_light_owner: Node
 var _projected_light: LightBinding
+var ordered_light: RefCounted:
+	set(value):
+		ordered_light = value
+		if _batches is Adaptive:
+			_batches.ordered_light = value
+var ordered_mirror_source: Camera3D:
+	set(value):
+		ordered_mirror_source = value
+		if _batches is Adaptive:
+			_batches.mirror_source = value
 
 ## One inspection projector owns this receiver. Dry reflection clones never bind it.
 func publish_projected_light(owner: Node, binding: LightBinding) -> bool:
@@ -450,6 +460,12 @@ func replace_paint_mask(image: Image, expected_revision: int = -1) -> Error:
 		reference_port = value
 		_update_lod_options()
 
+## Experimental explicit Forward+ drawing for the reference material and light.
+@export var reference_order_gpu: bool = false:
+	set(value):
+		reference_order_gpu = value
+		_update_lod_options()
+
 @export var projected_lod: bool = true:
 	set(value):
 		projected_lod = value
@@ -502,6 +518,9 @@ func _update_lod_options() -> void:
 		_batches.budget = cell_budget
 		_batches.batch_submissions = batch_submissions
 		_batches.reference_port = reference_port
+		_batches.reference_order_gpu = reference_order_gpu
+		_batches.ordered_light = ordered_light
+		_batches.mirror_source = ordered_mirror_source
 
 
 func _schedule_rebuild() -> void:

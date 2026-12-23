@@ -129,9 +129,9 @@ func _sync_terrain(source: BezierTerrain3D, main: Camera3D, clip: Vector4,
 	var layout := [source.get_instance_id(), source.terrain_revision, source.material_revision, density,
 		source.material_override, source.terrain_material, source.texture_bindings, source.exact_normals,
 		source.adaptive_lod, source.projected_lod, source.minimum_density, source.pixel_error,
-		source.preserve_shadow_casters, source.cell_budget, source.reference_port]
+		source.preserve_shadow_casters, source.cell_budget, source.reference_port, source.reference_order_gpu]
 	signature.append_array(layout)
-	signature.append_array([source.global_transform, source.render_layers, source.cast_shadows])
+	signature.append_array([source.global_transform, source.render_layers, source.cast_shadows, source.ordered_light])
 	_watch(watched, source.material_override)
 	if source.terrain_material != null:
 		_watch(watched, source.terrain_material)
@@ -146,10 +146,18 @@ func _sync_terrain(source: BezierTerrain3D, main: Camera3D, clip: Vector4,
 		_terrain.render_layers = source.render_layers
 	if _terrain.cast_shadows != source.cast_shadows:
 		_terrain.cast_shadows = source.cast_shadows
+	if _terrain.ordered_light != source.ordered_light:
+		_terrain.ordered_light = source.ordered_light
+	if source.reference_order_gpu and source.ordered_light != null:
+		var ordered_status: Dictionary = _terrain.rendering_counts().get("ordered_gpu", {})
+		var shadows: Dictionary = source.ordered_light.stats()
+		signature.append_array([ordered_status.get("status"), shadows.get("shadow_updates"), shadows.get("moving_shadow_updates")])
+	_terrain.ordered_mirror_source = main if source.reference_order_gpu else null
 	if layout != _terrain_key or _dirty:
 		_terrain_key = layout
 		_terrain.adaptive_lod = source.adaptive_lod
 		_terrain.reference_port = source.reference_port
+		_terrain.reference_order_gpu = source.reference_order_gpu
 		_terrain.projected_lod = source.projected_lod
 		_terrain.minimum_density = source.minimum_density
 		_terrain.pixel_error = source.pixel_error
@@ -189,7 +197,7 @@ func _sync_meshes(meshes: Array[MeshInstance3D], main: Camera3D, clip: Vector4, 
 		var supported := source.mesh.get_surface_count() <= 32
 		for surface in mini(source.mesh.get_surface_count(), 32):
 			var material := source.get_active_material(surface)
-			if material is BezierWetReceiverMaterial:
+			if material is BezierWetReceiverMaterial and (crossing or not _terrain.reference_order_gpu):
 				material = material.dry_material
 			if (crossing and material != null and not material is StandardMaterial3D) \
 					or (material is BaseMaterial3D and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED):
