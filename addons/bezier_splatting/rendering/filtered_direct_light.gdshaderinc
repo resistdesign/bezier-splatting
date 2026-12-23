@@ -22,7 +22,12 @@ vec3 receiver_filter() {
 	if (submersion <= 0.0) {
 		return vec3(1.0);
 	}
-	float wet = smoothstep(0.0, 0.05, submersion * filtered_world_scale);
+	#ifdef TERRAIN_V9
+		// The reference applies the receiver factor at the displaced interface.
+		float wet = 1.0;
+	#else
+		float wet = smoothstep(0.0, 0.05, submersion * filtered_world_scale);
+	#endif
 	float redistribution = 1.0;
 	if (filtered_concentration || filtered_depletion) {
 		vec2 uv = (local.xz - projected_region.xy) / projected_region.zw;
@@ -30,7 +35,15 @@ vec3 receiver_filter() {
 		vec2 start = projected_region.xy;
 		vec2 end = start + projected_region.zw;
 		bool full_body = all(lessThanEqual(start, projected_extent.xy)) && all(greaterThanEqual(end, projected_extent.zw));
-		float coverage = full_body ? 1.0 : smoothstep(0.01, 0.14, min(edge.x, edge.y));
+		#ifdef TERRAIN_V9
+			float coverage = full_body ? 1.0 : 1.0 - smoothstep(0.72, 0.98,
+				max(abs(uv.x - 0.5), abs(uv.y - 0.5)) * 2.0);
+			if (any(lessThan(edge, vec2(0.0)))) {
+				coverage = 0.0;
+			}
+		#else
+			float coverage = full_body ? 1.0 : smoothstep(0.01, 0.14, min(edge.x, edge.y));
+		#endif
 		if (coverage > 0.0) {
 			float flux = clamp(texture(projected_irradiance, uv).r * projected_decode, 0.0, 5.0);
 			float gain = filtered_concentration ? max(flux - 1.0, 0.0) * projected_strength : 0.0;

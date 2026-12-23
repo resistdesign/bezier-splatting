@@ -6,6 +6,7 @@ const State = preload("res://addons/bezier_splatting/rendering/direct_water/stat
 const Depth = preload("res://addons/bezier_splatting/rendering/direct_water/depth.gdshaderinc")
 const Resolve = preload("res://addons/bezier_splatting/rendering/direct_water/resolve.gdshaderinc")
 const ResolveMain = preload("res://addons/bezier_splatting/rendering/direct_water/resolve_main.gdshaderinc")
+const ResolveV9 = preload("res://addons/bezier_splatting/rendering/direct_water/resolve_v9_optics.gdshaderinc")
 const WaveKernel = preload("res://addons/bezier_splatting/rendering/water_wave_kernel.gdshaderinc")
 const OpticsKernel = preload("res://addons/bezier_splatting/rendering/water_optical_kernel.gdshaderinc")
 const Seam = preload("res://addons/bezier_splatting/rendering/carrier_seam.gdshaderinc")
@@ -132,7 +133,8 @@ func _render_callback(_callback: int, data: RenderData) -> void:
 		_buffer(0, _state_buffer), _buffer(1, _chart_buffer, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER)])
 	var resolve_set := UniformSetCacheRD.get_cache(_shaders[2], 0, [
 		_buffer(0, _state_buffer), _sample(1, _targets[2]), _sample(2, _targets[1]),
-		_sample(3, _targets[0]), _sample(4, reflection if reflection.is_valid() else _targets[0], true)])
+		_sample(3, _targets[0], state.get("tangent_water", false)),
+		_sample(4, reflection if reflection.is_valid() else _targets[0], true)])
 	if not snapshot_set.is_valid() or not depth_set.is_valid() or not resolve_set.is_valid():
 		_report({"status": "scene inputs could not be bound"})
 		return
@@ -140,16 +142,17 @@ func _render_callback(_callback: int, data: RenderData) -> void:
 	_stamp("snapshot")
 	_fullscreen(0, _targets[3], snapshot_set)
 	_stamp("depth")
+	var tangent: bool = state.get("tangent_water", false)
 	for draw: Vector3i in state.draws:
-		if not _indices.has(draw.x):
-			_create_indices(draw.x)
+		if not _indices.has(-draw.x if tangent else draw.x):
+			_create_indices(draw.x, tangent)
 	var list := _device.draw_list_begin(_targets[4], RenderingDevice.DRAW_CLEAR_DEPTH,
 		PackedColorArray(), 0.0)
 	_device.draw_list_bind_render_pipeline(list, _pipelines[1])
 	_device.draw_list_bind_uniform_set(list, depth_set, 0)
 	for draw: Vector3i in state.draws:
-		_device.draw_list_bind_index_array(list, _indices[draw.x])
-		_device.draw_list_set_push_constant(list, PackedInt32Array([draw.y, draw.x, 0, 0]).to_byte_array(), 16)
+		_device.draw_list_bind_index_array(list, _indices[-draw.x if tangent else draw.x])
+		_device.draw_list_set_push_constant(list, PackedInt32Array([draw.y, draw.x, int(tangent), 0]).to_byte_array(), 16)
 		_device.draw_list_draw(list, true, draw.z)
 	_device.draw_list_end()
 	_stamp("resolve")
@@ -196,7 +199,7 @@ func _initialize() -> void:
 	_chart_buffer = _own(_device.storage_buffer_create(4096 * 16))
 	_shaders.append(_shader(FULLSCREEN, SNAPSHOT))
 	_shaders.append(_shader(State.code + WaveKernel.code + Seam.code + Depth.code, "void main() {}"))
-	_shaders.append(_shader(FULLSCREEN, State.code + Resolve.code + WaveKernel.code + OpticsKernel.code + ResolveMain.code))
+	_shaders.append(_shader(FULLSCREEN, State.code + Resolve.code + WaveKernel.code + OpticsKernel.code + ResolveV9.code + ResolveMain.code))
 
 func _initialized() -> bool:
 	if (_shaders.size() != 3 or not _sampler.is_valid() or not _linear_sampler.is_valid()
@@ -278,14 +281,19 @@ func _fullscreen(pass_index: int, framebuffer: RID, uniforms: RID) -> void:
 	_device.draw_list_draw(list, false, 1, 3)
 	_device.draw_list_end()
 
-func _create_indices(n: int) -> void:
+func _create_indices(n: int, tangent: bool) -> void:
 	var values := PackedInt32Array()
-	for y in n:
-		for x in n:
-			for corner: Vector2 in _corners:
-				values.append((y + int(corner.y)) * (n + 1) + x + int(corner.x))
+	if tangent:
+		for index in n * n:
+			var first := index * 4
+			values.append_array([first, first+1, first+2, first+2, first+1, first+3])
+	else:
+		for y in n:
+			for x in n:
+				for corner: Vector2 in _corners:
+					values.append((y + int(corner.y)) * (n + 1) + x + int(corner.x))
 	var buffer := _own(_device.index_buffer_create(values.size(), RenderingDevice.INDEX_BUFFER_FORMAT_UINT32, values.to_byte_array()))
-	_indices[n] = _device.index_array_create(buffer, 0, values.size())
+	_indices[-n if tangent else n] = _device.index_array_create(buffer, 0, values.size())
 
 func _own(rid: RID) -> RID:
 	_owned.append(rid)

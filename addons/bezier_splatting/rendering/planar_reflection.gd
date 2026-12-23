@@ -125,11 +125,11 @@ func _sync_terrain(source: BezierTerrain3D, main: Camera3D, clip: Vector4,
 		return
 	var dimensions := source.asset.grid_dimensions()
 	var limit := maxi(1, floori(sqrt(1048576.0 / (dimensions.x*dimensions.y))))
-	var density := mini(source.density, mini(limit, 16))
+	var density := source.density if source.reference_port else mini(source.density, mini(limit, 16))
 	var layout := [source.get_instance_id(), source.terrain_revision, source.material_revision, density,
 		source.material_override, source.terrain_material, source.texture_bindings, source.exact_normals,
 		source.adaptive_lod, source.projected_lod, source.minimum_density, source.pixel_error,
-		source.preserve_shadow_casters, source.cell_budget]
+		source.preserve_shadow_casters, source.cell_budget, source.reference_port]
 	signature.append_array(layout)
 	signature.append_array([source.global_transform, source.render_layers, source.cast_shadows])
 	_watch(watched, source.material_override)
@@ -149,6 +149,7 @@ func _sync_terrain(source: BezierTerrain3D, main: Camera3D, clip: Vector4,
 	if layout != _terrain_key or _dirty:
 		_terrain_key = layout
 		_terrain.adaptive_lod = source.adaptive_lod
+		_terrain.reference_port = source.reference_port
 		_terrain.projected_lod = source.projected_lod
 		_terrain.minimum_density = source.minimum_density
 		_terrain.pixel_error = source.pixel_error

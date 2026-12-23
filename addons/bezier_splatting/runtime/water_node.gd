@@ -10,6 +10,7 @@ const ResolvedSurface = preload("res://addons/bezier_splatting/rendering/water_r
 const DirectSurface = preload("res://addons/bezier_splatting/rendering/water_direct.gdshader")
 const ReflectionView = preload("res://addons/bezier_splatting/rendering/planar_reflection.gd")
 const GPUResolve = preload("res://addons/bezier_splatting/rendering/direct_water/resolve_effect.gd")
+const WorldExplorer = preload("res://addons/bezier_splatting/rendering/world_explorer_plan.gd")
 const MAX_CHARTS := 4096
 enum OpticalMode { OPAQUE, DIRECT, RESOLVED, GPU_RESOLVED }
 const DEPTH_PRIORITY := -100
@@ -29,6 +30,7 @@ const INSTANCE_FLOATS := 16
 @export var geometry_only: bool = false
 @export_group("Water Optics")
 @export var optical_mode: OpticalMode = OpticalMode.RESOLVED
+@export var reference_port: bool = false
 @export_range(0.0, 3.0) var refraction_amount: float = 1.0
 @export var tint_enabled: bool = true
 @export var absorption := Vector3(0.20, 0.07, 0.045)
@@ -71,6 +73,7 @@ var _configuration: Array = []
 var _view: Array = []
 var _chart_size: Vector2
 var _dry: int
+var _render_grid := Vector2i.ZERO
 var _valid: bool
 var _follow_terrain: bool
 var _material_signature: Array = []
@@ -86,6 +89,9 @@ var _previous_compositor: Compositor
 var _gpu_charts: PackedInt32Array
 var _gpu_draws: Array[Vector3i]
 var _gpu_fault: String
+var _world_explorer := WorldExplorer.new()
+var _v9_water_active: bool
+var _reference_replay := OS.get_cmdline_user_args().has("--performance-v9-replay")
 
 func _ready() -> void:
 	add_to_group("bezier_water_bodies")
@@ -135,7 +141,7 @@ func rendering_counts() -> Dictionary:
 
 ## Conservative proof for the current water/terrain pair, independent of visibility.
 func entirely_dry() -> bool:
-	return _valid and _dry == grid.x * grid.y
+	return _valid and _dry == _render_grid.x * _render_grid.y
 
 ## Recreate owned targets and chart materials after an explicit renderer reset.
 func invalidate_render_targets() -> void:
@@ -234,7 +240,7 @@ func _process(delta: float) -> void:
 			_gpu_fault = "Experimental direct GPU water: " + status + "."
 	_effective_mode = optical_capabilities().effective_mode
 	var signature := [valid, body_id, extent, grid, level, amplitude, flat, dry_culling, reference_triangles,
-		global_transform, terrain, terrain_revision, terrain_transform, can_dry, _effective_mode]
+		global_transform, terrain, terrain_revision, terrain_transform, can_dry, _effective_mode, reference_port]
 	if signature != _configuration:
 		_configuration = signature
 		_rebuild(valid, can_dry)
@@ -301,16 +307,17 @@ func _publish_gpu(camera: Camera3D, solar: Vector3) -> void:
 	var absorb := absorption.clamp(Vector3.ZERO, Vector3.ONE * 10.0) if absorption.is_finite() else Vector3.ZERO
 	var refract_amount := clampf(refraction_amount, 0.0, 3.0) if is_finite(refraction_amount) else 0.0
 	_gpu.publish({"charts": _gpu_charts, "draws": _gpu_draws, "transform": global_transform,
+		"tangent_water": _v9_water_active,
 		"reflection_texture": (_reflection_state[0] as ViewportTexture).get_rid() if reflect else RID(),
 		"reflection_projection": _reflection_state[1] if reflect else Projection.IDENTITY,
 		"parameters": PackedFloat32Array([
-			level, effective_amplitude(), wave_time, grid.x,
+			level, effective_amplitude(), wave_time, _render_grid.x,
 			extent.position.x, extent.position.y, _chart_size.x, _chart_size.y,
 			extent.position.x, extent.position.y, extent.end.x, extent.end.y,
 			base.r, base.g, base.b, base.a, sky.r, sky.g, sky.b, sky.a,
 			absorb.x, absorb.y, absorb.z, refract_amount, solar.x, solar.y, solar.z, float(tint_enabled),
 			_reflection_state[3] if reflect else 0.0, float(reflect),
-			float(camera.projection == Camera3D.PROJECTION_ORTHOGONAL), 0.0])})
+			float(camera.projection == Camera3D.PROJECTION_ORTHOGONAL), float(_v9_water_active)])})
 
 func _update_reflection(camera: Camera3D, framebuffer: Vector2) -> void:
 	var reason := "disabled"
@@ -332,7 +339,7 @@ func _update_reflection(camera: Camera3D, framebuffer: Vector2) -> void:
 					_reflection.name = "PlanarReflection"
 					add_child(_reflection)
 				var scale := clampf(reflection_scale,0.1,1.0) if is_finite(reflection_scale) else 0.5
-				_reflection.refresh(camera, plane, framebuffer, scale, limit, reflection_cache,
+				_reflection.refresh(camera, plane, framebuffer, scale, camera.far if reference_port else limit, reflection_cache,
 					reflection_scene_revision, terrain, reflection_meshes, reflection_lights,
 					clampi(reflection_interval_frames,1,120))
 				var distortion := clampf(reflection_distortion,0.0,3.0) if is_finite(reflection_distortion) else 0.0
@@ -375,21 +382,26 @@ func _rebuild(valid: bool, can_dry: bool) -> void:
 	_stats = {"status": "invalid or overlapping water body"}
 	if not valid:
 		return
-	_chart_size = extent.size / Vector2(grid)
+	var v9 := reference_port and _effective_mode == OpticalMode.GPU_RESOLVED
+	_render_grid = Vector2i((extent.size / 4.0).ceil()).clamp(Vector2i(6, 6), Vector2i(48, 48)) if v9 else grid
+	_chart_size = extent.size / Vector2(_render_grid)
 	var displacement := Wave.height_bound(effective_amplitude())
 	var curvature := Wave.curvature_bound(effective_amplitude())
 	var chunk := Plan.Chunk.new()
-	for z in grid.y:
-		for x in grid.x:
+	for z in _render_grid.y:
+		for x in _render_grid.x:
 			var origin := extent.position + Vector2(x, z) * _chart_size
-			if can_dry and _dry_chart(Rect2(origin, _chart_size), level + displacement):
+			if can_dry and _dry_chart(Rect2(origin, _chart_size), level + displacement + (0.06 if v9 else 0.0),
+					Vector2i(x, z) if v9 else Vector2i(-1, -1)):
 				_dry += 1
 				continue
 			var chart := Plan.Chart.new()
-			chart.index = z * grid.x + x
+			chart.index = z * _render_grid.x + x
 			chart.bounds = AABB(Vector3(origin.x, level-displacement, origin.y),
 				Vector3(_chart_size.x, 2*displacement, _chart_size.y))
 			chart.error = curvature * _chart_size.length_squared() * 0.5
+			chart.curvature = chart.error
+			chart.midpoint_height = level
 			chunk.charts.append(chart)
 			_plan.chart_count += 1
 			if chunk.charts.size() == 36:
@@ -397,8 +409,11 @@ func _rebuild(valid: bool, can_dry: bool) -> void:
 				chunk = Plan.Chunk.new()
 	if not chunk.charts.is_empty():
 		_plan.chunks.append(chunk)
+	if v9:
+		_world_explorer.water_tiles = true
+		_world_explorer.rebuild(_plan.chunks, _render_grid.x * _render_grid.y)
 
-func _dry_chart(rect: Rect2, maximum_height: float) -> bool:
+func _dry_chart(rect: Rect2, maximum_height: float, v9_tile: Vector2i) -> bool:
 	# Only prove dryness when the terrain and water share the exact source frame.
 	# Otherwise rely on native depth. Every intersected terrain control hull must be dry.
 	var asset := terrain.asset
@@ -410,27 +425,48 @@ func _dry_chart(rect: Rect2, maximum_height: float) -> bool:
 	var step := asset.patch_size_in_source_units()
 	var dimensions := asset.grid_dimensions()
 	var first := Vector2i(((rect.position-origin)/step).floor()).clamp(Vector2i.ZERO, dimensions-Vector2i.ONE)
-	var last := Vector2i(((rect.end-origin)/step).floor()).clamp(Vector2i.ZERO, dimensions-Vector2i.ONE)
+	var upper := (rect.end-origin)/step
+	var last := Vector2i(upper.floor()).clamp(Vector2i.ZERO, dimensions-Vector2i.ONE)
+	var tolerance := 0.0001
+	if v9_tile.x >= 0 and domain == extent:
+		# Half-open overlap in integer grid space, as in the frozen water tile list.
+		@warning_ignore("integer_division")
+		first = (v9_tile * dimensions) / _render_grid
+		@warning_ignore("integer_division")
+		last = ((v9_tile + Vector2i.ONE) * dimensions + _render_grid - Vector2i.ONE) / _render_grid - Vector2i.ONE
+		tolerance = 0.0
 	for z in range(first.y, last.y+1):
 		for x in range(first.x, last.x+1):
 			for height: float in asset.patch_heights(z*dimensions.x+x):
-				if height <= maximum_height + 0.0001:
+				if height <= maximum_height + tolerance:
 					return false
 	return true
 
 func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
 	var started := Time.get_ticks_usec()
 	var maximum := clampi(maximum_density, 1, 64)
-	var planned := _plan.plan(camera, global_transform, framebuffer, clampi(minimum_density, 1, maximum),
-		maximum, maxf(pixel_error, 0.01), adaptive, view_culling, false, cell_budget)
-	var planning_usec := Time.get_ticks_usec() - started
-	var candidates: Array[Plan.Candidate] = planned.candidates
+	var reference := {"status":"disabled"}
+	if reference_port and _effective_mode == OpticalMode.GPU_RESOLVED:
+		reference = _world_explorer.plan(camera, global_transform, framebuffer, maximum,
+			maxf(pixel_error, 0.01), true, view_culling, Vector4.ZERO)
+	_v9_water_active = reference.status == "active"
+	var planned: Dictionary
+	var candidates: Array[Plan.Candidate] = []
 	var wanted: Dictionary[int, int] = {}
-	for candidate in candidates:
-		wanted[candidate.chart.index] = candidate.resolution
+	if _v9_water_active:
+		planned = reference
+		for index: int in reference.order:
+			wanted[index] = reference.selection[index]
+	else:
+		planned = _plan.plan(camera, global_transform, framebuffer, clampi(minimum_density, 1, maximum),
+			maximum, maxf(pixel_error, 0.01), adaptive, view_culling, false, cell_budget)
+		candidates = planned.candidates
+		for candidate in candidates:
+			wanted[candidate.chart.index] = candidate.resolution
+	var planning_usec := Time.get_ticks_usec() - started
 	var mesh_stats: Dictionary
 	if _effective_mode == OpticalMode.GPU_RESOLVED:
-		var bins := _group_payloads(wanted)
+		var bins := _group_payloads(wanted, reference.order if _v9_water_active else [])
 		_gpu_charts = PackedInt32Array()
 		_gpu_draws = []
 		for density: int in bins:
@@ -446,8 +482,14 @@ func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
 	else:
 		mesh_stats = _submit_groups(wanted)
 	_stats = planned.stats
-	_stats.merge({"status":"ready", "patches":grid.x*grid.y, "dry_patches":_dry,
-		"frustum_culled_patches":_stats.culled_patches, "splats":0 if reference_triangles else _stats.cells,
+	if _v9_water_active and _reference_replay:
+		var ordered: Array[Vector2i] = []
+		for index: int in reference.order:
+			ordered.append(Vector2i(index, wanted[index]))
+		_stats["replay"] = ordered
+	_stats.merge({"status":"ready", "patches":_render_grid.x*_render_grid.y, "dry_patches":_dry,
+		"reference_port_status":reference.status,
+		"frustum_culled_patches":_stats.get("culled_patches", _plan.chart_count-_stats.visible_patches), "splats":0 if reference_triangles else _stats.cells,
 		"carrier_triangles":0 if reference_triangles else _stats.cells*2,
 		"reference_triangles":_stats.cells*2 if reference_triangles else 0, "batch_submissions":_submitted}, true)
 	var gpu := _effective_mode == OpticalMode.GPU_RESOLVED
@@ -461,21 +503,24 @@ func _submit(camera: Camera3D, framebuffer: Vector2) -> void:
 	_stats.merge(mesh_stats)
 
 func _edge_densities(index: int, n: int, wanted: Dictionary[int, int]) -> Vector4i:
-	var x := index % grid.x
+	var x := index % _render_grid.x
 	return Vector4i(mini(n, wanted.get(index-1, n)) if x > 0 else n,
-		mini(n, wanted.get(index+1, n)) if x < grid.x-1 else n,
-		mini(n, wanted.get(index-grid.x, n)), mini(n, wanted.get(index+grid.x, n)))
+		mini(n, wanted.get(index+1, n)) if x < _render_grid.x-1 else n,
+		mini(n, wanted.get(index-_render_grid.x, n)), mini(n, wanted.get(index+_render_grid.x, n)))
 
-func _group_payloads(wanted: Dictionary[int, int]) -> Dictionary[int, Array]:
+func _group_payloads(wanted: Dictionary[int, int], near_order: Array = []) -> Dictionary[int, Array]:
 	var bins: Dictionary[int, Array] = {}
-	var indices := wanted.keys()
-	indices.sort()
+	var indices := wanted.keys() if near_order.is_empty() else near_order
+	if near_order.is_empty():
+		indices.sort()
 	for index in indices:
 		var density := wanted[index]
 		if not bins.has(density):
 			bins[density] = []
 		var payload := bins[density]
-		var edges := _edge_densities(index, density, wanted)
+		# The v9 water density is monotonic by distance since all tiles have the
+		# same curvature. Binning adjacent densities retains the source order.
+		var edges := Vector4i.ZERO if _v9_water_active else _edge_densities(index, density, wanted)
 		for side in 4:
 			payload.append(((index >> (side*4)) & 15)*128 + edges[side])
 	return bins
@@ -528,7 +573,7 @@ func _create_group(density: int) -> MultiMeshInstance3D:
 	instance.multimesh = batch
 	instance.custom_aabb = local_bounds().grow(0.0001)
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	instance.material_override = _make_chart_material(extent.position, density, grid.x)
+	instance.material_override = _make_chart_material(extent.position, density, _render_grid.x)
 	add_child(instance)
 	return instance
 

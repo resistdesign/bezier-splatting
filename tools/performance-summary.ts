@@ -28,6 +28,8 @@ const fields = [
   'water.gpu_resolve.gpu_ms.snapshot', 'water.gpu_resolve.gpu_ms.depth', 'water.gpu_resolve.gpu_ms.resolve',
   'reflection.cpu_update_usec', 'reflection.viewport_cpu_ms', 'reflection.viewport_gpu_ms',
   'reflection.draw_calls', 'reflection.primitives', 'projected_light.cpu_update_usec',
+  'projected_light.gpu_ms.trajectory', 'projected_light.gpu_ms.deposition',
+  'projected_light.trajectories', 'projected_light.shadow_updates',
   'reflection.terrain.planning_usec', 'reflection.terrain.update_usec', 'reflection.terrain.cells',
   'to_process_ms', 'process_through_draw_ms', 'passes.terrain.planner_ms', 'passes.reflection.planner_ms',
   'passes.terrain.cells', 'passes.reflection.cells', 'passes.terrain.submit_ms', 'passes.reflection.submit_ms',

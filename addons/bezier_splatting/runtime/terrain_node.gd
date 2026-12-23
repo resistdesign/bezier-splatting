@@ -444,6 +444,12 @@ func replace_paint_mask(image: Image, expected_revision: int = -1) -> Error:
 		batch_submissions = value
 		_update_lod_options()
 
+## Opt-in port of World Explorer v9. The indexed path remains the baseline.
+@export var reference_port: bool = false:
+	set(value):
+		reference_port = value
+		_update_lod_options()
+
 @export var projected_lod: bool = true:
 	set(value):
 		projected_lod = value
@@ -495,6 +501,7 @@ func _update_lod_options() -> void:
 		_batches.shadow_casters = preserve_shadow_casters
 		_batches.budget = cell_budget
 		_batches.batch_submissions = batch_submissions
+		_batches.reference_port = reference_port
 
 
 func _schedule_rebuild() -> void:

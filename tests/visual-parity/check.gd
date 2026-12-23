@@ -36,13 +36,35 @@ func _run() -> void:
 		if settings.name == "large-world" and report.backend!="gl_compatibility":
 			continue
 		await _fixture(settings)
+		var cache: Array = []
+		if args.has("v9-port"):
+			cache = await _reference_shadow_cache(settings.name)
 		await _sample_scene(settings)
+		if not cache.is_empty():
+			report.scenes[settings.name]["reference_shadow_cache"] = cache
 		view.free()
 		await _frames(2)
 	report.failures = failures
 	var file := FileAccess.open(folder.path_join("report.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify(report,"\t"))
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _reference_shadow_cache(workload: String) -> Array:
+	var before: int = light.projection_stats().get("shadow_updates", 0)
+	var phase := water.wave_time
+	var orientation := sun.transform
+	water.wave_time += 0.15
+	await _frames()
+	var after_wave: int = light.projection_stats().get("shadow_updates", 0)
+	sun.rotate_y(0.17)
+	await _frames()
+	var after_sun: int = light.projection_stats().get("shadow_updates", 0)
+	if before < 1 or after_wave != before or after_sun != before + 1:
+		failures.append(workload + " cached light-space pass did not follow its invalidation contract")
+	water.wave_time = phase
+	sun.transform = orientation
+	await _frames()
+	return [before, after_wave, after_sun]
 
 func _fixture(settings: Dictionary) -> void:
 	view = SubViewport.new()
@@ -92,13 +114,22 @@ func _fixture(settings: Dictionary) -> void:
 	Reference.camera_pose(camera,pivot,az,el,distance,radius)
 	var world := scene.get_node("WorldEnvironment") as WorldEnvironment
 	Reference.configure(scene.terrain,water,light,camera,world.environment,distance,settings.waveSeconds)
-	if OS.get_cmdline_user_args().has("gpu-water"):
+	var port := OS.get_cmdline_user_args().has("v9-port")
+	if OS.get_cmdline_user_args().has("gpu-water") or port:
 		water.optical_mode = BezierWater3D.OpticalMode.GPU_RESOLVED
+	if port:
+		scene.terrain.reference_port = true
+		scene.terrain.exact_normals = false
+		water.reference_port = true
+		camera.set_meta("v9_light_focus", pivot)
+		camera.set_meta("v9_light_distance", distance)
 	await _frames()
-	if OS.get_cmdline_user_args().has("gpu-water"):
+	if OS.get_cmdline_user_args().has("gpu-water") or port:
 		var gpu: Dictionary = water.rendering_counts().get("gpu_resolve", {})
 		if gpu.get("status") != "active":
 			failures.append(settings.name + " experimental GPU resolve unavailable")
+	if port and light.projection_stats().get("reference_port_status") != "active":
+		failures.append(settings.name + " v9 light unavailable: " + str(light.projection_stats()))
 
 func _sample_scene(settings: Dictionary) -> void:
 	var name: String = settings.name

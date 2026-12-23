@@ -15,6 +15,7 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 	var direct_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-direct-water")
 	var shadow_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-no-shadows")
 	var gpu_water := OS.get_cmdline_user_args().has("--performance-gpu-water")
+	var algorithm_port := OS.get_cmdline_user_args().has("--performance-v9-port")
 	var selected_path := ""
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--performance-path="):
@@ -26,7 +27,8 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		"backend":RenderingServer.get_current_rendering_method(),"engine":Engine.get_version_info().string,
 		"os":OS.get_version(),"max_fps":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode(),
 		"refresh_hz":DisplayServer.screen_get_refresh_rate(),"interpolated_normals":interpolated,
-		"captures_enabled":capture,"sustained":sustained,"diagnostic_direct_water":direct_diagnostic,"gpu_water":gpu_water,
+		"captures_enabled":capture,"sustained":sustained,"diagnostic_direct_water":direct_diagnostic,
+		"gpu_water":gpu_water,"algorithm_port":algorithm_port,
 		"diagnostic_no_shadows":shadow_diagnostic,"workloads":{}}
 	RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),true)
 	await _frames(20)
@@ -46,6 +48,10 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		Reference.configure(scene.terrain,scene.water,scene.projector,scene.camera,scene.world.environment,pose.distance,settings.waveSeconds)
 		if interpolated:
 			scene.terrain.exact_normals = false
+		if algorithm_port:
+			scene.terrain.reference_port = true
+			scene.terrain.exact_normals = false
+			scene.water.reference_port = true
 		if direct_diagnostic:
 			scene.water.optical_mode = BezierWater3D.OpticalMode.DIRECT
 		if gpu_water:
@@ -57,11 +63,17 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 		scene.water.wave_time = settings.waveSeconds
 		(scene.get_node("Prop") as Node3D).hide()
 		await _frames(10)
+		if algorithm_port and scene.terrain.rendering_counts().get("planner") != "world-explorer-v9":
+			failures.append("v9 port unavailable in " + str(settings.name) + ": " +
+				str(scene.terrain.rendering_counts().get("reference_port_status", "unconfigured")))
 		if gpu_water and scene.water.rendering_counts().get("gpu_resolve", {}).get("status") != "active":
 			failures.append("GPU water unavailable in " + str(settings.name) + ": " +
 				str(scene.water.optical_capabilities()) + " " + str(scene.water.rendering_counts().get("gpu_resolve", {})))
+		if algorithm_port and scene.projector.projection_stats().get("reference_port_status") != "active":
+			failures.append("v9 projected light unavailable in " + str(settings.name) + ": "
+				+ str(scene.projector.projection_stats()))
 		var result := {"framebuffer":[view.size.x,view.size.y] if view is SubViewport else [view.get_visible_rect().size.x,view.get_visible_rect().size.y],
-			"settings":settings,"phases":{}}
+			"settings":settings,"phases":{},"replay":{}}
 		var phases: Array = ["stationary","orbit","close-orbit","close-stationary","pan-zoom"] if settings.name=="owner" else ["stationary","orbit"]
 		for phase: String in phases:
 			if not selected_path.is_empty() and phase != selected_path:
@@ -96,6 +108,17 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 					if mark:
 						print("BENCH process_frame %d post_draw %d" % [process_start,now])
 					var sample := BezierQualityProfile.diagnostics(scene.terrain,scene.water,scene.projector)
+					if sample.terrain.has("replay"):
+						if repeat_index == 0 and i == count - 1:
+							result.replay[phase] = {"terrain": _replay_pairs(sample.terrain.replay)}
+							if sample.water.has("replay"):
+								result.replay[phase]["water"] = _replay_pairs(sample.water.replay)
+							if sample.reflection.get("terrain", {}).has("replay"):
+								result.replay[phase]["reflection"] = _replay_pairs(sample.reflection.terrain.replay)
+						sample.terrain.erase("replay")
+						sample.water.erase("replay")
+						if sample.reflection.has("terrain"):
+							sample.reflection.terrain.erase("replay")
 					sample["host_ms"] = (now-previous)/1000.0
 					sample["to_process_ms"] = (process_start-start)/1000.0
 					sample["process_through_draw_ms"] = (now-process_start)/1000.0
@@ -121,7 +144,14 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 
 func _camera(scene: Preview, pose: Dictionary, radius: float, offset: float) -> void:
 	var p: Array = pose.pivot
-	Reference.camera_pose(scene.camera,Vector3(p[0],p[1],p[2]),pose.azimuth+offset,pose.elevation,pose.distance,radius)
+	var pivot := Vector3(p[0],p[1],p[2])
+	Reference.camera_pose(scene.camera,pivot,pose.azimuth+offset,pose.elevation,pose.distance,radius)
+
+func _replay_pairs(ordered: Array) -> Array:
+	var result := []
+	for item: Vector2i in ordered:
+		result.append([item.x, item.y])
+	return result
 
 func _frames(count: int) -> void:
 	for i in count:

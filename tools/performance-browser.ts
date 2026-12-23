@@ -13,6 +13,7 @@ type InstrumentedWindow = Window & {
   golden: {gl: WebGL2RenderingContext; frame(ms: number): void; setCamera(camera: Camera): void};
   labStats: Record<string, unknown>;
   v9Profile: Record<string, Record<string, number>>;
+  v9Replay?: Record<string, unknown>;
 };
 
 function withPassTimers(html: string): string {
@@ -25,12 +26,21 @@ function withPassTimers(html: string): string {
     'const profileName = shadowPass ? "shadow" : clip ? "reflection" : "terrain"; const profileBegin = performance.now();');
   insert('const candidates=useCull?chunks.filter(ch=>!outsideFrustum(ch,8,c.radius,vp,clip,c.y,ch.size)).flatMap(ch=>ch.list):patches;',
     'const profilePlan = performance.now();');
-  insert('for(const {patch,n} of ordered){', 'const profileSubmit = performance.now();');
+  insert('for(const {patch,n} of ordered){', `const profileSubmit = performance.now();
+    if (window.v9Replay && !shadowPass) {
+      window.v9Replay[profileName] = ordered.map(({patch,n}) => [
+        Math.round((patch.origin[1]+R)/S)*N+Math.round((patch.origin[0]+R)/S),n]);
+    }`);
   insert('if(!clip&&!shadowPass)mainVisible=visible;',
     'window.v9Profile[profileName] = {planner_ms: profileSubmit-profilePlan, submit_ms: performance.now()-profileBegin, candidates: candidates.length, patches: visible, cells: count};');
   insert('if(lightActive)drawProjectedLight(c,t/1000);', 'const profileLight = performance.now();',
     'if(lightActive)window.v9Profile.projected_light = {submit_ms: performance.now()-profileLight};');
   insert('function resolveWater(){', '', 'const profileDepth = performance.now();');
+  insert('F(p,"patchSize",WATER_S);F(p,"radius",WATER_RADIUS);',
+    'if (window.v9Replay) window.v9Replay.water = [];');
+  insert('I(p,"n",n);V2(p,"origin",patch.origin);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n*n);',
+    `if (window.v9Replay) window.v9Replay.water.push([
+      Math.round((patch.origin[1]+R)/WATER_S)*WATER_N+Math.round((patch.origin[0]+R)/WATER_S),n]);`);
   insert('// One fullscreen resolve: nearest water vs opaque terrain; shade only visible water.',
     'window.v9Profile.water_depth = {submit_ms: performance.now()-profileDepth, cells: waterCount, patches: waterPatches}; const profileOptics = performance.now();');
   insert('waterUniforms(waterResolveProgram,true);bindTex(waterResolveProgram,"waterDepth",waterDepthTarget.d,7);\n  gl.drawArrays(gl.TRIANGLES,0,3);', '',
@@ -38,14 +48,15 @@ function withPassTimers(html: string): string {
   return html;
 }
 
-async function measure(settings: Scene & {close: Camera}, width: number, height: number, sustained: boolean) {
+async function measure(settings: Scene & {close: Camera}, width: number, height: number, sustained: boolean, replay: boolean) {
   const browser = window as unknown as InstrumentedWindow;
   const {gl, frame, setCamera} = browser.golden;
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
   const adapter = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   if (!/Radeon.*5300M/i.test(adapter)) throw Error('Expected Radeon Pro 5300M, received ' + adapter);
   const report = {adapter, userAgent: navigator.userAgent, dpr: devicePixelRatio, width, height,
-    version: gl.getParameter(gl.VERSION), settings, sustained, phases: {} as Record<string, unknown>};
+    version: gl.getParameter(gl.VERSION), settings, sustained, phases: {} as Record<string, unknown>,
+    replay: {} as Record<string, unknown>};
   let draws = 0;
   const draw = gl.drawArrays.bind(gl);
   const instanced = gl.drawArraysInstanced.bind(gl);
@@ -76,9 +87,14 @@ async function measure(settings: Scene & {close: Camera}, width: number, height:
         setCamera(current);
         draws = 0;
         browser.v9Profile = {};
+        if (replay && repeat === 0 && i === count - 1) browser.v9Replay = {};
         const started = performance.now();
         frame(settings.waveSeconds * 1000 + i * (1000 / 60));
         records.push({...browser.labStats, passes: browser.v9Profile, repeat, raf_ms: now - previous, submit_ms: performance.now() - started, draws});
+        if (browser.v9Replay) {
+          report.replay[phase] = browser.v9Replay;
+          browser.v9Replay = undefined;
+        }
         previous = now;
       }
       if (repeat === 0) {
@@ -97,8 +113,8 @@ const [name, widthInput, heightInput, output, mode] = process.argv.slice(2);
 const entry = workloads.find(workload => workload.name === name);
 const width = Number(widthInput);
 const height = Number(heightInput);
-assert(entry && Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0 && output && process.env.CHROME && (!mode || mode === 'sustained'),
-  'Usage: CHROME=... node tools/performance-browser.ts WORKLOAD PIXEL_WIDTH PIXEL_HEIGHT NEW_OUTPUT [sustained]');
+assert(entry && Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0 && output && process.env.CHROME && (!mode || mode === 'sustained' || mode === 'replay'),
+  'Usage: CHROME=... node tools/performance-browser.ts WORKLOAD PIXEL_WIDTH PIXEL_HEIGHT NEW_OUTPUT [sustained|replay]');
 verifyPrototypes();
 const directory = resolve(output);
 mkdirSync(directory);
@@ -135,7 +151,7 @@ const server = createServer(async (request, response) => {
   </script><script>`);
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   response.end(html + `<script>
-  (${measure})(${JSON.stringify(scene)},${width},${height},${mode === 'sustained'})
+  (${measure})(${JSON.stringify(scene)},${width},${height},${mode === 'sustained'},${mode === 'replay'})
     .then(value => fetch('/result',{method:'POST',body:JSON.stringify(value)}))
     .catch(error => fetch('/result',{method:'POST',body:JSON.stringify({error:String(error)})}));
   </script>`);

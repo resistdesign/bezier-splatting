@@ -80,4 +80,6 @@ The [native proof and evidence](general-surface/README.md) record the demonstrat
 
 **Status:** #92 authorizes the opt-in experiment. Production adoption requires owner review of the matched visual, interoperability and performance results.
 
+The mandatory #92 port directive makes the pinned research source the implementation specification. RenderingDevice and spatial integration choices must execute the same original algorithms and work distribution. A materially different algorithm requires separately documented evidence and explicit owner approval, even if a fixture image passes. [Source mapping](performance-fidelity/algorithm-port.md).
+
 Bézier Splatting owns its specialized evaluation, culling, GPU submission and effect algorithms. Godot hosts the application and the shared addon and provides viewport attachments and ordinary scene integration. The experimental single-sample Forward+ path schedules a nearest-water depth pass and one optical resolve in the camera's `PRE_TRANSPARENT` callback. It samples a GPU snapshot of opaque color and depth and writes the nearest surviving water color and depth into Godot's actual scene attachments. Ordinary transparent draws then use the merged depth. The material path remains the default, including on Compatibility. See the [source mapping, limitations and matched runs](performance-fidelity/direct-gpu.md).

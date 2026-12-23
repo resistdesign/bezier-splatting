@@ -17,6 +17,7 @@ class Patch:
 	var hull: AABB
 	var second: PackedFloat64Array
 	var controls: PackedFloat64Array
+	var power: PackedFloat64Array
 	var neighbors: Vector4i = Vector4i(-1, -1, -1, -1)
 	var chart: Plan.Chart
 	var chunk: int
@@ -30,6 +31,7 @@ class Group:
 	var mixed_edges: int
 
 var patches: Array[Patch] = []
+var tangent_carriers: bool
 var chunk_members: Array[PackedInt32Array] = []
 var groups: Dictionary[Vector3i, Group] = {}
 var _atlases: Dictionary[int, ImageTexture] = {}
@@ -80,7 +82,7 @@ func clear_groups() -> void:
 
 
 func sync(owner: Node3D, selection: PackedInt32Array, shadow_count: int, layers: int,
-		cast_shadows: bool, make_material: Callable) -> Dictionary:
+		cast_shadows: bool, make_material: Callable, ordered: Array[int] = []) -> Dictionary:
 	var scene_options := Vector2i(layers, int(cast_shadows))
 	if not _stable_stats.is_empty() and _last_scene_options == scene_options \
 			and _dirty_seams.is_empty() and selection == _selection:
@@ -119,15 +121,25 @@ func sync(owner: Node3D, selection: PackedInt32Array, shadow_count: int, layers:
 	_selection = selection
 	# Rebin only chunks with changed membership, coefficients or connected edges.
 	var bins: Dictionary[Vector3i, Array] = {}
-	for chunk: int in dirty:
-		for index: int in chunk_members[chunk]:
-			var selected := selection[index]
-			if selected == 0:
+	if not ordered.is_empty():
+		for index: int in ordered:
+			var chunk := patches[index].chunk
+			if not dirty.has(chunk):
 				continue
-			var key := Vector3i(chunk, absi(selected), int(selected < 0))
+			var key := Vector3i(chunk, selection[index], 0)
 			if not bins.has(key):
 				bins[key] = []
 			bins[key].append(index)
+	else:
+		for chunk: int in dirty:
+			for index: int in chunk_members[chunk]:
+				var selected := selection[index]
+				if selected == 0:
+					continue
+				var key := Vector3i(chunk, absi(selected), int(selected < 0))
+				if not bins.has(key):
+					bins[key] = []
+				bins[key].append(index)
 	var removed := 0
 	for key: Vector3i in groups.keys():
 		if dirty.has(key.x) and not bins.has(key):
@@ -209,7 +221,7 @@ func _update_instance_row(index: int, selection: PackedInt32Array) -> bool:
 	var patch := patches[index]
 	var resolution := absi(selection[index])
 	var density := Vector4i.ZERO
-	for side in 4:
+	for side in (0 if tangent_carriers else 4):
 		var neighbor := patch.neighbors[side]
 		if neighbor >= 0:
 			var selected := absi(selection[neighbor])
@@ -246,8 +258,29 @@ func _carrier(density: int) -> ArrayMesh:
 		# Reuse the exact native quad's winding and diagonal.
 		_corner_layout = Batches.quad_corners()
 	if not _meshes.has(density):
-		_meshes[density] = Batches._reference_grid(density, _corner_layout)
-		_mesh_bytes += (density+1)*(density+1)*20 + density*density*24
+		if tangent_carriers:
+			var vertices := PackedVector3Array()
+			var uvs := PackedVector2Array()
+			var indices := PackedInt32Array()
+			for y in density:
+				for x in density:
+					var first := vertices.size()
+					for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+						vertices.append(Vector3((x + 0.5) / density, 0, (y + 0.5) / density))
+						uvs.append(corner * 2.0 - Vector2.ONE)
+					indices.append_array([first, first+1, first+2, first+2, first+1, first+3])
+			var arrays: Array = []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			arrays[Mesh.ARRAY_TEX_UV] = uvs
+			arrays[Mesh.ARRAY_INDEX] = indices
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			_meshes[density] = mesh
+			_mesh_bytes += vertices.size() * 20 + indices.size() * 4
+		else:
+			_meshes[density] = Batches._reference_grid(density, _corner_layout)
+			_mesh_bytes += (density+1)*(density+1)*20 + density*density*24
 	return _meshes[density]
 
 
@@ -256,8 +289,9 @@ func upload_atlas(chunk: int) -> void:
 	data.resize(SLOTS * 16)
 	for index: int in chunk_members[chunk]:
 		var patch := patches[index]
+		var coefficients := patch.power if tangent_carriers else patch.controls
 		for i in 16:
-			data[patch.slot*16+i] = patch.controls[i]
+			data[patch.slot*16+i] = coefficients[i]
 	var image := Image.create_from_data(4, SLOTS, false, Image.FORMAT_RGBAF, data.to_byte_array())
 	if _atlases.has(chunk):
 		_atlases[chunk].update(image)
@@ -273,6 +307,10 @@ func _bounds(members: Array) -> AABB:
 		var patch := patches[index]
 		var hull := patch.hull
 		hull.position += patch.origin
+		if tangent_carriers:
+			var margin := patch.chart.curvature * 0.01
+			hull.position.y -= margin
+			hull.size.y += margin * 2.0
 		bounds = hull if first else bounds.merge(hull)
 		first = false
 	return bounds.grow(0.0001)

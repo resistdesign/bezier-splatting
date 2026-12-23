@@ -53,3 +53,4 @@ static func camera_pose(camera: Camera3D, pivot: Vector3, azimuth: float, elevat
 	camera.near = maxf(0.12,distance*0.003)
 	camera.far = maxf(130.0,distance+radius*4.0+40.0)
 	camera.look_at_from_position(eye,pivot)
+	BezierProjectedLight3D.set_view_focus(camera, pivot, distance)

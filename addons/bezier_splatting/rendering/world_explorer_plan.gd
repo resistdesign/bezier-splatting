@@ -1,0 +1,137 @@
+extends RefCounted
+## World Explorer v9 viewPatch / outsideFrustum / renderTerrain.
+## Grid geometry is cached independently of the camera and the light-space plan.
+
+const Plan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const MINIMUM := 8
+const RADIUS := 0.8
+const MAX_SUBMITTED_CELLS := 16_777_216
+
+class Chart:
+	var index: int
+	var hull: AABB
+	var center: Vector3
+	var curvature: float
+	var radius: float
+
+class Chunk:
+	var charts: Array[Chart] = []
+	var hull: AABB
+	var curvature: float
+
+var _chunks: Array[Chunk] = []
+var _chart_count: int
+var water_tiles: bool
+
+func rebuild(chunks: Array[Plan.Chunk], count: int) -> void:
+	_chart_count = count
+	_chunks.clear()
+	for source: Plan.Chunk in chunks:
+		var chunk := Chunk.new()
+		for item: Plan.Chart in source.charts:
+			var chart := Chart.new()
+			chart.index = item.index
+			chart.hull = item.bounds
+			chart.center = chart.hull.get_center()
+			chart.center.y = item.midpoint_height
+			var half := chart.hull.size * 0.5
+			half.y = maxf(chart.hull.end.y - chart.center.y, chart.center.y - chart.hull.position.y)
+			chart.radius = half.length()
+			chart.curvature = item.curvature
+			chunk.hull = chart.hull if chunk.charts.is_empty() else chunk.hull.merge(chart.hull)
+			chunk.curvature = maxf(chunk.curvature, chart.curvature)
+			chunk.charts.append(chart)
+		_chunks.append(chunk)
+
+## The frozen camera is perspective. Transform planes to source units and
+## require a similarity transform so radial distance retains its meaning.
+func plan(camera: Camera3D, transform: Transform3D, framebuffer: Vector2, maximum: int,
+		pixel_error: float, adaptive: bool, cull: bool, mirror_plane: Vector4) -> Dictionary:
+	if camera.projection != Camera3D.PROJECTION_PERSPECTIVE or maximum < MINIMUM:
+		return {"status":"unsupported perspective or density"}
+	var scale := transform.basis.x.length()
+	if scale <= 0.0 or not transform.basis.is_equal_approx(transform.basis.orthonormalized().scaled(Vector3.ONE * scale)):
+		return {"status":"unsupported non-uniform transform"}
+	var inverse := transform.affine_inverse()
+	var eye := inverse * camera.get_camera_transform().origin
+	var focal := framebuffer.y / (2.0 * tan(deg_to_rad(camera.fov) * 0.5))
+	if camera.keep_aspect == Camera3D.KEEP_WIDTH:
+		focal = framebuffer.x / (2.0 * tan(deg_to_rad(camera.fov) * 0.5))
+	var footprint := 0.62 if water_tiles else RADIUS
+	var weight := footprint * footprint * focal * (1.0 if water_tiles else 1.5) / pixel_error
+	var planes: Array[Plane] = []
+	for plane: Plane in camera.get_frustum():
+		planes.append(inverse * plane)
+	if mirror_plane != Vector4.ZERO:
+		# The planner's outside planes point away from the accepted half-space.
+		planes.append(inverse * Plane(-Vector3(mirror_plane.x, mirror_plane.y, mirror_plane.z), mirror_plane.w))
+	var selection := PackedInt32Array()
+	selection.resize(_chart_count)
+	var order: Array[int] = []
+	var distances := PackedFloat64Array()
+	var by_distance: Dictionary[float, int] = {}
+	var tied: Dictionary[float, Array] = {}
+	var tested := 0
+	var chunks_rejected := 0
+	var cells := 0
+	var began := Time.get_ticks_usec()
+	for chunk: Chunk in _chunks:
+		var classification := 0
+		if cull:
+			classification = _classify(chunk.hull, _margin(chunk.curvature, footprint, MINIMUM), planes)
+			if classification < 0:
+				chunks_rejected += 1
+				continue
+		for chart: Chart in chunk.charts:
+			var d2 := eye.distance_squared_to(chart.center)
+			var density := maximum
+			if adaptive:
+				var near := maxf(1.0 / scale, sqrt(d2) - chart.radius)
+				density = clampi(ceili(sqrt(chart.curvature * weight / near) / 4.0) * 4, MINIMUM, maximum)
+			if cull and classification == 0:
+				tested += 1
+				if _classify(chart.hull, _margin(chart.curvature, footprint, density), planes) < 0:
+					continue
+			selection[chart.index] = density
+			if not by_distance.has(d2):
+				distances.append(d2)
+				by_distance[d2] = chart.index
+			else:
+				if not tied.has(d2):
+					tied[d2] = [by_distance[d2]]
+				tied[d2].append(chart.index)
+			cells += density * density
+			if cells > MAX_SUBMITTED_CELLS:
+				return {"status":"exceptional reference cell limit", "requested_cells":cells}
+	var sort_started := Time.get_ticks_usec()
+	distances.sort()
+	for priority: float in distances:
+		if tied.has(priority):
+			var ids: Array = tied[priority]
+			for index: int in ids:
+				order.append(index)
+		else:
+			order.append(by_distance[priority])
+	var finished := Time.get_ticks_usec()
+	return {"status":"active", "selection":selection, "order":order,
+		"stats":{"patches":_chart_count, "cells":cells, "visible_patches":order.size(), "submitted_patches":order.size(),
+			"patch_tests":tested, "rejected_chunks":chunks_rejected, "cull_density_usec":sort_started-began,
+			"sort_usec":finished-sort_started, "budget_limited":0}}
+
+static func _margin(curvature: float, footprint: float, density: int) -> float:
+	var extent := footprint / density
+	return curvature * extent * extent + 0.001
+
+static func _classify(bounds: AABB, margin: float, planes: Array[Plane]) -> int:
+	var center := bounds.get_center()
+	var half := bounds.size * 0.5
+	half.y += margin
+	var fully_inside := true
+	for plane: Plane in planes:
+		var radius := plane.normal.abs().dot(half)
+		var distance := plane.distance_to(center)
+		if distance > radius:
+			return -1
+		if distance >= -radius:
+			fully_inside = false
+	return int(fully_inside)

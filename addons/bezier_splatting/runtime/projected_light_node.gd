@@ -4,7 +4,9 @@ extends Node3D
 const Trace := preload("res://addons/bezier_splatting/rendering/projected_light.gdshader")
 const Grid := preload("res://addons/bezier_splatting/rendering/projected_receiver_grid.gd")
 const Binding := preload("res://addons/bezier_splatting/rendering/projected_light_binding.gd")
+const WorldExplorer := preload("res://addons/bezier_splatting/rendering/v9_light/projected_pass.gd")
 const PACKED_GAIN := 4.0
+const VIEW_FOCUS := &"bezier_view_focus"
 
 @export var water: BezierWater3D
 @export var sun: DirectionalLight3D
@@ -51,6 +53,17 @@ var _builds: int
 var _bound_meshes: Dictionary[BezierWetReceiverMaterial, bool] = {}
 var _receiver_state: Array = []
 var _resume_pending: bool
+var _reference_light: WorldExplorer
+var _reference_key: Array = []
+var _reference_frame: Array = []
+var _reference_failure_key: Array = []
+var _reference_failure: String
+
+## Supply the authored orbit target and dolly distance for the v9 light window.
+## A free camera can omit them and use its view ray's water-plane intersection.
+static func set_view_focus(camera: Camera3D, focus: Vector3, distance: float) -> void:
+	if focus.is_finite() and is_finite(distance) and distance > 0.0:
+		camera.set_meta(VIEW_FOCUS, Vector4(focus.x, focus.y, focus.z, distance))
 
 func _ready() -> void:
 	process_priority = 70
@@ -61,6 +74,7 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_release_receiver()
+	_release_reference_light()
 	_frame_key.clear()
 
 func _release_receiver() -> void:
@@ -72,7 +86,9 @@ func _release_receiver() -> void:
 		_terrain.publish_projected_light(self, null)
 	_terrain = null
 
-func irradiance_texture() -> ViewportTexture:
+func irradiance_texture() -> Texture2D:
+	if _reference_light != null and _reference_light.stats().status == "active":
+		return _reference_light.texture
 	return _view.get_texture() if _stats.get("status") == "active" and is_instance_valid(_view) else null
 
 func projection_stats() -> Dictionary:
@@ -124,6 +140,12 @@ func _process(_delta: float) -> void:
 		else:
 			_suspend("receiver effects disabled" if direct else "vertex shading fallback")
 		return
+	var reference_status := "disabled"
+	if water.reference_port:
+		reference_status = _update_reference_light(terrain, camera, sun_direction, gain, direct, started)
+		if reference_status == "active" or reference_status == "pending":
+			return
+	_release_reference_light()
 	var receiver_side := clampi(receiver_resolution, 17, 257)
 	var receiver_key := [terrain.get_instance_id(), terrain.terrain_revision, receiver_side, packed_receiver]
 	if receiver_key != _receiver_key:
@@ -157,7 +179,7 @@ func _process(_delta: float) -> void:
 		_publish_receiver(terrain, region, gain, PACKED_GAIN if packed else 1.0, direct)
 	else:
 		_release_receiver()
-	_stats = {"status":"active","rays":rays*rays,"carrier_triangles":2*rays*rays,
+	_stats = {"status":"active","reference_port_status":reference_status,"rays":rays*rays,"carrier_triangles":2*rays*rays,
 		"map_resolution":resolution,"receiver_resolution":receiver_side,"receiver_builds":_builds,
 		"receiver_bytes":receiver_side*receiver_side*(2 if packed_receiver else 4),
 		"target_bytes":resolution*resolution*(4 if packed else 8),
@@ -169,12 +191,81 @@ func _process(_delta: float) -> void:
 		"mesh_receivers":_bound_meshes.size(),
 		"cpu_update_usec":Time.get_ticks_usec()-started}
 
+func _update_reference_light(terrain: BezierTerrain3D, camera: Camera3D, direction: Vector3,
+		gain: float, direct: bool, started: int) -> String:
+	if RenderingServer.get_current_rendering_method() != "forward_plus" or not radial_kernel:
+		return "reference projection requires Forward+ and the radial kernel"
+	var bounds := terrain.asset.bounds_in_source_units()
+	var domain := Rect2(bounds[0],bounds[2],bounds[3]-bounds[0],bounds[5]-bounds[2])
+	var grid := terrain.asset.grid_dimensions()
+	if grid.x != grid.y or not is_equal_approx(domain.size.x,domain.size.y) or not water.extent.is_equal_approx(domain):
+		return "reference projection requires a square, fully colocated water domain"
+	var rays := clampi(rays_per_axis,8,320)
+	var resolution := clampi(map_resolution,32,512)
+	var key := [terrain.get_instance_id(), terrain.terrain_revision, terrain.density, rays, resolution]
+	if key == _reference_failure_key:
+		return _reference_failure
+	if key != _reference_key:
+		_release_receiver()
+		_release_target()
+		_reference_key = key
+		_reference_light = WorldExplorer.new()
+		_reference_light.prepare(WorldExplorer.geometry(terrain.asset, terrain.density), resolution, rays)
+	var stats := _reference_light.stats()
+	if stats.status != "pending" and stats.status != "active":
+		_reference_failure_key = key
+		_reference_failure = stats.status
+		return stats.status
+	var inverse := water.global_transform.affine_inverse()
+	var pose := camera.get_camera_transform()
+	var eye := inverse * pose.origin
+	var target: Vector4 = camera.get_meta(VIEW_FOCUS, Vector4(0, 0, 0, -1))
+	var has_focus := target.w > 0.0
+	var focus: Vector3
+	var distance: float
+	if has_focus:
+		focus = inverse * Vector3(target.x, target.y, target.z)
+		distance = target.w * inverse.basis.x.length()
+	else:
+		var intersection: Variant = Plane(Vector3.UP, water.level).intersects_ray(eye, inverse.basis * -pose.basis.z)
+		focus = intersection if intersection != null else eye
+		distance = eye.distance_to(focus)
+	var radius := minf(domain.size.x * 0.5, maxf(12.0, distance * 0.72))
+	var half := Vector2.ONE * radius
+	var center := Vector2(focus.x, focus.z).clamp(domain.position + half, domain.end - half)
+	var region := Rect2(center - half, half * 2.0)
+	var wave := Vector3(water.level, water.effective_amplitude(), water.wave_time)
+	var frame := [region, direction, wave, entry_shadows]
+	if frame != _reference_frame:
+		_reference_frame = frame
+		_reference_light.schedule(direction, region, wave, entry_shadows)
+		_updates += 1
+	if stats.status == "active" and (direct or (inspect_ground and gain > 0.0)):
+		# v9 normalizes the deposited flux by its flat-water energy, 0.20.
+		_publish_receiver(terrain, region, gain, 5.0, direct)
+	_stats = stats
+	_stats.merge({"reference_port_status":stats.status, "rays":rays*rays,
+		"ground_bound":_terrain == terrain, "map_resolution":resolution,
+		"focus_source":"camera orbit" if has_focus else "camera ray",
+		"region":[region.position.x,region.position.y,region.size.x,region.size.y],
+		"cpu_update_usec":Time.get_ticks_usec()-started})
+	return stats.status
+
+func _release_reference_light() -> void:
+	if _reference_light != null:
+		_reference_light.release()
+		_reference_light = null
+	_reference_key.clear()
+	_reference_frame.clear()
+
 func _publish_receiver(terrain: BezierTerrain3D, region: Rect2, gain: float, decode: float, direct: bool) -> void:
 	var transform := water.global_transform.affine_inverse()
 	var solar := sun.global_basis.z.normalized()
 	var absorption := sunlight_absorption.clamp(Vector3.ZERO,Vector3.ONE*10.0) \
 		if sunlight_absorption.is_finite() else Vector3.ZERO
 	var target: Texture2D = _view.get_texture() if is_instance_valid(_view) else null
+	if _reference_light != null:
+		target = _reference_light.texture
 	var state := [target, region, decode, direct, gain, transform, solar, receiver_tint, concentration, depletion,
 		absorption, water, water.level, water.effective_amplitude(), water.extent]
 	var settings_changed := _terrain != terrain or state != _receiver_state
@@ -233,6 +324,7 @@ func invalidate_render_targets() -> void:
 	_suspend("invalidated")
 
 func _release_target() -> void:
+	_release_reference_light()
 	if is_instance_valid(_view):
 		_view.free()
 		_view = null

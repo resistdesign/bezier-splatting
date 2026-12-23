@@ -4,6 +4,8 @@ const Terrain = preload("res://addons/bezier_splatting/rendering/terrain_surface
 const Grouped = preload("res://addons/bezier_splatting/rendering/terrain_grouped.gdshader")
 const Filtered = preload("res://addons/bezier_splatting/rendering/terrain_filtered.gdshader")
 const FilteredGrouped = preload("res://addons/bezier_splatting/rendering/terrain_grouped_filtered.gdshader")
+const WorldExplorer = preload("res://addons/bezier_splatting/rendering/terrain_v9.gdshader")
+const FilteredWorldExplorer = preload("res://addons/bezier_splatting/rendering/terrain_v9_filtered.gdshader")
 
 var texture: Texture2D
 var region: Rect2
@@ -23,6 +25,8 @@ var absorption: Vector3
 func apply_terrain(material: ShaderMaterial) -> void:
 	var grouped := material.shader == Grouped or material.shader == FilteredGrouped
 	var shader := (FilteredGrouped if grouped else Filtered) if direct else (Grouped if grouped else Terrain)
+	if material.shader == WorldExplorer or material.shader == FilteredWorldExplorer:
+		shader = FilteredWorldExplorer if direct else WorldExplorer
 	if material.shader != shader:
 		material.shader = shader
 	apply(material)

@@ -9,6 +9,8 @@ class Chart:
 	var index: int
 	var bounds: AABB
 	var error: float # Local positional error at resolution 1.
+	var midpoint_height: float
+	var curvature: float
 	var world_center: Vector3
 	var world_half_size: Vector3
 	var cull_tolerance: float

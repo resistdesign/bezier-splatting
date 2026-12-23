@@ -1,6 +1,9 @@
 extends Node3D
 ## One plan per viewport camera. Native geometry handles final per-pass culling.
 const Plan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const WorldExplorer = preload("res://addons/bezier_splatting/rendering/world_explorer_plan.gd")
+const WorldExplorerShader = preload("res://addons/bezier_splatting/rendering/terrain_v9.gdshader")
+const WorldExplorerReflection = preload("res://addons/bezier_splatting/rendering/terrain_v9_reflection.gdshader")
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
@@ -52,6 +55,16 @@ var _stats: Dictionary={}
 var _reference_carrier_bytes: int
 var _pending_reference_coefficients: int
 var _view_updates: int
+var reference_port: bool
+var _reference_plan := WorldExplorer.new()
+var _reference_visible := Grouped.new()
+var _reference_shadows := Grouped.new()
+var _reference_ready: bool
+var _reference_status := "disabled"
+var _shadow_density_limit: int
+var _shadow_selection: PackedInt32Array
+var _shadow_cells: int
+var _reference_replay := OS.get_cmdline_user_args().has("--performance-v9-replay")
 
 func configure(grid: Grid,origin: Vector2,step: float,dimensions: Vector2i,color: Color,
 		roughness: float,metallic: float) -> bool:
@@ -99,12 +112,15 @@ func configure(grid: Grid,origin: Vector2,step: float,dimensions: Vector2i,color
 
 func _set_controls(record: Grouped.Patch, patch: Scalar, h: PackedFloat64Array) -> void:
 	record.controls = h
+	record.power = patch.power()
 	record.matrix = Projection(Vector4(h[0],h[1],h[2],h[3]),Vector4(h[4],h[5],h[6],h[7]),
 		Vector4(h[8],h[9],h[10],h[11]),Vector4(h[12],h[13],h[14],h[15]))
 	var heights := patch.bounds()
 	record.hull = AABB(Vector3(0,heights[0],0),Vector3(_step,heights[1]-heights[0],_step))
 	record.second = patch.second_bounds()
 	record.chart.error = Scalar.tangent_error(record.second,0.8,0.8)
+	record.chart.midpoint_height = patch.height(0.5, 0.5)
+	record.chart.curvature = Scalar.tangent_error(record.second, 1.0, 1.0)
 	record.chart.bounds = record.hull
 	record.chart.bounds.position += record.origin
 
@@ -134,6 +150,7 @@ func replace_grid(grid: Grid, origin: Vector2, step: float, dimensions: Vector2i
 			_pending_reference_coefficients += 64
 	if not changed.is_empty():
 		_plan.invalidate_bounds()
+		_reference_ready = false
 		_last_view.clear()
 	return true
 
@@ -158,7 +175,7 @@ func sync_view() -> void:
 	var signature: Array=[camera.get_instance_id(),camera.global_transform,camera.projection,camera.fov,camera.size,
 		camera.near,camera.far,camera.keep_aspect,camera.frustum_offset,camera.h_offset,camera.v_offset,
 		global_transform,size,minimum,maximum,pixel_error,adaptive,cull,shadow_casters,cast_shadows,render_layers,budget,
-		batch_submissions,_surface_mode]
+		batch_submissions,_surface_mode,reference_port]
 	if signature==_last_view:
 		return
 	_last_view=signature
@@ -168,6 +185,39 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 	_view_updates += 1
 	var start:=Time.get_ticks_usec()
 	var grouped := batch_submissions and _surface_mode == 0 and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]
+	_reference_status = "unsupported native grouping" if reference_port else "disabled"
+	if reference_port and grouped:
+		if not _reference_ready:
+			_prepare_reference_groups()
+		var candidate := _reference_plan.plan(camera, global_transform, size, maximum,
+			maxf(pixel_error, 0.01), adaptive, cull, _reflection_plane)
+		_reference_status = candidate.status
+		if _reference_status == "active" and _sync_reference_shadows():
+			_grouped.clear_groups()
+			for instance: MultiMeshInstance3D in _active.values():
+				instance.free()
+			_active.clear()
+			_resolutions.clear()
+			_edge_densities.clear()
+			var planner_usec := Time.get_ticks_usec()-start
+			var submission := _reference_visible.sync(self, candidate.selection, 0, render_layers,
+				false, _v9_material, candidate.order)
+			_stats = candidate.stats
+			_stats.merge(submission)
+			_stats.merge({"planner":"world-explorer-v9", "planning_usec":planner_usec,
+				"update_usec":Time.get_ticks_usec()-start, "view_updates":_view_updates,
+				"shadow_cells":_shadow_cells if cast_shadows else 0,
+				"shadow_batch_submissions":_reference_shadows.groups.size(),
+				"splats":_stats.cells,"carrier_triangles":_stats.cells*2,
+				"coefficients":_records.size()*16,"patch_submissions":_stats.submitted_patches})
+			if _reference_replay:
+				var ordered: Array[Vector2i] = []
+				for index: int in candidate.order:
+					ordered.append(Vector2i(index, candidate.selection[index]))
+				_stats["replay"] = ordered
+			return
+	_reference_visible.clear_groups()
+	_reference_shadows.clear_groups()
 	var plan:=_plan.plan(camera,global_transform,size,clampi(minimum,1,64),clampi(maximum,minimum,64),
 		maxf(pixel_error,0.01),adaptive,cull,cast_shadows and shadow_casters,budget,grouped)
 	var planned_usec:=Time.get_ticks_usec()-start
@@ -191,11 +241,67 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 			wanted[candidate.chart.index] = candidate.resolution
 		submission = _submit_reference(plan.candidates, wanted)
 	_stats=plan.stats
+	_stats["reference_port_status"] = _reference_status
 	_stats.merge(submission)
 	_stats.merge({"planning_usec":planned_usec,"update_usec":Time.get_ticks_usec()-start,
 		"view_updates":_view_updates,
 		"splats":_stats.cells,"carrier_triangles":_stats.cells*2,"coefficients":_records.size()*16,
 		"patch_submissions":_stats.submitted_patches})
+
+func _prepare_reference_groups() -> void:
+	_reference_plan.rebuild(_plan.chunks, _records.size())
+	for groups: Grouped in [_reference_visible, _reference_shadows]:
+		groups.clear_groups()
+		groups.tangent_carriers = true
+		groups.chunk_members = _grouped.chunk_members
+		groups.patches.clear()
+		for source: Grouped.Patch in _records:
+			var patch := Grouped.Patch.new()
+			patch.origin = source.origin
+			patch.hull = source.hull
+			patch.chart = source.chart
+			patch.power = source.power
+			patch.chunk = source.chunk
+			patch.slot = source.slot
+			groups.patches.append(patch)
+	_shadow_density_limit = 0
+	_reference_ready = true
+
+func _sync_reference_shadows() -> bool:
+	if not cast_shadows:
+		_reference_shadows.clear_groups()
+		return true
+	if _shadow_density_limit != maximum:
+		_shadow_density_limit = maximum
+		_shadow_selection.resize(_records.size())
+		_shadow_cells = 0
+		var world_width := maxf(_dimensions.x, _dimensions.y) * _step
+		var texels := 1536 if world_width <= 96.0 else 2048
+		for patch: Grouped.Patch in _records:
+			# v9 sizes its light-space carriers without reference to the view.
+			var density := maxi(maximum, 24) if world_width <= 24.0 else clampi(
+				ceili(sqrt(patch.chart.curvature * texels / (2.0 * world_width)) * 0.5) * 4,
+				WorldExplorer.MINIMUM, maximum)
+			_shadow_selection[patch.chart.index] = -density
+			_shadow_cells += density * density
+	if _shadow_cells > WorldExplorer.MAX_SUBMITTED_CELLS:
+		_reference_status = "exceptional reference shadow cell limit"
+		return false
+	_reference_shadows.sync(self, _shadow_selection, _shadow_selection.size(), render_layers,
+		true, _v9_shadow_material)
+	return true
+
+func _v9_material(n: int, atlas: Texture2D) -> ShaderMaterial:
+	var material := _make_material(n, WorldExplorerShader if _reflection_plane == Vector4.ZERO else WorldExplorerReflection)
+	material.set_shader_parameter("chart_columns", _dimensions.x)
+	material.set_shader_parameter("chart_coefficients", atlas)
+	return material
+
+func _v9_shadow_material(n: int, atlas: Texture2D) -> ShaderMaterial:
+	var material := _make_material(n, WorldExplorerShader)
+	material.set_shader_parameter("chart_columns", _dimensions.x)
+	material.set_shader_parameter("chart_coefficients", atlas)
+	return material
 
 func _submit_reference(candidates: Array[Plan.Candidate], wanted: Dictionary) -> Dictionary:
 	var created: int=0

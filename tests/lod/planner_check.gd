@@ -1,5 +1,6 @@
 extends SceneTree
 const Plan=preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const WorldExplorer=preload("res://addons/bezier_splatting/rendering/world_explorer_plan.gd")
 const LOD=preload("res://addons/bezier_splatting/rendering/terrain_lod.gd")
 const Job=preload("res://addons/bezier_splatting/generation/landscape_job.gd")
 const Grid=preload("res://addons/bezier_splatting/geometry/heightfield.gd")
@@ -100,6 +101,7 @@ func run() -> void:
 	check(is_equal_approx(Plan.stretch_bound(Basis.IDENTITY),1.0),"orthogonal unit transform preserves the projected error scale")
 	check_dense_reuse()
 	check_reflection_plane()
+	check_world_explorer()
 	check_edge_updates(viewport)
 	report={"cases":cases,"rejected_carrier_vertices":witnesses,"failures":failures}
 	var file:=FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
@@ -107,6 +109,31 @@ func run() -> void:
 	file.close()
 	print(JSON.stringify(report))
 	quit(0 if failures.is_empty() else 1)
+
+func check_world_explorer() -> void:
+	var chunk := Plan.Chunk.new()
+	for index: int in [2, 0, 1]:
+		var chart := Plan.Chart.new()
+		chart.index = index
+		var center := Vector3(float(index)-1.0, 0.0, -80.0 if index == 1 else -12.0)
+		chart.bounds = AABB(center-Vector3(1.0,0.1,1.0),Vector3(2.0,0.2,2.0))
+		chart.curvature = 0.5
+		chunk.charts.append(chart)
+	var planner := WorldExplorer.new()
+	planner.rebuild([chunk], 3)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.position = Vector3.ZERO
+	camera.rotation = Vector3.ZERO
+	camera.fov = rad_to_deg(0.87)
+	var framebuffer := Vector2(2720,1796)
+	var actual := planner.plan(camera, Transform3D.IDENTITY, framebuffer,32,0.35,true,true,Vector4.ZERO)
+	check(actual.status == "active" and actual.order == [2,0,1], "v9 radial priority and stable traversal tie order")
+	check(actual.selection == PackedInt32Array([16,8,16]), "v9 quantization and minimum")
+	var clipped := planner.plan(camera, Transform3D.IDENTITY, framebuffer,32,0.35,true,true,Vector4(0,1,0,-0.15))
+	check(clipped.order.is_empty(), "v9 mirror plane rejects wholly dry chart bounds")
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var unsupported := planner.plan(camera, Transform3D.IDENTITY, framebuffer,32,0.35,true,true,Vector4.ZERO)
+	check(unsupported.status != "active", "v9 reports unsupported orthographic density")
 
 
 func check_dense_reuse() -> void:

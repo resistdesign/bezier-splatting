@@ -1,5 +1,7 @@
 # World Explorer execution and performance reference
 
+The [World Explorer v9 algorithm port](algorithm-port.md) traces the frozen procedures into the shared addon and records the signed Radeon results and remaining acceptance gates for #92.
+
 The [direct GPU water report](direct-gpu.md) covers the opt-in scene-integrated RenderingDevice candidate authorized in #92.
 
 The latest [close-orbit pacing report](pacing.md) contains the signed full-resolution comparisons, sustained runs, GPU-path probes and remaining acceptance gap.

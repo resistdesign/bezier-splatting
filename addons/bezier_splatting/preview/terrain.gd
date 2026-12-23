@@ -13,6 +13,7 @@ var projector: BezierProjectedLight3D
 var builtin: String = "basin"
 var view_pivot := Vector3(0,0.1,0)
 var _inspection: bool
+var _reference_port: bool
 var _basin: BezierTerrainAsset
 var authored_document: Dictionary = {}
 var authored_water: bool = true
@@ -42,6 +43,7 @@ func _ready() -> void:
 	add_child(projector)
 	var args := OS.get_cmdline_user_args()
 	_inspection = args.has("--inspect-light")
+	_reference_port = args.has("--reference-v9")
 	var selection := args.find("--reference")
 	var requested := args[selection+1] if selection>=0 and selection+1<args.size() else "basin"
 	if open_builtin(requested) != OK:
@@ -125,6 +127,7 @@ func open_builtin(id: String) -> Error:
 	var composed := BezierSceneComposition.apply(prepared,terrain,water,projector,world.environment)
 	if composed!=OK:
 		return composed
+	_apply_reference_port()
 	authored_document = document
 	if OS.get_cmdline_user_args().has("--reference-shore") and id!="hills":
 		view_pivot = Reference.shore_pivot(id=="lake")
@@ -150,8 +153,17 @@ func install_prepared_composition(data: Dictionary, prepared: Dictionary) -> Err
 	var status := BezierSceneComposition.apply(prepared,terrain,water,projector,world.environment)
 	composition_error = "" if status==OK else error_string(status)
 	if status==OK:
+		_apply_reference_port()
 		authored_document = data.duplicate(true)
 		authored_water = water.visible
 		authored_projection = projector.enabled
 		$Prop.hide()
 	return status
+
+func _apply_reference_port() -> void:
+	if _reference_port:
+		terrain.reference_port = true
+		terrain.exact_normals = false
+		water.reference_port = true
+		if water.optical_mode == BezierWater3D.OpticalMode.RESOLVED:
+			water.optical_mode = BezierWater3D.OpticalMode.GPU_RESOLVED
