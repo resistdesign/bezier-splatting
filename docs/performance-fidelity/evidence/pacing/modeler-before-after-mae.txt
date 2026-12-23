@@ -1,0 +1,7 @@
+owner-stationary 0.000210435 (3.21103e-09)
+owner-orbit 0.000298116 (4.54896e-09)
+owner-close-orbit 0.00259536 (3.96027e-08)
+owner-pan-zoom 0.000368261 (5.61931e-09)
+original-basin-orbit 0.000789131 (1.20414e-08)
+seeded-lake-orbit 0.000666377 (1.01683e-08)
+large-world-orbit 0.013047 (1.99084e-07)

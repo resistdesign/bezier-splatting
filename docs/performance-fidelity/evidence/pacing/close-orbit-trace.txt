@@ -1,0 +1,23 @@
+Baseline: signed ordinary game at c54722e, Godot 4.7 Compatibility, ATI OpenGL 4.1,
+Radeon Pro 5300M, 2720 x 1796. Owner sustained path, normal VSync, captures disabled.
+
+CPU sampling command: sample PID 4 2, triggered at the first close-orbit marker.
+Selected main-thread branches from the unmodified process trace:
+  glDrawElementsInstanced_ACC_GL3Exec (GLEngine)
+    gldUpdateDispatch (AMDRadeonX6000GLDriver)
+  -[NSOpenGLContext flushBuffer] (AppKit)
+    CGLFlushDrawable (OpenGL)
+      glSwap_Exec (GLEngine)
+        NSCGLSurfaceFlush (AppKit)
+          -[NSCGLSurface synchronize] (AppKit)
+            NSWaitUntilHostTime (AppKit)
+              mach_msg2_trap (libsystem_kernel.dylib)
+
+Separate Game Performance capture with xctrace, attached at the same phase:
+  xcrun xctrace record --template 'Game Performance' --attach PID --time-limit 5s --output presentation.trace
+  xcrun xctrace export --input presentation.trace --xpath '/trace-toc/run[@number="1"]/data/table[@schema="displayed-surfaces-per-second"]'
+
+Display 1, complete one-second buckets at trace times 2, 3, 4 and 5 seconds:
+  60, 49, 58, 59 surface swaps.
+The table counts swaps for the whole display, with no per-application identity.
+These observations are neither isolated GPU timings nor a native application presentation percentile.

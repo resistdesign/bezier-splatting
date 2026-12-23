@@ -1,5 +1,7 @@
 # World Explorer execution and performance reference
 
+The latest [close-orbit pacing report](pacing.md) contains the signed full-resolution comparisons, sustained runs, GPU-path probes and remaining acceptance gap.
+
 The [PR #93 continuation report](continuation.md) covers the first-motion fix, retained terrain planning and the subsequent signed Radeon runs. The original before/after run below remains the first PR #93 checkpoint.
 
 The pinned World Explorer v9 implementation defines the execution strategies as well as the scene inputs used for comparison. The full quality gate requires the actual reference browser output and matched native modeler and ordinary-game runs on the same physical device. Sample-count and elapsed-time reports annotate differences in native backend capabilities, cache behavior and pass design. [World Explorer v9 source](https://github.com/resistdesign/bezier-splatting/blob/a2925f587b9dd32b243a3c62f21e1a8392bfce4d/Bezier-Splat-Lab-World-Explorer.html) · [#87 visual baseline](../visual-parity/README.md).
