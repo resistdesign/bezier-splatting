@@ -1,0 +1,45 @@
+--- a/addons/bezier_splatting/rendering/world_explorer_plan.gd
++++ b/addons/bezier_splatting/rendering/world_explorer_plan.gd
+@@ -25,0 +26,3 @@
++	var min_center := Vector3.INF
++	var max_center := -Vector3.INF
++	var min_half := Vector3.INF
+@@ -56,0 +60,3 @@
++			chunk.min_center = chunk.min_center.min(chart.hull_center)
++			chunk.max_center = chunk.max_center.max(chart.hull_center)
++			chunk.min_half = chunk.min_half.min(chart.hull_half)
+@@ -105,0 +112,2 @@
++	var relevant_planes: Array[Plane] = []
++	var relevant_normals := PackedVector3Array()
+@@ -106,0 +115 @@
++		var test_planes := false
+@@ -112,0 +122,14 @@
++			if classification == 0:
++				relevant_planes.clear()
++				relevant_normals.clear()
++				for i in planes.size():
++					var plane := planes[i]
++					var extreme := Vector3(
++						chunk.max_center.x if plane.normal.x >= 0.0 else chunk.min_center.x,
++						chunk.max_center.y if plane.normal.y >= 0.0 else chunk.min_center.y,
++						chunk.max_center.z if plane.normal.z >= 0.0 else chunk.min_center.z)
++					if not plane.distance_to(extreme) <= normals[i].dot(chunk.min_half):
++						relevant_planes.append(plane)
++						relevant_normals.append(normals[i])
++				tested += chunk.charts.size()
++				test_planes = not relevant_planes.is_empty()
+@@ -119,3 +142,4 @@
+-			if cull and classification == 0:
+-				tested += 1
+-				if _classify(chart.hull_center, chart.hull_half, _margin(chart.curvature, footprint, density), planes, normals) < 0:
++			if test_planes:
++				var half := chart.hull_half
++				half.y += _margin(chart.curvature, footprint, density)
++				if _outside(chart.hull_center, half, relevant_planes, relevant_normals):
+@@ -177,0 +202,6 @@
++
++static func _outside(center: Vector3, half: Vector3, planes: Array[Plane], normals: PackedVector3Array) -> bool:
++	for i in planes.size():
++		if planes[i].distance_to(center) > normals[i].dot(half):
++			return true
++	return false

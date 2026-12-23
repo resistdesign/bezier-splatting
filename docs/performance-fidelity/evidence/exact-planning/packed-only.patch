@@ -1,0 +1,22 @@
+--- a/addons/bezier_splatting/rendering/world_explorer_plan.gd
++++ b/addons/bezier_splatting/rendering/world_explorer_plan.gd
+@@ -148,17 +148,2 @@
+-				# Use extrema of the actual stored chart operands. With finite
+-				# nonnegative half sizes, dot and subtraction are monotone in
+-				# each sign-adjusted component, including native rounding.
+-				# The maximum distance and minimum radius bound every original
+-				# comparison. The omitted nonnegative margin only raises radius.
+-				relevant_planes.clear()
+-				relevant_normals.clear()
+-				for i in planes.size():
+-					var plane := planes[i]
+-					var extreme := Vector3(
+-						chunk.max_center.x if plane.normal.x >= 0.0 else chunk.min_center.x,
+-						chunk.max_center.y if plane.normal.y >= 0.0 else chunk.min_center.y,
+-						chunk.max_center.z if plane.normal.z >= 0.0 else chunk.min_center.z)
+-					if not plane.distance_to(extreme) <= normals[i].dot(chunk.min_half):
+-						relevant_planes.append(plane)
+-						relevant_normals.append(normals[i])
+-				redundant_planes += (planes.size() - relevant_planes.size()) * (chunk.end - chunk.first)
++				relevant_planes = planes
++				relevant_normals = normals
