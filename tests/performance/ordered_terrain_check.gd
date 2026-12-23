@@ -91,6 +91,12 @@ func _run() -> void:
 		"Opaque and transparent objects below terrain must be occluded")
 	_check(front.get_pixelv(center).r > 0.90 and depth_origin.get_pixelv(center).r < 0.90,
 		"Opaque object in front must survive the ordered terrain pass")
+	prop.position = floor + Vector3.UP * 0.65
+	await _frames()
+	var transparent_front := _capture("native-transparent-front")
+	var transparent_delta := transparent_front.get_pixelv(center).r - depth_origin.get_pixelv(center).r
+	_check(transparent_delta > 0.15 and transparent_front.get_pixelv(center).r < front.get_pixelv(center).r,
+		"Transparent foreground must blend over ordered terrain")
 	prop.free()
 
 	var caster_material := StandardMaterial3D.new()
@@ -163,7 +169,7 @@ func _run() -> void:
 		"ground_shadow_luma_delta": ground_delta, "receiver_shadow_luma_delta": mesh_delta,
 		"standard_static_toggle_luma_delta": standard_delta,
 		"standard_to_unbound_luma_delta": _luma(standard, mesh_pixel) - _luma(bridge_control, mesh_pixel),
-		"depth_foreground_red": front.get_pixelv(center).r, "reload_pixels_equal": reloaded})
+		"depth_foreground_red": front.get_pixelv(center).r, "transparent_foreground_red_delta": transparent_delta, "reload_pixels_equal": reloaded})
 
 func _compatible_wet(light: BezierProjectedLight3D, water: BezierWater3D,
 		tile: MeshInstance3D) -> Dictionary:
