@@ -74,6 +74,7 @@ This is the dependency-ordered baseline adopted in #46. **Live issues and merged
 ## Review gates
 
 - Performance recovery [#92](https://github.com/resistdesign/bezier-splatting/issues/92) gates #27 and later authoring. The owner reviews the original algorithm inventory, matched #92 browser and native performance, retained reference fidelity and any remaining delta before successor work. Apply the [performance regression procedure](performance-fidelity/README.md) to subsequent runtime and preview changes.
+- [#98](https://github.com/resistdesign/bezier-splatting/issues/98) establishes shared compatible materials and a water-independent shadow provider on official Godot. #29, #51, #88 and #57 build on this foundation for authoring, XYZ assignment and reflective materials. [Compatible materials](performance-fidelity/compatible-materials.md).
 - #92 also evaluates addon-owned GPU passes inside the existing Godot viewport. Adoption requires matching the reference pass strategy, depth and ordinary-scene integration, visual evidence and full-size physical-device pacing. The approved experiment keeps the stock material path selectable until owner disposition. [Direct GPU evidence](performance-fidelity/direct-gpu.md)
 - The source-port gate in #92 requires the shared addon to execute the frozen algorithms in both the signed modeler and the ordinary game. Verify mathematical inputs, native scene interoperability, actual pass work and matched visual and performance evidence before advancing. [Source mapping](performance-fidelity/algorithm-port.md).
 

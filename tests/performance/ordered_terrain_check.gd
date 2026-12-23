@@ -155,7 +155,8 @@ func _run() -> void:
 		"Disabling projected illumination must preserve explicit terrain and static shadowing")
 	var reloaded := await _reload_terrain(terrain)
 	_check(reloaded, "Reloading the edited asset changed ordered terrain at the same pose")
-	_write({"adapter": RenderingServer.get_video_adapter_name(), "initial": main, "mirror": mirror,
+	var mixed := await _compatible_wet(light, water, tile)
+	_write({"mixed": mixed, "adapter": RenderingServer.get_video_adapter_name(), "initial": main, "mirror": mirror,
 		"shadow_updates": [light_start.get("shadow_updates"), light_view.get("shadow_updates"),
 			after_move.get("shadow_updates"), light_changed.get("shadow_updates"), geometry_changed.get("shadow_updates")],
 		"moving_updates": [before_move.get("moving_shadow_updates"), after_move.get("moving_shadow_updates")],
@@ -163,6 +164,55 @@ func _run() -> void:
 		"standard_static_toggle_luma_delta": standard_delta,
 		"standard_to_unbound_luma_delta": _luma(standard, mesh_pixel) - _luma(bridge_control, mesh_pixel),
 		"depth_foreground_red": front.get_pixelv(center).r, "reload_pixels_equal": reloaded})
+
+func _compatible_wet(light: BezierProjectedLight3D, water: BezierWater3D,
+		tile: MeshInstance3D) -> Dictionary:
+	var assignment := BezierMeshMaterialAssignment.new()
+	assignment.surface = BezierSurfaceMaterial.new()
+	assignment.surface.albedo = Color(0.7, 0.8, 0.88)
+	assignment.surface.texture_mapping = 1
+	var receiver := assignment.assign(tile)
+	var provider := light.shadow_provider
+	provider.receivers.assign([receiver])
+	light.mesh_receivers.assign([receiver])
+	water.reflection_meshes.append(tile)
+	light.enabled = true
+	light.inspect_ground = false
+	water.show()
+	await _frames()
+	var wet := provider.stats()
+	_check(wet.get("trajectories", 0) > 0 and receiver.get_shader_parameter("projected_light_enabled") == true and
+		receiver.get_shader_parameter("reference_shadow_enabled") == true,
+		"The same authored compatible assignment should bind both wet and static services")
+	var mirror: Dictionary = water.reflection_stats().get("terrain", {}).get("ordered_gpu", {})
+	_check(mirror.get("shadow_resource") == wet.get("shadow_resource"),
+		"The mirror should use the same retained texture as the compatible receiver and ray entry")
+	var reflection_meshes := 0
+	for child in water.get_children():
+		if child is SubViewport:
+			for object in child.get_children():
+				if object is MeshInstance3D and object.get_surface_override_material(0) == receiver:
+					reflection_meshes += 1
+	_check(reflection_meshes == 1, "The above-plane compatible receiver should participate in the native mirror")
+	light.map_resolution = 128
+	light.rays_per_axis = 80
+	await _frames()
+	var resized := provider.stats()
+	_check(resized.get("trajectories") == 6400 and resized.get("shadow_resource") == wet.get("shadow_resource") and
+		resized.get("shadow_updates") == wet.get("shadow_updates"),
+		"Changing projection resolution or rays must retain the static map")
+	light.skip_unused_projection = true
+	light.receiver_tint = false
+	light.concentration = false
+	light.depletion = false
+	light.filter_receivers = false
+	await _frames()
+	var unused := provider.stats()
+	_check(unused.get("trajectories") == 0 and unused.get("shadow_resource") == wet.get("shadow_resource") and
+		receiver.get_shader_parameter("projected_light_enabled") == false and
+		receiver.get_shader_parameter("reference_shadow_enabled") == true,
+		"Turning off wet effects must preserve the independent receiver binding")
+	return {"wet": wet, "resized": resized, "unused": unused, "compatible_mirror_meshes": reflection_meshes}
 
 func _reload_terrain(terrain: BezierTerrain3D) -> bool:
 	var path := _out.path_join("terrain-reload.res")

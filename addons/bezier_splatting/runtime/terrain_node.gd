@@ -328,6 +328,7 @@ var _material_source: Array = []
 var _reflection_plane := Vector4.ZERO
 var _projected_light_owner: Node
 var _projected_light: LightBinding
+var cached_shadow_owner: Node
 var ordered_light: RefCounted:
 	set(value):
 		ordered_light = value

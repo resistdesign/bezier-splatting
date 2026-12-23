@@ -5,12 +5,12 @@ const Trace := preload("res://addons/bezier_splatting/rendering/projected_light.
 const Grid := preload("res://addons/bezier_splatting/rendering/projected_receiver_grid.gd")
 const Binding := preload("res://addons/bezier_splatting/rendering/projected_light_binding.gd")
 const WorldExplorer := preload("res://addons/bezier_splatting/rendering/v9_light/projected_pass.gd")
-const MeshCasters := preload("res://addons/bezier_splatting/rendering/v9_light/mesh_casters.gd")
 const PACKED_GAIN := 4.0
 const VIEW_FOCUS := &"bezier_view_focus"
 
 @export var water: BezierWater3D
 @export var sun: DirectionalLight3D
+@export var shadow_provider: BezierCachedShadow3D
 @export var enabled := true
 ## Publish the additive diagnostic on the native terrain. Water visibility is independent.
 @export var inspect_ground := false
@@ -57,12 +57,8 @@ var _bound_meshes: Dictionary[BezierWetReceiverMaterial, bool] = {}
 var _receiver_state: Array = []
 var _resume_pending: bool
 var _reference_light: WorldExplorer
-var _reference_key: Array = []
-var _reference_frame: Array = []
-var _reference_failure_key: Array = []
-var _reference_failure: String
-var _ordered_terrain: BezierTerrain3D
-var _mesh_casters := MeshCasters.new()
+var _legacy_provider: BezierCachedShadow3D
+var _active_provider: BezierCachedShadow3D
 
 ## Supply the authored orbit target and dolly distance for the v9 light window.
 ## A free camera can omit them and use its view ray's water-plane intersection.
@@ -93,7 +89,7 @@ func _release_receiver() -> void:
 
 func irradiance_texture() -> Texture2D:
 	if _reference_light != null and _reference_light.stats().status == "active":
-		return _reference_light.texture
+		return _reference_light.texture if _stats.get("rays", 0) > 0 else null
 	return _view.get_texture() if _stats.get("status") == "active" and is_instance_valid(_view) else null
 
 func projection_stats() -> Dictionary:
@@ -214,29 +210,8 @@ func _update_reference_light(terrain: BezierTerrain3D, camera: Camera3D, directi
 	if grid.x != grid.y or not is_equal_approx(domain.size.x,domain.size.y) or not water.extent.is_equal_approx(domain):
 		return "reference projection requires a square, fully colocated water domain"
 	var inverse := water.global_transform.affine_inverse()
-	var casters: Array = []
-	if terrain.reference_order_gpu:
-		var participants: Array[MeshInstance3D] = reference_shadow_casters + water.reflection_meshes
-		var mesh_state := _mesh_casters.collect(participants, sun, inverse)
-		if mesh_state.status != "active":
-			return mesh_state.status
-		casters = mesh_state.casters
 	var rays := clampi(rays_per_axis,8,320)
 	var resolution := clampi(map_resolution,32,512)
-	var key := [terrain.get_instance_id(), terrain.terrain_revision, terrain.density, rays, resolution]
-	if key == _reference_failure_key:
-		return _reference_failure
-	if key != _reference_key:
-		_release_receiver()
-		_release_target()
-		_reference_key = key
-		_reference_light = WorldExplorer.new()
-		_reference_light.prepare(WorldExplorer.geometry(terrain.asset, terrain.density), resolution, rays)
-	var stats := _reference_light.stats()
-	if stats.status != "pending" and stats.status != "active":
-		_reference_failure_key = key
-		_reference_failure = stats.status
-		return stats.status
 	var pose := camera.get_camera_transform()
 	var eye := inverse * pose.origin
 	var target: Vector4 = camera.get_meta(VIEW_FOCUS, Vector4(0, 0, 0, -1))
@@ -262,18 +237,40 @@ func _update_reference_light(terrain: BezierTerrain3D, camera: Camera3D, directi
 			float(project and concentration), float(project and depletion),
 			float(enabled and receiver_tint), sunlight_absorption.x, sunlight_absorption.y, sunlight_absorption.z, gain,
 			irradiance.r, irradiance.g, irradiance.b, float(sun.shadow_enabled)])
-	if stats.status == "active" and terrain.reference_order_gpu:
-		terrain.ordered_light = _reference_light
-		_ordered_terrain = terrain
-	var static_casts := terrain.cast_shadows or not terrain.reference_order_gpu
-	var frame := [region, direction, wave, entry_shadows, style, casters, project, static_casts]
-	if frame != _reference_frame:
-		_reference_frame = frame
-		_reference_light.schedule(direction, region, wave, entry_shadows, style, casters, project, static_casts)
-		_updates += 1
+	var provider := shadow_provider
+	if not is_instance_valid(provider):
+		if not is_instance_valid(_legacy_provider):
+			_legacy_provider = BezierCachedShadow3D.new()
+			add_child(_legacy_provider)
+			_legacy_provider.set_process(false)
+		provider = _legacy_provider
+		provider.terrain = terrain
+		provider.sun = sun
+	if provider.terrain != terrain or provider.sun != sun:
+		return "shadow provider terrain or light mismatch"
+	if is_instance_valid(_active_provider) and _active_provider != provider:
+		_release_reference_light()
+	if not provider.set_projector_receivers(self, mesh_receivers):
+		return "shadow provider already has a projector"
+	_active_provider = provider
+	var participants: Array[MeshInstance3D] = reference_shadow_casters + water.reflection_meshes
+	var previous_updates := provider.scheduled_updates
+	var status := provider.update_light(region, wave, entry_shadows, style, participants, project, resolution, rays)
+	if _reference_light != provider.light_pass:
+		_release_receiver()
+	_reference_light = provider.light_pass
+	var stats := provider.stats()
+	if status != "active" and status != "pending":
+		return status
+	_updates += provider.scheduled_updates - previous_updates
+	if is_instance_valid(_view):
+		_release_receiver()
+		_release_spatial_target()
 	if stats.status == "active" and (direct or (inspect_ground and gain > 0.0)):
 		# v9 normalizes the deposited flux by its flat-water energy, 0.20.
 		_publish_receiver(terrain, region, gain, 5.0, direct, project)
+	elif stats.status == "active":
+		_release_receiver()
 	_stats = stats
 	_stats.merge({"reference_port_status":stats.status, "rays":rays*rays if project else 0,
 		"ground_bound":_terrain == terrain, "map_resolution":resolution,
@@ -283,14 +280,12 @@ func _update_reference_light(terrain: BezierTerrain3D, camera: Camera3D, directi
 	return stats.status
 
 func _release_reference_light() -> void:
-	if is_instance_valid(_ordered_terrain):
-		_ordered_terrain.ordered_light = null
-		_ordered_terrain = null
-	if _reference_light != null:
-		_reference_light.release()
-		_reference_light = null
-	_reference_key.clear()
-	_reference_frame.clear()
+	if is_instance_valid(_active_provider):
+		_active_provider.release_projector(self)
+	_active_provider = null
+	if is_instance_valid(_legacy_provider):
+		_legacy_provider.invalidate()
+	_reference_light = null
 
 func _publish_receiver(terrain: BezierTerrain3D, region: Rect2, gain: float, decode: float,
 		direct: bool, project: bool = true) -> void:
@@ -328,14 +323,9 @@ func _publish_receiver(terrain: BezierTerrain3D, region: Rect2, gain: float, dec
 		terrain.update_projected_light_phase(self, _receiver_phase)
 	var bound: Dictionary[BezierWetReceiverMaterial, bool] = {}
 	if direct and _terrain == terrain:
-		var shadow := {}
-		if _reference_light != null and terrain.reference_order_gpu and sun.shadow_enabled \
-				and terrain.rendering_counts().get("ordered_gpu", {}).get("status") == "active":
-			shadow = _reference_light.shadow_binding()
 		for index in mini(mesh_receivers.size(), 128):
 			var material := mesh_receivers[index]
 			if material != null and not bound.has(material) and material.bind_projector(self, _binding, settings_changed or phase_changed):
-				material.bind_reference_shadow(shadow)
 				bound[material] = true
 	for material: BezierWetReceiverMaterial in _bound_meshes:
 		if not bound.has(material):
@@ -365,6 +355,9 @@ func invalidate_render_targets() -> void:
 
 func _release_target() -> void:
 	_release_reference_light()
+	_release_spatial_target()
+
+func _release_spatial_target() -> void:
 	if is_instance_valid(_view):
 		_view.free()
 		_view = null
