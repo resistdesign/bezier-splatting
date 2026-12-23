@@ -21,10 +21,12 @@ class Patch:
 	var chart: Plan.Chart
 	var chunk: int
 	var slot: int
+	var instance_row: PackedFloat32Array
+	var joined_edges: Vector4i
 
 class Group:
 	var instance: MultiMeshInstance3D
-	var payload: PackedInt32Array
+	var members: Array
 	var mixed_edges: int
 
 var patches: Array[Patch] = []
@@ -84,13 +86,36 @@ func sync(owner: Node3D, selection: PackedInt32Array, shadow_count: int, layers:
 			and _dirty_seams.is_empty() and selection == _selection:
 		return _stable_stats.duplicate()
 	var dirty := _dirty_seams.duplicate()
+	var edge_checks: Dictionary[int, bool] = {}
+	for chunk: int in _dirty_seams:
+		for index: int in chunk_members[chunk]:
+			edge_checks[index] = true
 	if _selection.is_empty():
 		for chunk in chunk_members.size():
 			dirty[chunk] = true
+			for index: int in chunk_members[chunk]:
+				if selection[index] != 0:
+					edge_checks[index] = true
 	elif selection != _selection:
 		for index in selection.size():
-			if selection[index] != _selection[index]:
-				_touch_neighbors(index, dirty)
+			var old := _selection[index]
+			var next := selection[index]
+			if next == old:
+				continue
+			var patch := patches[index]
+			dirty[patch.chunk] = true
+			# Moving to/from the shadow-only pass does not change the seam lattice.
+			if absi(next) != absi(old):
+				edge_checks[index] = true
+				for side in 4:
+					var neighbor := patch.neighbors[side]
+					if neighbor >= 0:
+						edge_checks[neighbor] = true
+	var changed_rows: Dictionary[int, bool] = {}
+	for index: int in edge_checks:
+		if selection[index] != 0 and _update_instance_row(index, selection):
+			changed_rows[index] = true
+			dirty[patches[index].chunk] = true
 	_selection = selection
 	# Rebin only chunks with changed membership, coefficients or connected edges.
 	var bins: Dictionary[Vector3i, Array] = {}
@@ -126,20 +151,31 @@ func sync(owner: Node3D, selection: PackedInt32Array, shadow_count: int, layers:
 			created += 1
 		var group := groups[key]
 		var batch := group.instance.multimesh
-		repacked += 1
-		var payload := _pack(group, members, selection, key.y)
-		var different := group.payload != payload
-		if different:
+		var membership_changed := group.members != members
+		var buffer_changed := membership_changed
+		if not buffer_changed:
+			for index: int in members:
+				if changed_rows.has(index):
+					buffer_changed = true
+					break
+		if buffer_changed:
+			repacked += 1
 			if batch.instance_count < members.size():
 				batch.instance_count = nearest_po2(members.size())
 				allocation_bytes += batch.instance_count * INSTANCE_FLOATS * 4
-			var buffer := _buffer(payload, batch.instance_count)
+			var buffer := PackedFloat32Array()
+			group.mixed_edges = 0
+			for index: int in members:
+				var patch := patches[index]
+				buffer.append_array(patch.instance_row)
+				group.mixed_edges += int(patch.joined_edges.y > 0) + int(patch.joined_edges.w > 0)
+			buffer.resize(batch.instance_count * INSTANCE_FLOATS)
 			batch.buffer = buffer
 			batch.visible_instance_count = members.size()
 			instance_bytes += buffer.size() * 4
-			group.payload = payload
+			group.members = members
 			updated += 1
-		if different or _dirty_bounds.has(key.x):
+		if membership_changed or _dirty_bounds.has(key.x):
 			var hull := _bounds(members)
 			batch.custom_aabb = hull
 			group.instance.custom_aabb = hull
@@ -169,35 +205,25 @@ func sync(owner: Node3D, selection: PackedInt32Array, shadow_count: int, layers:
 		_stable_stats[key] = 0
 	return stats
 
-func _touch_neighbors(index: int, dirty: Dictionary) -> void:
+func _update_instance_row(index: int, selection: PackedInt32Array) -> bool:
 	var patch := patches[index]
-	dirty[patch.chunk] = true
-	for neighbor in 4:
-		var linked: int = patch.neighbors[neighbor]
-		if linked >= 0:
-			dirty[patches[linked].chunk] = true
-
-
-func _pack(group: Group, members: Array, selection: PackedInt32Array, resolution: int) -> PackedInt32Array:
-	var payload := PackedInt32Array()
-	payload.resize(members.size()*5)
-	var cursor := 0
-	group.mixed_edges = 0
-	for index: int in members:
-		var neighbors := patches[index].neighbors
-		var density := Vector4i.ZERO
-		for side in 4:
-			var neighbor := neighbors[side]
-			if neighbor >= 0:
-				var selected := absi(selection[neighbor])
-				if selected != 0 and selected != resolution:
-					density[side] = mini(selected, resolution)
-		payload[cursor] = index
-		for side in 4:
-			payload[cursor+side+1] = density[side]
-		group.mixed_edges += int(density.y > 0) + int(density.w > 0)
-		cursor += 5
-	return payload
+	var resolution := absi(selection[index])
+	var density := Vector4i.ZERO
+	for side in 4:
+		var neighbor := patch.neighbors[side]
+		if neighbor >= 0:
+			var selected := absi(selection[neighbor])
+			if selected != 0 and selected != resolution:
+				density[side] = mini(selected, resolution)
+	if not patch.instance_row.is_empty() and patch.joined_edges == density:
+		return false
+	if patch.instance_row.is_empty():
+		var p := patch.origin
+		patch.instance_row = PackedFloat32Array([1,0,0,p.x, 0,1,0,p.y, 0,0,1,p.z, 0,0,0,0])
+	for side in 4:
+		patch.instance_row[12+side] = ((index >> (side*4)) & 15)*64 + density[side]
+	patch.joined_edges = density
+	return true
 
 
 func _create(owner: Node3D, key: Vector3i, make_material: Callable) -> Group:
@@ -223,25 +249,6 @@ func _carrier(density: int) -> ArrayMesh:
 		_meshes[density] = Batches._reference_grid(density, _corner_layout)
 		_mesh_bytes += (density+1)*(density+1)*20 + density*density*24
 	return _meshes[density]
-
-
-func _buffer(payload: PackedInt32Array, capacity: int) -> PackedFloat32Array:
-	var result := PackedFloat32Array()
-	result.resize(capacity*INSTANCE_FLOATS)
-	var column := 0
-	for cursor in range(0, payload.size(), 5):
-		var index := payload[cursor]
-		var patch := patches[index]
-		result[column] = 1.0
-		result[column+5] = 1.0
-		result[column+10] = 1.0
-		result[column+3] = patch.origin.x
-		result[column+7] = patch.origin.y
-		result[column+11] = patch.origin.z
-		for side in 4:
-			result[column+12+side] = ((index >> (side*4)) & 15)*64 + payload[cursor+side+1]
-		column += INSTANCE_FLOATS
-	return result
 
 
 func upload_atlas(chunk: int) -> void:

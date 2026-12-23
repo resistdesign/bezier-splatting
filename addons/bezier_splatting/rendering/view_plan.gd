@@ -16,6 +16,7 @@ class Chart:
 
 class Chunk:
 	var charts: Array[Chart] = []
+	var eligible: Array[Chart] = []
 	var cached_forward: Vector3
 	var cached_camera_depth: float
 	var closer_slack: float
@@ -37,10 +38,14 @@ class Candidate:
 
 var chunks: Array[Chunk] = []
 var chart_count: int
+## Optional world-space clip plane for the reflection shader. Positive side survives.
+var reflection_plane: Vector4
 var _view_id: int
 var _plan_id: int
 var _cached_transform: Transform3D
 var _cached_min: int = 0
+var _cached_plane: Vector4
+var _clipped_indices: PackedInt32Array
 var _chunk_hulls: Array[AABB] = []
 var _candidate_pool: Array[Candidate] = []
 var _previous_selection: PackedInt32Array
@@ -110,14 +115,21 @@ static func stretch_bound(basis: Basis) -> float:
 
 
 func _prepare_bounds(transform: Transform3D, safe_min: int) -> void:
-	if _cached_min==safe_min and _cached_transform==transform:
+	if _cached_min==safe_min and _cached_transform==transform and _cached_plane==reflection_plane:
 		return
 	_cached_min=safe_min
 	_cached_transform=transform
+	_cached_plane=reflection_plane
+	_clipped_indices.clear()
+	var clip_normal := Vector3(reflection_plane.x, reflection_plane.y, reflection_plane.z)
+	var clip_axis := clip_normal.abs()
+	var clip_tolerance := absf(reflection_plane.w) * 0.0000005
+	var clip_scale := clip_normal.length()
 	_chunk_hulls.clear()
 	var slot := 0
 	for chunk: Chunk in chunks:
 		chunk.cached_cells = 0
+		chunk.eligible.clear()
 		var combined: AABB
 		var first: bool=true
 		for chart: Chart in chunk.charts:
@@ -134,6 +146,13 @@ func _prepare_bounds(transform: Transform3D, safe_min: int) -> void:
 			chart.world_center = world.get_center()
 			chart.world_half_size = world.size * 0.5
 			chart.cull_tolerance = 0.0001 + chart.world_center.length() * 0.0000005
+			# The expanded hull also covers the carriers at the budget's lowest density.
+			# Clipped fragments are discarded by the same material in color and shadow.
+			if reflection_plane != Vector4.ZERO and clip_normal.dot(chart.world_center) + reflection_plane.w \
+					+ clip_axis.dot(chart.world_half_size) < -(clip_tolerance + chart.cull_tolerance * clip_scale):
+				_clipped_indices.append(chart.index)
+				continue
+			chunk.eligible.append(chart)
 			combined=world if first else combined.merge(world)
 			first=false
 		_chunk_hulls.append(combined)
@@ -191,6 +210,8 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 	var requested_cells := 0
 	for chunk_index in chunks.size():
 		var chunk:=chunks[chunk_index]
+		if chunk.eligible.is_empty():
+			continue
 		chunk_tests+=1
 		var classification: int = classify(_chunk_hulls[chunk_index],planes) if cull else 1
 		var chunk_visible: bool = classification>=0
@@ -205,8 +226,8 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 		var can_cache := allow_reuse and classification == 1
 		if can_cache and _can_reuse(chunk, _chunk_hulls[chunk_index], forward, camera_depth, near):
 			reused_chunks.append(chunk)
-			visible_charts += chunk.charts.size()
-			reused_charts += chunk.charts.size()
+			visible_charts += chunk.eligible.size()
+			reused_charts += chunk.eligible.size()
 			reused_cells += chunk.cached_cells
 			reused_min = mini(reused_min, chunk.cached_min)
 			reused_max = maxi(reused_max, chunk.cached_max)
@@ -222,7 +243,7 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 			chunk.cached_max = minimum
 			chunk.cached_min_depth = INF
 			evaluated_chunks.append(chunk)
-		for chart: Chart in chunk.charts:
+		for chart: Chart in chunk.eligible:
 			var visible: bool=chunk_visible
 			if classification==0:
 				patch_tests+=1
@@ -277,7 +298,7 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 				visible_candidates.append(candidate)
 			else:
 				shadow_candidates.append(candidate)
-	var implicit_count := chart_count - visible_charts if implicit_shadows else 0
+	var implicit_count := chart_count - _clipped_indices.size() - visible_charts if implicit_shadows else 0
 	requested_cells += implicit_count * minimum * minimum + reused_cells
 	var prior_shadow_policy_matches := _previous_shadow_min == (minimum if implicit_shadows else 0)
 	if not reused_chunks.is_empty() and visible_candidates.is_empty() and shadow_candidates.is_empty() \
@@ -292,7 +313,7 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 		and prior_shadow_policy_matches and (implicit_shadows or not shadow_casters)
 	if not retain_selection:
 		for chunk in reused_chunks:
-			for chart in chunk.charts:
+			for chart in chunk.eligible:
 				var candidate := _candidate_pool[chart.candidate_slot]
 				candidate.previous_resolution = candidate.resolution
 				candidate.last_plan = _plan_id
@@ -335,12 +356,14 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 		selection = _previous_selection.duplicate()
 		var default_selection := -minimum if implicit_shadows else 0
 		for chunk in reset_chunks:
-			for chart in chunk.charts:
+			for chart in chunk.eligible:
 				selection[chart.index] = default_selection
 	elif dense_terrain:
 		selection.resize(chart_count)
 		if implicit_count > 0:
 			selection.fill(-minimum)
+			for index in _clipped_indices:
+				selection[index] = 0
 	for candidate: Candidate in candidates:
 		var n := candidate.desired
 		if requested_cells > budget and n*n > remaining+effective_min*effective_min:
@@ -361,7 +384,7 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 	if has_previous_selection and implicit_count > 0:
 		if _previous_shadow_min == minimum:
 			for chunk in reset_chunks:
-				for chart in chunk.charts:
+				for chart in chunk.eligible:
 					var index := chart.index
 					var previous := _previous_selection[index]
 					changed += int(selection[index] < 0 and previous > 0 and previous != minimum)
@@ -374,7 +397,7 @@ func plan(camera: Camera3D, local_to_world: Transform3D, framebuffer: Vector2, m
 	_previous_fit = requested_cells <= budget
 	var stats := {"patches":chart_count,"visible_patches":visible_charts,
 		"visible_chunks":visible_chunks,"chunk_tests":chunk_tests,"patch_tests":patch_tests,
-		"culled_patches":chart_count-visible_charts,"submitted_patches":submitted_count,
+		"culled_patches":chart_count-visible_charts,"clip_culled_patches":_clipped_indices.size(),"submitted_patches":submitted_count,
 		"cells":cells,"lod_min":low if submitted_count > 0 else 0,"lod_max":high,
 		"effective_min":effective_min,"budget_limited":limited,"changed_lod":changed,
 		"sort_usec":sort_usec,"reused_chunks":reused_chunks.size(),

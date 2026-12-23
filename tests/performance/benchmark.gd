@@ -14,6 +14,10 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 	var sustained := OS.get_cmdline_user_args().has("--performance-sustained")
 	var direct_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-direct-water")
 	var shadow_diagnostic := OS.get_cmdline_user_args().has("--performance-diagnostic-no-shadows")
+	var selected_path := ""
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--performance-path="):
+			selected_path = argument.trim_prefix("--performance-path=")
 	var workloads: Array = JSON.parse_string(FileAccess.get_file_as_string("res://performance/workloads.json"))
 	if view is SubViewport:
 		get_window().mode = Window.MODE_MAXIMIZED
@@ -54,6 +58,8 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 			"settings":settings,"phases":{}}
 		var phases: Array = ["stationary","orbit","close-orbit","close-stationary","pan-zoom"] if settings.name=="owner" else ["stationary","orbit"]
 		for phase: String in phases:
+			if not selected_path.is_empty() and phase != selected_path:
+				continue
 			var records: Array[Dictionary] = []
 			var chosen: Dictionary = settings.close if phase.begins_with("close") else settings.camera
 			var count := 90 if sustained else (12 if settings.name=="large-world" else 30)
@@ -67,6 +73,7 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 					var mark := trace and i == 0
 					if mark:
 						print("BENCH %s %s repeat %d begin %d" % [settings.name,phase,repeat_index,start])
+						print("BENCH wall_time %.6f" % Time.get_unix_time_from_system())
 					var moving: bool = phase in ["orbit","close-orbit","pan-zoom"]
 					var offset := float(i+1)*0.015 if moving else 0.0
 					var current := chosen.duplicate(true)
@@ -94,6 +101,9 @@ func run(scene: Preview, folder: String, selection: String = "") -> void:
 					sample["repeat"] = repeat_index
 					records.append(sample)
 					previous = now
+				if trace:
+					print("BENCH %s %s repeat %d end %d wall_time %.6f" % [settings.name,phase,repeat_index,
+						Time.get_ticks_usec(),Time.get_unix_time_from_system()])
 				if repeat_index==0 and capture:
 					view.get_texture().get_image().save_png(folder.path_join(settings.name+"-"+phase+".png"))
 			result.phases[phase] = records

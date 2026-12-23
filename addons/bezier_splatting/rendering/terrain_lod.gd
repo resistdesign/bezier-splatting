@@ -333,6 +333,8 @@ func counts() -> Dictionary:
 
 func reflection_clip(plane: Vector4) -> void:
 	_reflection_plane = plane
+	_plan.reflection_plane = plane
+	_last_view.clear()
 	for instance: MultiMeshInstance3D in get_children():
 		instance.material_override.set_shader_parameter("reflection_clip_plane", plane)
 

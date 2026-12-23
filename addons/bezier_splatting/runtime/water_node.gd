@@ -528,6 +528,9 @@ func bind_wave_state(material: ShaderMaterial) -> void:
 	Wave.bind(material)
 	material.set_shader_parameter("water_level", level)
 	material.set_shader_parameter("wave_amplitude", effective_amplitude())
+	# Allow for float rounding when the shader accumulates waves onto a large level.
+	material.set_shader_parameter("wave_height_bound", Wave.height_bound(effective_amplitude())
+		+ maxf(0.0001, absf(level) * 0.000001))
 	material.set_shader_parameter("wave_time", wave_time)
 
 func _optical_sun_direction() -> Vector3:

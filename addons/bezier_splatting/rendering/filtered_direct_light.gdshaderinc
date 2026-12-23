@@ -14,10 +14,11 @@ vec3 receiver_filter() {
 		return vec3(1.0);
 	}
 	vec3 local = (projected_to_source * vec4(projected_position, 1.0)).xyz;
-	if (any(lessThan(local.xz, projected_extent.xy)) || any(greaterThan(local.xz, projected_extent.zw))) {
+	if (local.y > water_level + wave_height_bound || any(lessThan(local.xz, projected_extent.xy)) ||
+			any(greaterThan(local.xz, projected_extent.zw))) {
 		return vec3(1.0);
 	}
-	float submersion = water_jet(local.xz).x - local.y;
+	float submersion = water_height(local.xz) - local.y;
 	if (submersion <= 0.0) {
 		return vec3(1.0);
 	}

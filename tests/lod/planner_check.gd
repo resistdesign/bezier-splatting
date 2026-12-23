@@ -99,6 +99,7 @@ func run() -> void:
 	check(is_equal_approx(high,low*2),"framebuffer sensitivity")
 	check(is_equal_approx(Plan.stretch_bound(Basis.IDENTITY),1.0),"orthogonal unit transform preserves the projected error scale")
 	check_dense_reuse()
+	check_reflection_plane()
 	check_edge_updates(viewport)
 	report={"cases":cases,"rejected_carrier_vertices":witnesses,"failures":failures}
 	var file:=FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
@@ -140,6 +141,29 @@ func check_dense_reuse() -> void:
 			check(actual.stats[key] == expected.stats[key], "dense plan preserves " + key)
 		reused += actual.stats.reused_chunks
 	check(reused > 0, "moving dense path exercises conservative chunk reuse")
+
+func check_reflection_plane() -> void:
+	var planner := Plan.new()
+	var chunk := Plan.Chunk.new()
+	for index in 3:
+		var chart := Plan.Chart.new()
+		chart.index = index
+		chart.bounds = AABB(Vector3(index-1,-4.0+index*2.0,-5.0),Vector3(1.0,0.25,1.0))
+		chart.error = 0.1
+		chunk.charts.append(chart)
+	planner.chunks.append(chunk)
+	planner.chart_count = chunk.charts.size()
+	var normal := Vector3(0.0,1.0,0.25).normalized()
+	planner.reflection_plane = Vector4(normal.x,normal.y,normal.z,0.0)
+	var transform := Transform3D(Basis.IDENTITY, Vector3(0.0,2.0,0.0))
+	var clipped := planner.plan(camera,transform,Vector2(480,320),4,32,0.35,true,false,true,1024,true)
+	check(clipped.stats.clip_culled_patches == 2 and clipped.selection[0] == 0
+		and clipped.selection[1] == 0 and clipped.selection[2] > 0, "reflection plane omits only fully clipped carriers")
+	var moved := planner.plan(camera,transform.translated(Vector3.UP*4.0),Vector2(480,320),4,32,0.35,true,false,true,1024,true)
+	check(moved.stats.clip_culled_patches == 0,"moving a reflected terrain invalidates its clip classification")
+	planner.reflection_plane.w = 2.0
+	var lowered := planner.plan(camera,transform,Vector2(480,320),4,32,0.35,true,false,true,1024,true)
+	check(lowered.stats.clip_culled_patches == 1 and lowered.selection[1] > 0,"changing the reflection plane restores newly dry carriers")
 
 func check_edge_updates(viewport: Viewport) -> void:
 	var flat: Array[float] = []

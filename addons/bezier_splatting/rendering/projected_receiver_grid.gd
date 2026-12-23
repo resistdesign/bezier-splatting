@@ -38,3 +38,6 @@ func bind(material: ShaderMaterial, packed: bool) -> void:
 	material.set_shader_parameter("receiver_rect", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
 	material.set_shader_parameter("receiver_range", height_range)
 	material.set_shader_parameter("packed_receiver", packed)
+	var texel := 1.0 / float(side)
+	material.set_shader_parameter("receiver_sample_scale", Vector2.ONE * (1.0 - texel) / region.size)
+	material.set_shader_parameter("receiver_sample_bias", texel * 0.5)

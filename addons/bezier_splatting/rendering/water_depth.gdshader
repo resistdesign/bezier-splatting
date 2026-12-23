@@ -3,6 +3,7 @@ shader_type spatial;
 // blend preserves framebuffer color while the native depth attachment resolves
 // the nearest water fragment (and retains any closer opaque fragment).
 render_mode unshaded, cull_disabled, depth_draw_always, blend_mix;
+#define WATER_UNSHADED_GEOMETRY
 #include "res://addons/bezier_splatting/rendering/water_geometry.gdshaderinc"
 
 void fragment() {

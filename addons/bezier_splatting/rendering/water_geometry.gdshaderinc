@@ -29,8 +29,12 @@ void vertex() {
 	}
 	vec2 uv = terrain_joined_corner(corner, resolution, edges);
 	point = origin + uv * chart_extent;
+	#ifdef WATER_UNSHADED_GEOMETRY
+	VERTEX = vec3(point.x, water_height(point), point.y);
+	#else
 	vec3 jet = water_jet(point);
 	VERTEX = vec3(point.x, jet.x, point.y);
 	NORMAL = normalize(vec3(-jet.y, 1.0, -jet.z));
+	#endif
 	normal_matrix = mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX;
 }
