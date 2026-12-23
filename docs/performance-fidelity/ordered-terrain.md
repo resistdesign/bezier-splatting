@@ -1,5 +1,7 @@
 # Ordered terrain and retained shadows
 
+The [#94 execution report](ordered-execution.md) covers the later indexed-indirect integration and planner measurements. This page records the original #93 checkpoint.
+
 This #92 continuation adds an opt-in Forward+ adapter in the shared addon. It draws the World Explorer terrain into the actual scene attachments in both the main camera and the reflection viewport. The selectable comparison is the #93 checkpoint at `50db34d`. Production defaults and portable scene data retain their previous behavior.
 
 | Frozen procedure | Shared implementation |

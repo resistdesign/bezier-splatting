@@ -298,10 +298,11 @@ func _publish_ordered(camera: Camera3D, candidate: Dictionary) -> bool:
 	var chart_order: Array[int] = []
 	if (camera.cull_mask & render_layers) != 0:
 		chart_order = candidate.order
-	_ordered_effect.publish({"charts": PackedInt32Array(chart_order).to_byte_array(),
-		"runs": OrderedDraw.ordered_runs(chart_order, candidate.selection), "cells": candidate.stats.cells,
+	var payload := OrderedDraw.ordered_payload(chart_order, candidate.selection)
+	payload.merge({"cells": candidate.stats.cells,
 		"light": ordered_light, "grain": grain.get_rid(), "clip": _reflection_plane,
 		"transform": global_transform, "aspect_correction": correction, "draw": draw})
+	_ordered_effect.publish(payload)
 	return draw
 
 func _detach_ordered() -> void:
