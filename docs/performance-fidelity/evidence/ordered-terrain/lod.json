@@ -1,0 +1,76 @@
+{
+	"cases": [
+		{
+			"cells": 130048,
+			"grid": 12,
+			"projection": 0,
+			"size": 24,
+			"visible": 127
+		},
+		{
+			"cells": 147456,
+			"grid": 12,
+			"projection": 1,
+			"size": 24,
+			"visible": 144
+		},
+		{
+			"cells": 104448,
+			"grid": 12,
+			"projection": 0,
+			"size": 48,
+			"visible": 102
+		},
+		{
+			"cells": 135168,
+			"grid": 12,
+			"projection": 1,
+			"size": 48,
+			"visible": 132
+		},
+		{
+			"cells": 79152,
+			"grid": 12,
+			"projection": 0,
+			"size": 96,
+			"visible": 78
+		},
+		{
+			"cells": 66560,
+			"grid": 12,
+			"projection": 1,
+			"size": 96,
+			"visible": 65
+		},
+		{
+			"cells": 58672,
+			"grid": 12,
+			"projection": 0,
+			"size": 192,
+			"visible": 58
+		},
+		{
+			"cells": 29696,
+			"grid": 12,
+			"projection": 1,
+			"size": 192,
+			"visible": 29
+		},
+		{
+			"cells": 1048560,
+			"grid": 96,
+			"projection": 0,
+			"size": 384,
+			"visible": 2549
+		},
+		{
+			"cells": 278528,
+			"grid": 96,
+			"projection": 1,
+			"size": 384,
+			"visible": 272
+		}
+	],
+	"failures": [],
+	"rejected_carrier_vertices": 192336
+}

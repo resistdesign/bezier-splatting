@@ -1,0 +1,2 @@
+/tmp/bezier92-order-final-signed-modeler/BezierModeler.app: valid on disk
+/tmp/bezier92-order-final-signed-modeler/BezierModeler.app: satisfies its Designated Requirement
