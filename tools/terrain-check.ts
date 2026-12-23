@@ -25,9 +25,19 @@ function nativeRun(name: string, args: string[]): void {
  assert.doesNotMatch(log,/^(?:SCRIPT |USER )?ERROR:/m);
 }
 const project=join(out,'project');
-cpSync(join(root,'tests/terrain'),project,{recursive:true});
-cpSync(join(root,'addons'),join(project,'addons'),{recursive:true});
 const materials = mode === 'materials' || mode === 'materials-compat' || mode === 'materials-core';
+const terrainTests = join(root, 'tests/terrain');
+if (materials) {
+ // Material tests load these fixtures and the addon. The other terrain suites
+ // have independent GLSL imports and their own shader test paths.
+ mkdirSync(project);
+ for (const fixture of ['project.godot', 'materials.tscn', 'materials.gd']) {
+  cpSync(join(terrainTests, fixture), join(project, fixture));
+ }
+} else {
+ cpSync(terrainTests, project, {recursive:true});
+}
+cpSync(join(root,'addons'),join(project,'addons'),{recursive:true});
 if (!mode) {
  const legacy=join(out,'legacy');
  execFileSync(process.execPath,[join(root,'experiments/goldens/run.ts'),'fixtures',legacy],{stdio:'inherit'});

@@ -93,3 +93,5 @@ The contact sheets show the frozen browser and the stock Forward+ modeler on top
 ## Disposition
 
 Keep the direct GPU resolve opt-in. It preserves the scene-depth integration and recovers the reference's single visible-surface optical draw. It brings the signed game's sustained close path to the refresh cadence in host timings. The maximized modeler and the large-world orbit still miss #92's performance gate. Retain the native production default and do not use the direct prototype as a reason to change backend support. Further recovery needs evidence on the modeling application's remaining overhead and the large-world terrain planner and submission path before choosing another material renderer substitution.
+
+The Linux headless material check and a fresh local reproduction hit a Godot editor UI thread error after importing two raw GLSL probes from other terrain suites. The material test project now stages its own scene and script with the full addon. Other suites keep their GLSL fixtures, and the material checks retain their import steps and strict error handling.
