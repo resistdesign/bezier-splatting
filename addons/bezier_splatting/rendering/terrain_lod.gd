@@ -208,10 +208,14 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 	if reference_port and grouped:
 		if not _reference_ready:
 			_prepare_reference_groups()
+		var numeric_started := Time.get_ticks_usec()
 		var candidate := _reference_plan.plan(camera, global_transform, size, maximum,
 			maxf(pixel_error, 0.01), adaptive, cull, _reflection_plane, mirror_source if reference_order_gpu else null)
+		var numeric_usec := Time.get_ticks_usec() - numeric_started
 		_reference_status = candidate.status
+		var publish_started := Time.get_ticks_usec()
 		var ordered := _reference_status == "active" and _publish_ordered(camera, candidate)
+		var publish_usec := Time.get_ticks_usec() - publish_started
 		if ordered:
 			_reference_visible.clear_groups()
 			_reference_shadows.clear_groups()
@@ -228,6 +232,7 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 			_stats = candidate.stats
 			_stats.merge(submission)
 			_stats.merge({"planner":"world-explorer-v9", "planning_usec":planner_usec,
+				"numeric_plan_usec":numeric_usec,"ordered_publish_usec":publish_usec,
 				"update_usec":Time.get_ticks_usec()-start, "view_updates":_view_updates,
 				"shadow_cells":_shadow_cells if cast_shadows and not ordered else 0,
 				"shadow_batch_submissions":_reference_shadows.groups.size(),
