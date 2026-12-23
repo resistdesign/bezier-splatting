@@ -91,7 +91,8 @@ func _run() -> void:
 			var task_id := WorkerThreadPool.add_task(slot.evaluate.bind(mirror, mirror_inputs))
 			var parallel_main := main.evaluate(main_inputs)
 			var waiting := Time.get_ticks_usec()
-			assert(WorkerThreadPool.wait_for_task_completion(task_id) == OK)
+			var completion := WorkerThreadPool.wait_for_task_completion(task_id)
+			assert(completion == OK)
 			var wait_elapsed := Time.get_ticks_usec() - waiting
 			var parallel_elapsed := Time.get_ticks_usec() - began
 			_equal(expected_main, serial_main)
