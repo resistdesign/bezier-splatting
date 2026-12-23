@@ -19,6 +19,11 @@ var _rd: RenderingDevice
 var _shader: RID
 var _view: RID
 var _charts: RID
+var _commands: RID
+var _command_capacity := 0
+var _command_bytes: PackedByteArray
+var _indirect := false
+var _submission_reason := "direct requested"
 var _sampler: RID
 var _grain_sampler: RID
 var _chart_bytes: PackedByteArray
@@ -38,15 +43,27 @@ func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_OPAQUE
 
 ## Batches are runs of consecutive equal densities in the original order.
-static func ordered_runs(charts: Array[int], densities: PackedInt32Array) -> Array[Vector3i]:
+static func ordered_payload(charts: Array[int], densities: PackedInt32Array) -> Dictionary:
 	var runs: Array[Vector3i] = []
+	var packed := PackedInt32Array()
+	packed.resize(charts.size())
+	var commands := PackedInt32Array()
 	for i in charts.size():
-		var density := densities[charts[i]]
+		var chart := charts[i]
+		var density := densities[chart]
+		packed[i] = chart | (density << 24)
 		if runs.is_empty() or runs[-1].x != density:
 			runs.append(Vector3i(density, i, 1))
 		else:
 			runs[-1].z += 1
-	return runs
+	commands.resize(runs.size() * 5)
+	for i in runs.size():
+		var run := runs[i]
+		var base := i * 5
+		commands[base] = run.x * run.x * 6
+		commands[base + 1] = run.z
+		commands[base + 4] = run.y
+	return {"charts":packed.to_byte_array(), "commands":commands.to_byte_array(), "runs":runs}
 
 func publish(state: Dictionary) -> void:
 	_mutex.lock()
@@ -73,7 +90,7 @@ func _release() -> void:
 			_rd.free_rid(pipeline)
 	for rid: RID in _index_buffers.values():
 		_rd.free_rid(rid)
-	for rid: RID in [_view, _charts, _sampler, _grain_sampler, _shader]:
+	for rid: RID in [_view, _charts, _commands, _sampler, _grain_sampler, _shader]:
 		if rid.is_valid():
 			_rd.free_rid(rid)
 
@@ -86,6 +103,17 @@ func _initialize(mirrored: bool) -> void:
 	_rd = RenderingServer.get_rendering_device()
 	if _rd == null:
 		return
+	# Pinned public RD API does not expose indirect-first-instance capability.
+	# Select the verified Radeon/Vulkan configuration; other devices retain
+	# the direct path until independently validated.
+	var args := OS.get_cmdline_user_args()
+	var force_direct := args.has("--performance-v9-direct") or args.has("--reference-v9-direct")
+	_indirect = not force_direct and OS.get_name() == "macOS" and _rd.get_device_name() == "AMD Radeon Pro 5300M" \
+		and RenderingServer.get_current_rendering_driver_name() == "vulkan" \
+		and RenderingServer.get_video_adapter_api_version() == "1.2.334"
+	_submission_reason = "verified Radeon Vulkan" if _indirect else "unverified indirect capabilities"
+	if force_direct:
+		_submission_reason = "direct requested"
 	var source := RDShaderSource.new()
 	source.source_vertex = "#version 450\n" + Source.code + Coefficients.code + View.code + Power.code + Tangent.code + Splats.code
 	var fragment_header := "#version 450\n" + ("#define MIRRORED_SPLATS\n" if mirrored else "")
@@ -149,6 +177,18 @@ func _render_callback(_stage: int, data: RenderData) -> void:
 			_capacity = nearest_po2(upload)
 			_charts = _rd.storage_buffer_create(_capacity)
 		_rd.buffer_update(_charts, 0, upload, _chart_bytes)
+	var command_upload := 0
+	if _indirect and _command_bytes != state.commands:
+		_command_bytes = state.commands
+		command_upload = _command_bytes.size()
+		if command_upload > _command_capacity:
+			if _commands.is_valid():
+				_rd.free_rid(_commands)
+			_command_capacity = nearest_po2(command_upload)
+			_commands = _rd.storage_buffer_create(_command_capacity, [], RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT)
+		if not _commands.is_valid() or _rd.buffer_update(_commands, 0, command_upload, _command_bytes) != OK:
+			_indirect = false
+			_submission_reason = "indirect buffer unavailable"
 	var uniform_values := _frame_uniforms(data.get_render_scene_data(), state, inputs)
 	_rd.buffer_update(_view, 0, uniform_values.size(), uniform_values)
 	var bindings := UniformSetCacheRD.get_cache(_shader, 0, [
@@ -162,9 +202,13 @@ func _render_callback(_stage: int, data: RenderData) -> void:
 	if not bindings.is_valid():
 		_report({"status": "opaque uniforms unavailable"})
 		return
-	for run: Vector3i in state.runs:
-		if not _index_arrays.has(run.x):
-			_create_indices(run.x)
+	if _indirect:
+		if not _index_arrays.has(64):
+			_create_indices(64)
+	else:
+		for run: Vector3i in state.runs:
+			if not _index_arrays.has(run.x):
+				_create_indices(run.x)
 	var gpu_ms := _previous_gpu_ms()
 	if _profile:
 		_rd.capture_timestamp(_tag + "begin")
@@ -172,18 +216,32 @@ func _render_callback(_stage: int, data: RenderData) -> void:
 	var list := _rd.draw_list_begin(_framebuffer)
 	_rd.draw_list_bind_render_pipeline(list, pipeline)
 	_rd.draw_list_bind_uniform_set(list, bindings, 0)
-	for run: Vector3i in state.runs:
-		_rd.draw_list_bind_index_array(list, _index_arrays[run.x])
-		_rd.draw_list_set_push_constant(list, PackedInt32Array([run.y, run.x, 0, 0]).to_byte_array(), 16)
-		_rd.draw_list_draw(list, true, run.z)
-		if _replay:
+	if _indirect:
+		_rd.draw_list_bind_index_array(list, _index_arrays[64])
+		_rd.draw_list_set_push_constant(list, PackedInt32Array([0, 0, 0, 0]).to_byte_array(), 16)
+		_rd.draw_list_draw_indirect(list, true, _commands, 0, state.runs.size(), 20)
+	else:
+		for run: Vector3i in state.runs:
+			_rd.draw_list_bind_index_array(list, _index_arrays[run.x])
+			_rd.draw_list_set_push_constant(list, PackedInt32Array([run.y, run.x, 0, 0]).to_byte_array(), 16)
+			_rd.draw_list_draw(list, true, run.z)
+	if _replay:
+		for draw_index: int in state.runs.size():
+			var run: Vector3i = state.runs[draw_index]
+			if _indirect:
+				var offset := draw_index * 20
+				run = Vector3i(roundi(sqrt(_command_bytes.decode_u32(offset) / 6.0)),
+					_command_bytes.decode_u32(offset + 16), _command_bytes.decode_u32(offset + 4))
 			for i in range(run.y, run.y + run.z):
-				order.append(Vector2i(_chart_bytes.decode_s32(i * 4), run.x))
+				var packed := _chart_bytes.decode_s32(i * 4)
+				order.append(Vector2i(packed & 0xffffff, run.x))
 	_rd.draw_list_end()
 	if _profile:
 		_rd.capture_timestamp(_tag + "end")
 	_report({"status": "active", "draws": state.runs.size(), "cells": state.cells,
-		"upload_bytes": upload, "cpu_usec": Time.get_ticks_usec() - started, "gpu_ms": gpu_ms,
+		"upload_bytes": upload + command_upload, "chart_upload_bytes": upload, "command_upload_bytes": command_upload,
+		"submission": "indexed-indirect" if _indirect else "ordered-direct", "submission_reason": _submission_reason,
+		"issued_calls": 1 if _indirect else state.runs.size(), "cpu_usec": Time.get_ticks_usec() - started, "gpu_ms": gpu_ms,
 		"shadow_resource": inputs.shadow.get_id(), "shadow_updates": inputs.updates,
 		"order": order})
 

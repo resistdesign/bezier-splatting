@@ -2,6 +2,7 @@ extends SceneTree
 ## Physical Forward+ fixture for native depth and two-way shadow interaction.
 const Preview = preload("res://addons/bezier_splatting/preview/terrain.tscn")
 const Reference = preload("res://addons/bezier_splatting/preview/world_explorer.gd")
+const OrderedDraw = preload("res://addons/bezier_splatting/rendering/ordered_terrain/draw_effect.gd")
 
 var _view: SubViewport
 var _scene: Node3D
@@ -13,6 +14,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_out = OS.get_cmdline_user_args()[0]
+	_check_packet()
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.size = Vector2i(640, 420)
@@ -39,6 +41,12 @@ func _run() -> void:
 	var light_start := light.projection_stats()
 	_check(main.get("status") == "active" and mirror.get("status") == "active",
 		"Both native views must record opaque terrain")
+	for stats: Dictionary in [main, mirror]:
+		_check(stats.get("upload_bytes", -1) == 0, "A stationary camera reuploaded an unchanged packet")
+		if OS.get_cmdline_user_args().has("--performance-v9-direct"):
+			_check(stats.get("submission") == "ordered-direct", "Direct override did not select ordered draws")
+		_check(stats.get("issued_calls") == (1 if stats.get("submission") == "indexed-indirect" else stats.get("draws")),
+			"Reported API calls do not correspond to the submission path")
 	_check(main.get("shadow_resource") == mirror.get("shadow_resource") and
 		main.get("shadow_resource") == light_start.get("shadow_resource") and light_start.get("shadow_updates") == 1,
 		"Both views must sample the retained projected-entry shadow")
@@ -153,6 +161,18 @@ func _run() -> void:
 		"standard_static_toggle_luma_delta": standard_delta,
 		"standard_to_unbound_luma_delta": _luma(standard, mesh_pixel) - _luma(bridge_control, mesh_pixel),
 		"depth_foreground_red": front.get_pixelv(center).r})
+
+func _check_packet() -> void:
+	var charts: Array[int] = [4, 1, 3, 0, 2]
+	var packet := OrderedDraw.ordered_payload(charts, PackedInt32Array([8, 12, 8, 64, 12]))
+	_check(packet.runs == [Vector3i(12, 0, 2), Vector3i(64, 2, 1), Vector3i(8, 3, 2)],
+		"Packet did not preserve adjacent equal-density runs")
+	_check(packet.charts.to_int32_array() == PackedInt32Array(
+		[4 | (12 << 24), 1 | (12 << 24), 3 | (64 << 24), 0 | (8 << 24), 2 | (8 << 24)]),
+		"Packed charts changed order or density")
+	_check(packet.commands.to_int32_array() == PackedInt32Array(
+		[864, 2, 0, 0, 0, 24576, 1, 0, 0, 2, 384, 2, 0, 0, 3]),
+		"Indexed indirect command words do not match the ordered runs")
 
 func _find_point(terrain: BezierTerrain3D, sun: Vector3, shadowed: bool) -> Vector3:
 	for z in range(-8, 9):
