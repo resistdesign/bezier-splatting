@@ -135,6 +135,7 @@ func _check_ties(original: RefCounted, candidate: Planner, camera: Camera3D) -> 
 	var actual := candidate.evaluate(inputs)
 	_equal(expected, actual)
 	assert(actual.order == traversal)
+	assert(actual.selection[traversal[0]] == 16 and actual.selection[traversal[-1]] == 20)
 	# Geometry edits must replace the retained centre, radius and curvature.
 	chunks[0].charts[0].bounds.position.x -= 3.0
 	chunks[0].charts[0].curvature *= 2.0
