@@ -1,0 +1,52 @@
+[
+  {
+    "phase": "stationary",
+    "pass": "terrain",
+    "browserCharts": 36,
+    "nativeCharts": 36,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "stationary",
+    "pass": "water",
+    "browserCharts": 30,
+    "nativeCharts": 30,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "orbit",
+    "pass": "reflection",
+    "browserCharts": 34,
+    "nativeCharts": 34,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "orbit",
+    "pass": "terrain",
+    "browserCharts": 36,
+    "nativeCharts": 36,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "orbit",
+    "pass": "water",
+    "browserCharts": 30,
+    "nativeCharts": 30,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  }
+]

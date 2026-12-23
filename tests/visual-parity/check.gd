@@ -121,8 +121,6 @@ func _fixture(settings: Dictionary) -> void:
 		scene.terrain.reference_port = true
 		scene.terrain.exact_normals = false
 		water.reference_port = true
-		camera.set_meta("v9_light_focus", pivot)
-		camera.set_meta("v9_light_distance", distance)
 	await _frames()
 	if OS.get_cmdline_user_args().has("gpu-water") or port:
 		var gpu: Dictionary = water.rendering_counts().get("gpu_resolve", {})

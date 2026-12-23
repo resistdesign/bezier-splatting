@@ -1,0 +1,2 @@
+/tmp/bezier92-mand-submit-signed-example/BezierTerrain.app: valid on disk
+/tmp/bezier92-mand-submit-signed-example/BezierTerrain.app: satisfies its Designated Requirement
