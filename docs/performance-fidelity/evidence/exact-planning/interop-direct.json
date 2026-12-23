@@ -1,0 +1,53 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"depth_foreground_red": 0.996078431606293,
+	"failures": [],
+	"ground_shadow_luma_delta": 0.154632151126862,
+	"initial": {
+		"cells": 21984,
+		"chart_upload_bytes": 0,
+		"command_upload_bytes": 0,
+		"cpu_usec": 167,
+		"draws": 30,
+		"gpu_ms": 0.0,
+		"issued_calls": 30,
+		"order": [],
+		"shadow_resource": 5424543694901,
+		"shadow_updates": 1,
+		"status": "active",
+		"submission": "ordered-direct",
+		"submission_reason": "direct requested",
+		"upload_bytes": 0
+	},
+	"mirror": {
+		"cells": 15664,
+		"chart_upload_bytes": 0,
+		"command_upload_bytes": 0,
+		"cpu_usec": 147,
+		"draws": 26,
+		"gpu_ms": 0.0,
+		"issued_calls": 26,
+		"order": [],
+		"shadow_resource": 5424543694901,
+		"shadow_updates": 1,
+		"status": "active",
+		"submission": "ordered-direct",
+		"submission_reason": "direct requested",
+		"upload_bytes": 0
+	},
+	"moving_updates": [
+		1,
+		2
+	],
+	"receiver_shadow_luma_delta": 0.126040756702423,
+	"reload_pixels_equal": true,
+	"shadow_updates": [
+		1,
+		1,
+		1,
+		4,
+		1
+	],
+	"standard_static_toggle_luma_delta": 0.0,
+	"standard_to_unbound_luma_delta": 0.0
+}

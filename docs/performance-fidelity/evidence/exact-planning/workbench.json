@@ -1,0 +1,88 @@
+{
+	"adapter": "",
+	"backend": "gl_compatibility",
+	"failures": [],
+	"generator_lake": {
+		"continuity": {
+			"c0": 0.0,
+			"c1": 0.000000000000000999200722162641,
+			"edges": 264
+		},
+		"duration_usec": 86381,
+		"metrics": {
+			"active_usec": 10036,
+			"completed_rows": 27,
+			"peak_numeric_bytes": 20232,
+			"retained_numeric_bytes": 18432,
+			"total_rows": 27
+		},
+		"mount_usec": 1026
+	},
+	"generator_large": {
+		"continuity": {
+			"c0": 0.0,
+			"c1": 0.00000000000000133226762955019,
+			"edges": 18240
+		},
+		"duration_usec": 4152725,
+		"frames_while_generating": 498,
+		"metrics": {
+			"active_usec": 536450,
+			"completed_rows": 195,
+			"peak_numeric_bytes": 1258056,
+			"retained_numeric_bytes": 1179648,
+			"total_rows": 195
+		},
+		"mount_usec": 11325
+	},
+	"generator_original": {
+		"continuity": {
+			"c0": 0.0,
+			"c1": 0.000000000000000666133814775094,
+			"edges": 60
+		},
+		"duration_usec": 28794,
+		"frames_while_generating": 1,
+		"metrics": {
+			"active_usec": 1355,
+			"completed_rows": 15,
+			"peak_numeric_bytes": 5256,
+			"retained_numeric_bytes": 4608,
+			"total_rows": 15
+		},
+		"mount_usec": 856
+	},
+	"graphical": false,
+	"packaged": false,
+	"paused_readout": "Viewport · paused",
+	"scaled": {
+		"logical": [
+			760.0,
+			520.0
+		],
+		"scale": 1.10000002384186,
+		"viewport": [
+			560,
+			363
+		],
+		"window": [
+			836,
+			572
+		]
+	},
+	"small": {
+		"logical": [
+			780.0,
+			550.0
+		],
+		"scale": 1.0,
+		"viewport": [
+			529,
+			356
+		],
+		"window": [
+			780,
+			550
+		]
+	}
+}

@@ -1,5 +1,7 @@
 # World Explorer execution and performance reference
 
+The [exact main and reflected planning report](exact-planning.md) covers #96's compact CPU planner, exact plane reduction and signed full-quality pacing after the [#94 ordered execution report](ordered-execution.md).
+
 The [ordered terrain and retained shadow report](ordered-terrain.md) covers the opt-in explicit draw path and shared terrain shadow cache.
 
 The [World Explorer v9 algorithm port](algorithm-port.md) traces the frozen procedures into the shared addon and records the signed Radeon results and remaining acceptance gates for #92.
