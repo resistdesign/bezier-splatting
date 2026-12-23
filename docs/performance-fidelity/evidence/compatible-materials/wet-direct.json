@@ -1,0 +1,100 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"depth_foreground_red": 0.996078431606293,
+	"failures": [],
+	"ground_shadow_luma_delta": 0.154632151126862,
+	"initial": {
+		"cells": 21984,
+		"chart_upload_bytes": 0,
+		"command_upload_bytes": 0,
+		"cpu_usec": 185,
+		"draws": 30,
+		"gpu_ms": 0.0,
+		"issued_calls": 30,
+		"order": [],
+		"shadow_resource": 5411658793012,
+		"shadow_updates": 1,
+		"status": "active",
+		"submission": "ordered-direct",
+		"submission_reason": "direct requested",
+		"upload_bytes": 0
+	},
+	"mirror": {
+		"cells": 15664,
+		"chart_upload_bytes": 0,
+		"command_upload_bytes": 0,
+		"cpu_usec": 108,
+		"draws": 26,
+		"gpu_ms": 0.0,
+		"issued_calls": 26,
+		"order": [],
+		"shadow_resource": 5411658793012,
+		"shadow_updates": 1,
+		"status": "active",
+		"submission": "ordered-direct",
+		"submission_reason": "direct requested",
+		"upload_bytes": 0
+	},
+	"mixed": {
+		"compatible_mirror_meshes": 1,
+		"resized": {
+			"cpu_submit_usec": 117,
+			"deposit_draws": 1,
+			"dynamic_draws": 0,
+			"gpu_ms": {},
+			"height_resolution": 256,
+			"moving_casters": 0,
+			"moving_shadow_updates": 0,
+			"shadow_cells": 36864,
+			"shadow_resource": 9225589751919,
+			"shadow_updates": 1,
+			"static_draws": 1,
+			"status": "active",
+			"trajectories": 6400
+		},
+		"unused": {
+			"deposit_draws": 0,
+			"dynamic_draws": 0,
+			"height_resolution": 256,
+			"moving_casters": 0,
+			"moving_shadow_updates": 0,
+			"shadow_cells": 36864,
+			"shadow_resource": 9225589751919,
+			"shadow_updates": 1,
+			"static_draws": 1,
+			"status": "active",
+			"trajectories": 0
+		},
+		"wet": {
+			"cpu_submit_usec": 285,
+			"deposit_draws": 1,
+			"dynamic_draws": 0,
+			"gpu_ms": {},
+			"height_resolution": 256,
+			"moving_casters": 0,
+			"moving_shadow_updates": 0,
+			"shadow_cells": 36864,
+			"shadow_resource": 9225589751919,
+			"shadow_updates": 1,
+			"static_draws": 1,
+			"status": "active",
+			"trajectories": 36864
+		}
+	},
+	"moving_updates": [
+		1,
+		2
+	],
+	"receiver_shadow_luma_delta": 0.126040756702423,
+	"reload_pixels_equal": true,
+	"shadow_updates": [
+		1,
+		1,
+		1,
+		4,
+		1
+	],
+	"standard_static_toggle_luma_delta": 0.0,
+	"standard_to_unbound_luma_delta": 0.0,
+	"transparent_foreground_red_delta": 0.25882351398468
+}

@@ -1,0 +1,7 @@
+Geometry-only native capture repeats. AE and normalized channel MAE.
+original-basin baseline-repeat AE 14325 (0.0932617) MAE 65.8167 (0.0010043)
+original-basin baseline-candidate AE 14114 (0.091888) MAE 64.5356 (0.000984749)
+original-basin candidate-repeat AE 14065 (0.091569) MAE 62.9421 (0.000960435)
+seeded-lake baseline-repeat AE 12632 (0.0822331) MAE 64.1864 (0.000979422)
+seeded-lake baseline-candidate AE 13045 (0.0849219) MAE 63.4435 (0.000968086)
+seeded-lake candidate-repeat AE 12967 (0.0844141) MAE 61.5222 (0.000938768)
