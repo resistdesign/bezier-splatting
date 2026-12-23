@@ -1,0 +1,57 @@
+--- a/addons/bezier_splatting/rendering/ordered_terrain/draw_effect.gd
++++ b/addons/bezier_splatting/rendering/ordered_terrain/draw_effect.gd
+@@ -21,0 +22,2 @@
++var _commands: RID
++var _command_capacity := 0
+@@ -76 +78 @@
+-	for rid: RID in [_view, _charts, _sampler, _grain_sampler, _shader]:
++	for rid: RID in [_view, _charts, _commands, _sampler, _grain_sampler, _shader]:
+@@ -151 +153,15 @@
+-		_rd.buffer_update(_charts, 0, upload, _chart_bytes)
++		var packed := PackedInt32Array()
++		packed.resize(upload / 4)
++		var commands := PackedInt32Array()
++		for run: Vector3i in state.runs:
++			commands.append_array([run.x * run.x * 6, run.z, 0, 0, run.y])
++			for i in range(run.y, run.y + run.z):
++				packed[i] = _chart_bytes.decode_s32(i * 4) | (run.x << 24)
++		var command_bytes := commands.to_byte_array()
++		_rd.buffer_update(_charts, 0, upload, packed.to_byte_array())
++		if command_bytes.size() > _command_capacity:
++			if _commands.is_valid():
++				_rd.free_rid(_commands)
++			_command_capacity = nearest_po2(command_bytes.size())
++			_commands = _rd.storage_buffer_create(_command_capacity, [], RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT)
++		_rd.buffer_update(_commands, 0, command_bytes.size(), command_bytes)
+@@ -165,3 +181,2 @@
+-	for run: Vector3i in state.runs:
+-		if not _index_arrays.has(run.x):
+-			_create_indices(run.x)
++	if not _index_arrays.has(64):
++		_create_indices(64)
+@@ -175,5 +190,4 @@
+-	for run: Vector3i in state.runs:
+-		_rd.draw_list_bind_index_array(list, _index_arrays[run.x])
+-		_rd.draw_list_set_push_constant(list, PackedInt32Array([run.y, run.x, 0, 0]).to_byte_array(), 16)
+-		_rd.draw_list_draw(list, true, run.z)
+-		if _replay:
++	_rd.draw_list_bind_index_array(list, _index_arrays[64])
++	_rd.draw_list_draw_indirect(list, true, _commands, 0, state.runs.size(), 20)
++	if _replay:
++		for run: Vector3i in state.runs:
+--- a/addons/bezier_splatting/rendering/ordered_terrain/splats.gdshaderinc
++++ b/addons/bezier_splatting/rendering/ordered_terrain/splats.gdshaderinc
+@@ -4,5 +3,0 @@
+-layout(push_constant) uniform Draw {
+-	int first_chart;
+-	int density;
+-	ivec2 reserved;
+-} draw;
+@@ -13 +8,3 @@
+-	int chart = order.charts[draw.first_chart + gl_InstanceIndex];
++	int request = order.charts[gl_InstanceIndex];
++	int chart = request & 16777215;
++	int density = request >> 24;
+@@ -16 +13 @@
+-	vec3 point = tangent_point(geometry.patches[chart], draw.density, gl_VertexIndex, uv, jet);
++	vec3 point = tangent_point(geometry.patches[chart], density, gl_VertexIndex, uv, jet);

@@ -1,5 +1,6 @@
 extends SceneTree
 const Plan=preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const WorldExplorer=preload("res://addons/bezier_splatting/rendering/world_explorer_plan.gd")
 const LOD=preload("res://addons/bezier_splatting/rendering/terrain_lod.gd")
 const Job=preload("res://addons/bezier_splatting/generation/landscape_job.gd")
 const Grid=preload("res://addons/bezier_splatting/geometry/heightfield.gd")
@@ -97,6 +98,10 @@ func run() -> void:
 	var low:=Plan.projected_scale(camera,Vector2(480,320),10)
 	var high:=Plan.projected_scale(camera,Vector2(960,640),10)
 	check(is_equal_approx(high,low*2),"framebuffer sensitivity")
+	check(is_equal_approx(Plan.stretch_bound(Basis.IDENTITY),1.0),"orthogonal unit transform preserves the projected error scale")
+	check_dense_reuse()
+	check_reflection_plane()
+	check_world_explorer()
 	check_edge_updates(viewport)
 	report={"cases":cases,"rejected_carrier_vertices":witnesses,"failures":failures}
 	var file:=FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
@@ -105,6 +110,87 @@ func run() -> void:
 	print(JSON.stringify(report))
 	quit(0 if failures.is_empty() else 1)
 
+func check_world_explorer() -> void:
+	var chunk := Plan.Chunk.new()
+	for index: int in [2, 0, 1]:
+		var chart := Plan.Chart.new()
+		chart.index = index
+		var center := Vector3(float(index)-1.0, 0.0, -80.0 if index == 1 else -12.0)
+		chart.bounds = AABB(center-Vector3(1.0,0.1,1.0),Vector3(2.0,0.2,2.0))
+		chart.curvature = 0.5
+		chunk.charts.append(chart)
+	var planner := WorldExplorer.new()
+	planner.rebuild([chunk], 3)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.position = Vector3.ZERO
+	camera.rotation = Vector3.ZERO
+	camera.fov = rad_to_deg(0.87)
+	var framebuffer := Vector2(2720,1796)
+	var actual := planner.plan(camera, Transform3D.IDENTITY, framebuffer,32,0.35,true,true,Vector4.ZERO)
+	check(actual.status == "active" and actual.order == [2,0,1], "v9 radial priority and stable traversal tie order")
+	check(actual.selection == PackedInt32Array([16,8,16]), "v9 quantization and minimum")
+	var clipped := planner.plan(camera, Transform3D.IDENTITY, framebuffer,32,0.35,true,true,Vector4(0,1,0,-0.15))
+	check(clipped.order.is_empty(), "v9 mirror plane rejects wholly dry chart bounds")
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var unsupported := planner.plan(camera, Transform3D.IDENTITY, framebuffer,32,0.35,true,true,Vector4.ZERO)
+	check(unsupported.status != "active", "v9 reports unsupported orthographic density")
+
+
+func check_dense_reuse() -> void:
+	var dense := Plan.new()
+	var reference := Plan.new()
+	for planner in [dense, reference]:
+		for group in 8:
+			var chunk := Plan.Chunk.new()
+			for slot in 24:
+				var chart := Plan.Chart.new()
+				chart.index = group*24+slot
+				chart.bounds = AABB(Vector3(group*2.0-8.0,0.0,-slot*0.8),Vector3(2.0,0.4,0.8))
+				chart.error = 0.01 + (slot % 5)*0.03
+				chunk.charts.append(chart)
+			planner.chunks.append(chunk)
+		planner.chart_count = 192
+	var reused := 0
+	for step in 40:
+		var close_view := step >= 15 and step < 30
+		camera.position = Vector3(step*0.018, 3.0, 1.5) if close_view else Vector3(step*0.025, 18.0, 30.0)
+		camera.look_at(Vector3(1.0,0.0,-8.0))
+		camera.near = 0.2 + step*0.004
+		var budget := 4200 if step in [10, 22, 32] else Plan.MAX_CELLS
+		var expected := reference.plan(camera,Transform3D.IDENTITY,Vector2(2720,1796),4,32,0.35,true,true,true,budget)
+		var actual := dense.plan(camera,Transform3D.IDENTITY,Vector2(2720,1796),4,32,0.35,true,true,true,budget,true)
+		var expected_selection := PackedInt32Array()
+		expected_selection.resize(reference.chart_count)
+		for candidate: Plan.Candidate in expected.candidates:
+			expected_selection[candidate.chart.index] = candidate.resolution if candidate.camera_visible else -candidate.resolution
+		check(actual.selection == expected_selection, "dense reuse preserves visibility and density through camera or budget change")
+		for key in ["cells", "visible_patches", "submitted_patches", "lod_min", "lod_max", "changed_lod"]:
+			check(actual.stats[key] == expected.stats[key], "dense plan preserves " + key)
+		reused += actual.stats.reused_chunks
+	check(reused > 0, "moving dense path exercises conservative chunk reuse")
+
+func check_reflection_plane() -> void:
+	var planner := Plan.new()
+	var chunk := Plan.Chunk.new()
+	for index in 3:
+		var chart := Plan.Chart.new()
+		chart.index = index
+		chart.bounds = AABB(Vector3(index-1,-4.0+index*2.0,-5.0),Vector3(1.0,0.25,1.0))
+		chart.error = 0.1
+		chunk.charts.append(chart)
+	planner.chunks.append(chunk)
+	planner.chart_count = chunk.charts.size()
+	var normal := Vector3(0.0,1.0,0.25).normalized()
+	planner.reflection_plane = Vector4(normal.x,normal.y,normal.z,0.0)
+	var transform := Transform3D(Basis.IDENTITY, Vector3(0.0,2.0,0.0))
+	var clipped := planner.plan(camera,transform,Vector2(480,320),4,32,0.35,true,false,true,1024,true)
+	check(clipped.stats.clip_culled_patches == 2 and clipped.selection[0] == 0
+		and clipped.selection[1] == 0 and clipped.selection[2] > 0, "reflection plane omits only fully clipped carriers")
+	var moved := planner.plan(camera,transform.translated(Vector3.UP*4.0),Vector2(480,320),4,32,0.35,true,false,true,1024,true)
+	check(moved.stats.clip_culled_patches == 0,"moving a reflected terrain invalidates its clip classification")
+	planner.reflection_plane.w = 2.0
+	var lowered := planner.plan(camera,transform,Vector2(480,320),4,32,0.35,true,false,true,1024,true)
+	check(lowered.stats.clip_culled_patches == 1 and lowered.selection[1] > 0,"changing the reflection plane restores newly dry carriers")
 
 func check_edge_updates(viewport: Viewport) -> void:
 	var flat: Array[float] = []

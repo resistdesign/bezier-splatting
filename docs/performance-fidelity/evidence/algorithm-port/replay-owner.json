@@ -1,0 +1,132 @@
+[
+  {
+    "phase": "stationary",
+    "pass": "terrain",
+    "browserCharts": 2304,
+    "nativeCharts": 2304,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "stationary",
+    "pass": "water",
+    "browserCharts": 53,
+    "nativeCharts": 53,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "orbit",
+    "pass": "reflection",
+    "browserCharts": 1830,
+    "nativeCharts": 1830,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "orbit",
+    "pass": "terrain",
+    "browserCharts": 2304,
+    "nativeCharts": 2304,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "orbit",
+    "pass": "water",
+    "browserCharts": 53,
+    "nativeCharts": 53,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "close-orbit",
+    "pass": "reflection",
+    "browserCharts": 405,
+    "nativeCharts": 405,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "close-orbit",
+    "pass": "terrain",
+    "browserCharts": 388,
+    "nativeCharts": 388,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "close-orbit",
+    "pass": "water",
+    "browserCharts": 19,
+    "nativeCharts": 19,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "close-stationary",
+    "pass": "terrain",
+    "browserCharts": 375,
+    "nativeCharts": 375,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "close-stationary",
+    "pass": "water",
+    "browserCharts": 16,
+    "nativeCharts": 16,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "pan-zoom",
+    "pass": "reflection",
+    "browserCharts": 1830,
+    "nativeCharts": 1830,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "pan-zoom",
+    "pass": "terrain",
+    "browserCharts": 2304,
+    "nativeCharts": 2304,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  },
+  {
+    "phase": "pan-zoom",
+    "pass": "water",
+    "browserCharts": 53,
+    "nativeCharts": 53,
+    "missing": [],
+    "extra": [],
+    "density": [],
+    "orderChanges": 0
+  }
+]

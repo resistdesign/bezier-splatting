@@ -328,6 +328,16 @@ var _material_source: Array = []
 var _reflection_plane := Vector4.ZERO
 var _projected_light_owner: Node
 var _projected_light: LightBinding
+var ordered_light: RefCounted:
+	set(value):
+		ordered_light = value
+		if _batches is Adaptive:
+			_batches.ordered_light = value
+var ordered_mirror_source: Camera3D:
+	set(value):
+		ordered_mirror_source = value
+		if _batches is Adaptive:
+			_batches.mirror_source = value
 
 ## One inspection projector owns this receiver. Dry reflection clones never bind it.
 func publish_projected_light(owner: Node, binding: LightBinding) -> bool:
@@ -339,14 +349,28 @@ func publish_projected_light(owner: Node, binding: LightBinding) -> bool:
 		_batches.projected_light_options(binding if binding != null else LightBinding.new())
 	return true
 
-## Used by the fixed-density mirror view of this snapshot.
+func update_projected_light_phase(owner: Node, phase: float) -> void:
+	if _projected_light_owner == owner and is_instance_valid(_batches) and _reflection_plane == Vector4.ZERO:
+		_batches.projected_light_phase(phase)
+
+## Clips the mirrored view in world space.
 func set_reflection_clip(plane: Vector4) -> void:
 	var changed_variant := (_reflection_plane == Vector4.ZERO) != (plane == Vector4.ZERO)
 	_reflection_plane = plane
 	if changed_variant:
+		if _batches is Adaptive:
+			_clear_renderer()
 		_schedule_rebuild()
-	elif _batches is Batches and plane != Vector4.ZERO:
+	elif is_instance_valid(_batches) and plane != Vector4.ZERO:
 		_batches.reflection_clip(plane)
+
+func sync_render_view() -> void:
+	# The mirror renders on demand. Its cache must include pending geometry
+	# even when the reflected camera never moves after installation.
+	if _rebuild_pending:
+		_rebuild()
+	if _batches is Adaptive and is_visible_in_tree():
+		_batches.sync_view()
 
 @export var terrain_material: BezierTerrainMaterial:
 	set(value):
@@ -430,6 +454,18 @@ func replace_paint_mask(image: Image, expected_revision: int = -1) -> Error:
 		batch_submissions = value
 		_update_lod_options()
 
+## Opt-in port of World Explorer v9. The indexed path remains the baseline.
+@export var reference_port: bool = false:
+	set(value):
+		reference_port = value
+		_update_lod_options()
+
+## Experimental explicit Forward+ drawing for the reference material and light.
+@export var reference_order_gpu: bool = false:
+	set(value):
+		reference_order_gpu = value
+		_update_lod_options()
+
 @export var projected_lod: bool = true:
 	set(value):
 		projected_lod = value
@@ -481,6 +517,10 @@ func _update_lod_options() -> void:
 		_batches.shadow_casters = preserve_shadow_casters
 		_batches.budget = cell_budget
 		_batches.batch_submissions = batch_submissions
+		_batches.reference_port = reference_port
+		_batches.reference_order_gpu = reference_order_gpu
+		_batches.ordered_light = ordered_light
+		_batches.mirror_source = ordered_mirror_source
 
 
 func _schedule_rebuild() -> void:
@@ -490,6 +530,8 @@ func _schedule_rebuild() -> void:
 
 
 func _rebuild() -> void:
+	if not _rebuild_pending:
+		return
 	_rebuild_pending = false
 	if not is_inside_tree():
 		return
@@ -552,7 +594,7 @@ func _rebuild() -> void:
 	_flat_metallic = metallic
 	_material_source = source
 	_bind_surface_material()
-	if batch is Batches and _reflection_plane != Vector4.ZERO:
+	if _reflection_plane != Vector4.ZERO:
 		batch.reflection_clip(_reflection_plane)
 	elif _projected_light != null:
 		batch.projected_light_options(_projected_light)

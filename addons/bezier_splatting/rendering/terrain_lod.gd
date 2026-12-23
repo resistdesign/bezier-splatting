@@ -1,6 +1,11 @@
 extends Node3D
 ## One plan per viewport camera. Native geometry handles final per-pass culling.
 const Plan = preload("res://addons/bezier_splatting/rendering/view_plan.gd")
+const WorldExplorer = preload("res://addons/bezier_splatting/rendering/world_explorer_plan.gd")
+const WorldExplorerShader = preload("res://addons/bezier_splatting/rendering/terrain_v9.gdshader")
+const WorldExplorerReflection = preload("res://addons/bezier_splatting/rendering/terrain_v9_reflection.gdshader")
+const OrderedDraw = preload("res://addons/bezier_splatting/rendering/ordered_terrain/draw_effect.gd")
+const LightSpace = preload("res://addons/bezier_splatting/rendering/v9_light/projected_pass.gd")
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const Scalar = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
 const Batches = preload("res://addons/bezier_splatting/rendering/patch_batches.gd")
@@ -10,6 +15,8 @@ const MaterialBinding = preload("res://addons/bezier_splatting/rendering/terrain
 const LightBinding = preload("res://addons/bezier_splatting/rendering/projected_light_binding.gd")
 const Grouped = preload("res://addons/bezier_splatting/rendering/terrain_groups.gd")
 const GroupedShader = preload("res://addons/bezier_splatting/rendering/terrain_grouped.gdshader")
+const ReflectionShader = preload("res://addons/bezier_splatting/rendering/terrain_reflection.gdshader")
+const GroupedReflectionShader = preload("res://addons/bezier_splatting/rendering/terrain_grouped_reflection.gdshader")
 const CHUNK_SIZE: int = Grouped.CHUNK_SIZE
 
 var minimum: int=4
@@ -44,11 +51,27 @@ var _surface_mode: int
 var _seam_diagnostic: int
 var _material_binding: MaterialBinding
 var _projected_light: LightBinding
+var _reflection_plane: Vector4
 var _last_view: Array=[]
 var _stats: Dictionary={}
 var _reference_carrier_bytes: int
 var _pending_reference_coefficients: int
 var _view_updates: int
+var reference_port: bool
+var reference_order_gpu: bool
+var ordered_light: LightSpace
+var mirror_source: Camera3D
+var _ordered_camera: Camera3D
+var _ordered_effect: OrderedDraw
+var _reference_plan := WorldExplorer.new()
+var _reference_visible := Grouped.new()
+var _reference_shadows := Grouped.new()
+var _reference_ready: bool
+var _reference_status := "disabled"
+var _shadow_density_limit: int
+var _shadow_selection: PackedInt32Array
+var _shadow_cells: int
+var _reference_replay := OS.get_cmdline_user_args().has("--performance-v9-replay")
 
 func configure(grid: Grid,origin: Vector2,step: float,dimensions: Vector2i,color: Color,
 		roughness: float,metallic: float) -> bool:
@@ -96,12 +119,15 @@ func configure(grid: Grid,origin: Vector2,step: float,dimensions: Vector2i,color
 
 func _set_controls(record: Grouped.Patch, patch: Scalar, h: PackedFloat64Array) -> void:
 	record.controls = h
+	record.power = patch.power()
 	record.matrix = Projection(Vector4(h[0],h[1],h[2],h[3]),Vector4(h[4],h[5],h[6],h[7]),
 		Vector4(h[8],h[9],h[10],h[11]),Vector4(h[12],h[13],h[14],h[15]))
 	var heights := patch.bounds()
 	record.hull = AABB(Vector3(0,heights[0],0),Vector3(_step,heights[1]-heights[0],_step))
 	record.second = patch.second_bounds()
 	record.chart.error = Scalar.tangent_error(record.second,0.8,0.8)
+	record.chart.midpoint_height = patch.height(0.5, 0.5)
+	record.chart.curvature = Scalar.tangent_error(record.second, 1.0, 1.0)
 	record.chart.bounds = record.hull
 	record.chart.bounds.position += record.origin
 
@@ -131,6 +157,7 @@ func replace_grid(grid: Grid, origin: Vector2, step: float, dimensions: Vector2i
 			_pending_reference_coefficients += 64
 	if not changed.is_empty():
 		_plan.invalidate_bounds()
+		_reference_ready = false
 		_last_view.clear()
 	return true
 
@@ -145,14 +172,29 @@ func _link_edge(grid: Grid, index: int, side: int, opposite: int, edge: String, 
 		_records[neighbor].neighbors[opposite] = index if continuous else -1
 
 func _process(_delta: float) -> void:
+	sync_view()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_detach_ordered()
+		_last_view.clear()
+
+func _exit_tree() -> void:
+	_detach_ordered()
+
+func sync_view() -> void:
 	var camera:=get_viewport().get_camera_3d()
-	if camera==null:
+	if camera==null or not is_visible_in_tree():
+		_detach_ordered()
 		return
 	var size:=get_viewport().get_visible_rect().size*get_viewport().scaling_3d_scale
+	var status: String = _ordered_effect.stats().status if _ordered_effect != null else "inactive"
+	var attached := _ordered_effect != null and camera.compositor != null and camera.compositor.compositor_effects.has(_ordered_effect)
 	var signature: Array=[camera.get_instance_id(),camera.global_transform,camera.projection,camera.fov,camera.size,
 		camera.near,camera.far,camera.keep_aspect,camera.frustum_offset,camera.h_offset,camera.v_offset,
 		global_transform,size,minimum,maximum,pixel_error,adaptive,cull,shadow_casters,cast_shadows,render_layers,budget,
-		batch_submissions,_surface_mode]
+		batch_submissions,_surface_mode,reference_port,reference_order_gpu,ordered_light,mirror_source,status,attached,
+		camera.cull_mask]
 	if signature==_last_view:
 		return
 	_last_view=signature
@@ -161,14 +203,50 @@ func _process(_delta: float) -> void:
 func update_view(camera: Camera3D,size: Vector2) -> void:
 	_view_updates += 1
 	var start:=Time.get_ticks_usec()
+	var grouped := batch_submissions and _surface_mode == 0 and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]
+	_reference_status = "unsupported native grouping" if reference_port else "disabled"
+	if reference_port and grouped:
+		if not _reference_ready:
+			_prepare_reference_groups()
+		var candidate := _reference_plan.plan(camera, global_transform, size, maximum,
+			maxf(pixel_error, 0.01), adaptive, cull, _reflection_plane, mirror_source if reference_order_gpu else null)
+		_reference_status = candidate.status
+		var ordered := _reference_status == "active" and _publish_ordered(camera, candidate)
+		if ordered:
+			_reference_visible.clear_groups()
+			_reference_shadows.clear_groups()
+		if _reference_status == "active" and (ordered or _sync_reference_shadows()):
+			_grouped.clear_groups()
+			for instance: MultiMeshInstance3D in _active.values():
+				instance.free()
+			_active.clear()
+			_resolutions.clear()
+			_edge_densities.clear()
+			var planner_usec := Time.get_ticks_usec()-start
+			var submission := {"grouped":false, "batch_submissions":0, "native_visible_batches":0} if ordered else \
+				_reference_visible.sync(self, candidate.selection, 0, render_layers, false, _v9_material, candidate.order)
+			_stats = candidate.stats
+			_stats.merge(submission)
+			_stats.merge({"planner":"world-explorer-v9", "planning_usec":planner_usec,
+				"update_usec":Time.get_ticks_usec()-start, "view_updates":_view_updates,
+				"shadow_cells":_shadow_cells if cast_shadows and not ordered else 0,
+				"shadow_batch_submissions":_reference_shadows.groups.size(),
+				"splats":_stats.cells,"carrier_triangles":_stats.cells*2,
+				"coefficients":_records.size()*16,"patch_submissions":_stats.submitted_patches})
+			if _reference_replay:
+				var replay: Array[Vector2i] = []
+				for index: int in candidate.order:
+					replay.append(Vector2i(index, candidate.selection[index]))
+				_stats["replay"] = replay
+			return
+	_detach_ordered()
+	_reference_visible.clear_groups()
+	_reference_shadows.clear_groups()
 	var plan:=_plan.plan(camera,global_transform,size,clampi(minimum,1,64),clampi(maximum,minimum,64),
-		maxf(pixel_error,0.01),adaptive,cull,cast_shadows and shadow_casters,budget)
+		maxf(pixel_error,0.01),adaptive,cull,cast_shadows and shadow_casters,budget,grouped)
 	var planned_usec:=Time.get_ticks_usec()-start
-	var wanted: Dictionary={}
-	for candidate: Plan.Candidate in plan.candidates:
-		wanted[candidate.chart.index]=candidate.resolution
 	var submission: Dictionary
-	if batch_submissions and _surface_mode == 0 and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]:
+	if grouped:
 		for instance: MultiMeshInstance3D in _active.values():
 			instance.free()
 		_active.clear()
@@ -177,17 +255,117 @@ func update_view(camera: Camera3D,size: Vector2) -> void:
 		_meshes.clear()
 		_reference_carrier_bytes = 0
 		_pending_reference_coefficients = 0
-		submission = _grouped.sync(self, plan.candidates, wanted, render_layers, cast_shadows, _group_material)
+		submission = _grouped.sync(self, plan.selection, plan.stats.submitted_patches - plan.stats.visible_patches,
+			render_layers, cast_shadows, _group_material)
 		submission["resized_batches"] = plan.stats.changed_lod
 	else:
 		_grouped.clear_groups()
+		var wanted: Dictionary = {}
+		for candidate: Plan.Candidate in plan.candidates:
+			wanted[candidate.chart.index] = candidate.resolution
 		submission = _submit_reference(plan.candidates, wanted)
 	_stats=plan.stats
+	_stats["reference_port_status"] = _reference_status
 	_stats.merge(submission)
 	_stats.merge({"planning_usec":planned_usec,"update_usec":Time.get_ticks_usec()-start,
 		"view_updates":_view_updates,
 		"splats":_stats.cells,"carrier_triangles":_stats.cells*2,"coefficients":_records.size()*16,
 		"patch_submissions":_stats.submitted_patches})
+
+func _publish_ordered(camera: Camera3D, candidate: Dictionary) -> bool:
+	var grain := _material_binding.reference_grain() if _material_binding != null else null
+	var viewport := get_viewport()
+	var environment := camera.environment if camera.environment != null else camera.get_world_3d().environment
+	var screen_effects := environment != null and (environment.ssao_enabled or environment.ssil_enabled or
+		environment.ssr_enabled or environment.sdfgi_enabled or environment.volumetric_fog_enabled)
+	if not reference_order_gpu or ordered_light == null or grain == null or _normal_view or _cells or _coverage \
+			or _exact or screen_effects or viewport.msaa_3d != Viewport.MSAA_DISABLED or viewport.use_taa or viewport.use_xr \
+			or RenderingServer.get_current_rendering_method() != "forward_plus":
+		_detach_ordered()
+		return false
+	if _ordered_camera != camera or camera.compositor == null or not camera.compositor.compositor_effects.has(_ordered_effect):
+		_detach_ordered()
+		_ordered_camera = camera
+		_ordered_effect = OrderedDraw.new()
+		BezierCameraCompositor.attach(camera, _ordered_effect)
+	var status: String = _ordered_effect.stats().status
+	var draw := status in ["ready", "active"]
+	var correction := Vector2.ONE
+	if is_instance_valid(mirror_source):
+		var source_projection := mirror_source.get_camera_projection()
+		var native_projection := camera.get_camera_projection()
+		correction = Vector2(source_projection.x.x / native_projection.x.x, source_projection.y.y / native_projection.y.y)
+	var chart_order: Array[int] = []
+	if (camera.cull_mask & render_layers) != 0:
+		chart_order = candidate.order
+	_ordered_effect.publish({"charts": PackedInt32Array(chart_order).to_byte_array(),
+		"runs": OrderedDraw.ordered_runs(chart_order, candidate.selection), "cells": candidate.stats.cells,
+		"light": ordered_light, "grain": grain.get_rid(), "clip": _reflection_plane,
+		"transform": global_transform, "aspect_correction": correction, "draw": draw})
+	return draw
+
+func _detach_ordered() -> void:
+	if _ordered_effect == null:
+		return
+	BezierCameraCompositor.detach(_ordered_camera, _ordered_effect)
+	_ordered_effect.release()
+	_ordered_effect = null
+	_ordered_camera = null
+
+func _prepare_reference_groups() -> void:
+	_reference_plan.rebuild(_plan.chunks, _records.size())
+	for groups: Grouped in [_reference_visible, _reference_shadows]:
+		groups.clear_groups()
+		groups.tangent_carriers = true
+		groups.chunk_members = _grouped.chunk_members
+		groups.patches.clear()
+		for source: Grouped.Patch in _records:
+			var patch := Grouped.Patch.new()
+			patch.origin = source.origin
+			patch.hull = source.hull
+			patch.chart = source.chart
+			patch.power = source.power
+			patch.chunk = source.chunk
+			patch.slot = source.slot
+			groups.patches.append(patch)
+	_shadow_density_limit = 0
+	_reference_ready = true
+
+func _sync_reference_shadows() -> bool:
+	if not cast_shadows:
+		_reference_shadows.clear_groups()
+		return true
+	if _shadow_density_limit != maximum:
+		_shadow_density_limit = maximum
+		_shadow_selection.resize(_records.size())
+		_shadow_cells = 0
+		var world_width := maxf(_dimensions.x, _dimensions.y) * _step
+		var texels := 1536 if world_width <= 96.0 else 2048
+		for patch: Grouped.Patch in _records:
+			# v9 sizes its light-space carriers without reference to the view.
+			var density := maxi(maximum, 24) if world_width <= 24.0 else clampi(
+				ceili(sqrt(patch.chart.curvature * texels / (2.0 * world_width)) * 0.5) * 4,
+				WorldExplorer.MINIMUM, maximum)
+			_shadow_selection[patch.chart.index] = -density
+			_shadow_cells += density * density
+	if _shadow_cells > WorldExplorer.MAX_SUBMITTED_CELLS:
+		_reference_status = "exceptional reference shadow cell limit"
+		return false
+	_reference_shadows.sync(self, _shadow_selection, _shadow_selection.size(), render_layers,
+		true, _v9_shadow_material)
+	return true
+
+func _v9_material(n: int, atlas: Texture2D) -> ShaderMaterial:
+	var material := _make_material(n, WorldExplorerShader if _reflection_plane == Vector4.ZERO else WorldExplorerReflection)
+	material.set_shader_parameter("chart_columns", _dimensions.x)
+	material.set_shader_parameter("chart_coefficients", atlas)
+	return material
+
+func _v9_shadow_material(n: int, atlas: Texture2D) -> ShaderMaterial:
+	var material := _make_material(n, WorldExplorerShader)
+	material.set_shader_parameter("chart_columns", _dimensions.x)
+	material.set_shader_parameter("chart_coefficients", atlas)
+	return material
 
 func _submit_reference(candidates: Array[Plan.Candidate], wanted: Dictionary) -> Dictionary:
 	var created: int=0
@@ -239,7 +417,7 @@ func scene_options(layers: int, enabled: bool) -> void:
 	cast_shadows = enabled
 
 func _create(index: int,n: int) -> MultiMeshInstance3D:
-	var material := _make_material(n, Source)
+	var material := _make_material(n, Source if _reflection_plane == Vector4.ZERO else ReflectionShader)
 	material.set_shader_parameter("heights",_records[index].matrix)
 	material.set_shader_parameter("material_patch_offset", _records[index].material_offset)
 	var instance:=MultiMeshInstance3D.new()
@@ -251,7 +429,7 @@ func _create(index: int,n: int) -> MultiMeshInstance3D:
 	return instance
 
 func _group_material(n: int, atlas: Texture2D) -> ShaderMaterial:
-	var material := _make_material(n, GroupedShader)
+	var material := _make_material(n, GroupedShader if _reflection_plane == Vector4.ZERO else GroupedReflectionShader)
 	material.set_shader_parameter("chart_coefficients", atlas)
 	material.set_shader_parameter("chart_columns", _dimensions.x)
 	return material
@@ -259,6 +437,8 @@ func _group_material(n: int, atlas: Texture2D) -> ShaderMaterial:
 func _make_material(n: int, shader: Shader) -> ShaderMaterial:
 	var material:=ShaderMaterial.new()
 	material.shader=shader
+	if _reflection_plane != Vector4.ZERO:
+		material.set_shader_parameter("reflection_clip_plane", _reflection_plane)
 	material.set_shader_parameter("width",_step)
 	material.set_shader_parameter("terrain_color",_color)
 	material.set_shader_parameter("roughness",_roughness)
@@ -319,9 +499,23 @@ func material_options(binding: MaterialBinding) -> void:
 	_material_binding = binding if binding.enabled() else null
 
 func counts() -> Dictionary:
-	return _stats.duplicate()
+	var result := _stats.duplicate()
+	if reference_order_gpu:
+		result["ordered_gpu"] = _ordered_effect.stats() if _ordered_effect != null else {"status": "fallback"}
+	return result
+
+func reflection_clip(plane: Vector4) -> void:
+	_reflection_plane = plane
+	_plan.reflection_plane = plane
+	_last_view.clear()
+	for instance: MultiMeshInstance3D in get_children():
+		instance.material_override.set_shader_parameter("reflection_clip_plane", plane)
 
 func projected_light_options(binding: LightBinding) -> void:
 	_projected_light = binding if binding.texture != null or binding.direct else null
 	for instance: MultiMeshInstance3D in get_children():
 		binding.apply_terrain(instance.material_override)
+
+func projected_light_phase(phase: float) -> void:
+	for instance: MultiMeshInstance3D in get_children():
+		(instance.material_override as ShaderMaterial).set_shader_parameter("wave_time", phase)

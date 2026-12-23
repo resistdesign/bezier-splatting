@@ -18,6 +18,7 @@ func attach(value: Camera3D, target: Vector3 = Vector3.ZERO) -> void:
 	yaw = atan2(offset.x,offset.z)
 	pitch = asin(offset.y/distance)
 	scale = camera.size
+	_publish_focus()
 
 func frame(bounds: AABB) -> void:
 	pivot = bounds.get_center()
@@ -71,8 +72,13 @@ func recall(index: int) -> bool:
 func _update() -> void:
 	camera.position = pivot+Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
 	camera.look_at(pivot)
+	_publish_focus()
 	camera.size = scale
 	camera.near = clampf(distance*0.001,0.01,100.0)
 	# Zoom changes the orbit radius, not the available scene extent.
 	var eye_to_bounds := camera.position.distance_to(world_bounds.get_center()) + world_bounds.size.length()*0.5
 	camera.far = maxf(100.0,maxf(distance*8.0,eye_to_bounds+1.0))
+
+func _publish_focus() -> void:
+	var parent := camera.get_parent_node_3d()
+	BezierProjectedLight3D.set_view_focus(camera, parent.to_global(pivot) if parent != null else pivot, distance)

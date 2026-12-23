@@ -17,11 +17,11 @@ vec3 projected_bed_light() {
 	vec2 uv = (local.xz - projected_region.xy) / projected_region.zw;
 	vec2 edge = min(uv, 1.0 - uv);
 	float blend = smoothstep(0.0, 0.18, min(edge.x, edge.y));
-	if (blend <= 0.0 || any(lessThan(local.xz, projected_extent.xy)) ||
+	if (blend <= 0.0 || local.y > water_level + wave_height_bound || any(lessThan(local.xz, projected_extent.xy)) ||
 			any(greaterThan(local.xz, projected_extent.zw))) {
 		return vec3(0.0);
 	}
-	float submersion = water_jet(local.xz).x - local.y;
+	float submersion = water_height(local.xz) - local.y;
 	float wet = smoothstep(0.0, 0.025, submersion);
 	float flux = texture(projected_irradiance, uv).r * projected_decode;
 	return vec3(1.0, 0.94, 0.74) * min(flux, 8.0) * projected_strength * blend * wet;

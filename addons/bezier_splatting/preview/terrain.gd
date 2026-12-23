@@ -13,6 +13,8 @@ var projector: BezierProjectedLight3D
 var builtin: String = "basin"
 var view_pivot := Vector3(0,0.1,0)
 var _inspection: bool
+var _reference_port: bool
+var _reference_order_gpu: bool
 var _basin: BezierTerrainAsset
 var authored_document: Dictionary = {}
 var authored_water: bool = true
@@ -42,6 +44,8 @@ func _ready() -> void:
 	add_child(projector)
 	var args := OS.get_cmdline_user_args()
 	_inspection = args.has("--inspect-light")
+	_reference_order_gpu = args.has("--reference-v9-order")
+	_reference_port = args.has("--reference-v9") or _reference_order_gpu
 	var selection := args.find("--reference")
 	var requested := args[selection+1] if selection>=0 and selection+1<args.size() else "basin"
 	if open_builtin(requested) != OK:
@@ -75,6 +79,11 @@ func _ready() -> void:
 			return
 		print("PASS shared terrain startup ("+builtin+")")
 		get_tree().quit()
+	var benchmark_index := args.find("--performance-proof")
+	if get_viewport() is Window and benchmark_index>=0 and benchmark_index+1<args.size():
+		var benchmark := (load("res://performance/benchmark.gd") as Script).new() as Node
+		add_child(benchmark)
+		benchmark.call_deferred("run",self,args[benchmark_index+1],args[benchmark_index+2] if benchmark_index+2<args.size() else "")
 
 func open_builtin(id: String) -> Error:
 	if id not in ["basin","lake","hills"]:
@@ -120,6 +129,7 @@ func open_builtin(id: String) -> Error:
 	var composed := BezierSceneComposition.apply(prepared,terrain,water,projector,world.environment)
 	if composed!=OK:
 		return composed
+	_apply_reference_port()
 	authored_document = document
 	if OS.get_cmdline_user_args().has("--reference-shore") and id!="hills":
 		view_pivot = Reference.shore_pivot(id=="lake")
@@ -145,8 +155,18 @@ func install_prepared_composition(data: Dictionary, prepared: Dictionary) -> Err
 	var status := BezierSceneComposition.apply(prepared,terrain,water,projector,world.environment)
 	composition_error = "" if status==OK else error_string(status)
 	if status==OK:
+		_apply_reference_port()
 		authored_document = data.duplicate(true)
 		authored_water = water.visible
 		authored_projection = projector.enabled
 		$Prop.hide()
 	return status
+
+func _apply_reference_port() -> void:
+	if _reference_port:
+		terrain.reference_port = true
+		terrain.reference_order_gpu = _reference_order_gpu
+		terrain.exact_normals = false
+		water.reference_port = true
+		if water.optical_mode == BezierWater3D.OpticalMode.RESOLVED:
+			water.optical_mode = BezierWater3D.OpticalMode.GPU_RESOLVED

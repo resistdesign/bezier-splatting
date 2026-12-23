@@ -1,0 +1,18 @@
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-22 21:14:10 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 100
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-22 21:21:03 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 46
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-22 21:31:31 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 100

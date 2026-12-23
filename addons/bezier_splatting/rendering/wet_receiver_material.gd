@@ -6,6 +6,7 @@ const Binding = preload("res://addons/bezier_splatting/rendering/projected_light
 
 @export var dry_material: StandardMaterial3D
 var _owner: Node
+var _reference_shadow: Dictionary = {}
 
 static func from_standard(source: StandardMaterial3D) -> BezierWetReceiverMaterial:
 	if source == null or source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
@@ -38,3 +39,14 @@ func release_projector(owner: Node) -> void:
 	_owner = null
 	set_shader_parameter("projected_light_enabled", false)
 	set_shader_parameter("projected_irradiance", null)
+	bind_reference_shadow({})
+
+func bind_reference_shadow(shadow: Dictionary) -> void:
+	if shadow == _reference_shadow:
+		return
+	_reference_shadow = shadow
+	set_shader_parameter("reference_shadow_enabled", not shadow.is_empty())
+	set_shader_parameter("reference_shadow_depth", shadow.get("texture"))
+	if not shadow.is_empty():
+		set_shader_parameter("reference_shadow_projection", shadow.projection)
+		set_shader_parameter("reference_shadow_bias", shadow.bias)

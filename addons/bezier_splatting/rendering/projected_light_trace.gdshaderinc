@@ -3,18 +3,26 @@
 uniform sampler2D receiver_height : filter_linear, repeat_disable;
 uniform vec4 receiver_rect; // source X/Z origin and size
 uniform vec2 receiver_range; // minimum and span
+uniform vec2 receiver_sample_scale;
+uniform float receiver_sample_bias;
 uniform bool packed_receiver;
 uniform vec4 water_rect; // source X/Z origin and size
 uniform vec3 toward_sun;
 uniform float trace_limit;
 uniform bool entry_shadows = true;
 
-float receiver_y(vec2 q) {
-	vec2 dimensions = vec2(textureSize(receiver_height, 0));
-	vec2 uv = ((q - receiver_rect.xy) / receiver_rect.zw * (dimensions - 1.0) + 0.5) / dimensions;
+vec2 receiver_uv(vec2 q) {
+	return (q - receiver_rect.xy) * receiver_sample_scale + receiver_sample_bias;
+}
+
+float receiver_y_uv(vec2 uv) {
 	vec2 sample_value = textureLod(receiver_height, uv, 0.0).rg;
 	float normalized = packed_receiver ? dot(sample_value, vec2(256.0 / 257.0, 1.0 / 257.0)) : sample_value.r;
 	return receiver_range.x + normalized * receiver_range.y;
+}
+
+float receiver_y(vec2 q) {
+	return receiver_y_uv(receiver_uv(q));
 }
 
 bool within(vec2 q, vec4 bounds) {
@@ -33,15 +41,16 @@ float exit_distance(vec2 origin, vec2 direction, vec4 bounds) {
 	return min(remaining.x, remaining.y);
 }
 
-bool sun_visible(vec3 entry) {
+bool sun_visible(vec3 entry, vec2 entry_uv) {
 	float height_exit = (receiver_range.x + receiver_range.y - entry.y + 0.003) / toward_sun.y;
 	float end = min(min(height_exit, trace_limit), exit_distance(entry.xz, toward_sun.xz, receiver_rect));
 	if (!entry_shadows || end <= 0.0) {
 		return true;
 	}
+	vec2 direction_uv = toward_sun.xz * receiver_sample_scale;
 	for (int i = 1; i <= 32; i++) {
-		vec3 point = entry + toward_sun * (end * float(i) / 32.0);
-		if (receiver_y(point.xz) > point.y + 0.003) {
+		float t = end * float(i) / 32.0;
+		if (receiver_y_uv(entry_uv + direction_uv * t) > entry.y + toward_sun.y * t + 0.003) {
 			return false;
 		}
 	}
@@ -58,7 +67,8 @@ bool light_receiver(vec2 q, out vec3 hit, out float flux) {
 	vec3 entry = vec3(q.x, jet.x, q.y);
 	vec3 normal = normalize(vec3(-jet.y, 1.0, -jet.z));
 	float incidence = dot(normal, toward_sun);
-	if (entry.y <= receiver_y(q) || incidence <= 0.0 || !sun_visible(entry)) {
+	vec2 entry_uv = receiver_uv(q);
+	if (entry.y <= receiver_y_uv(entry_uv) || incidence <= 0.0 || !sun_visible(entry, entry_uv)) {
 		return false;
 	}
 	vec3 ray = refract(-toward_sun, normal, 0.75019);
@@ -73,10 +83,10 @@ bool light_receiver(vec2 q, out vec3 hit, out float flux) {
 	}
 	float low = 0.0;
 	float high = 0.0;
+	vec2 ray_uv = ray.xz * receiver_sample_scale;
 	for (int i = 1; i <= 48; i++) {
 		float t = end * float(i) / 48.0;
-		vec3 p = entry + ray * t;
-		if (p.y <= receiver_y(p.xz)) {
+		if (entry.y + ray.y * t <= receiver_y_uv(entry_uv + ray_uv * t)) {
 			high = t;
 			break;
 		}
@@ -87,8 +97,7 @@ bool light_receiver(vec2 q, out vec3 hit, out float flux) {
 	}
 	for (int i = 0; i < 7; i++) {
 		float t = (low + high) * 0.5;
-		vec3 p = entry + ray * t;
-		if (p.y > receiver_y(p.xz)) {
+		if (entry.y + ray.y * t > receiver_y_uv(entry_uv + ray_uv * t)) {
 			low = t;
 		} else {
 			high = t;

@@ -1,0 +1,182 @@
+[
+  {
+    "scene": "owner",
+    "app": "example",
+    "phases": [
+      {
+        "phase": "stationary",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "orbit",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "close-orbit",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "close-stationary",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "pan-zoom",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      }
+    ]
+  },
+  {
+    "scene": "owner",
+    "app": "modeler",
+    "phases": [
+      {
+        "phase": "stationary",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "orbit",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "close-orbit",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "close-stationary",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "pan-zoom",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      }
+    ]
+  },
+  {
+    "scene": "original-basin",
+    "app": "example",
+    "phases": [
+      {
+        "phase": "stationary",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "orbit",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      }
+    ]
+  },
+  {
+    "scene": "original-basin",
+    "app": "modeler",
+    "phases": [
+      {
+        "phase": "stationary",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "orbit",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      }
+    ]
+  },
+  {
+    "scene": "seeded-lake",
+    "app": "example",
+    "phases": [
+      {
+        "phase": "stationary",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "orbit",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      }
+    ]
+  },
+  {
+    "scene": "seeded-lake",
+    "app": "modeler",
+    "phases": [
+      {
+        "phase": "stationary",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "orbit",
+        "frames": 60,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      }
+    ]
+  },
+  {
+    "scene": "large-world",
+    "app": "example",
+    "phases": [
+      {
+        "phase": "stationary",
+        "frames": 24,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "orbit",
+        "frames": 24,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      }
+    ]
+  },
+  {
+    "scene": "large-world",
+    "app": "modeler",
+    "phases": [
+      {
+        "phase": "stationary",
+        "frames": 24,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      },
+      {
+        "phase": "orbit",
+        "frames": 24,
+        "terrainCountsMatch": true,
+        "waterCountsMatch": true
+      }
+    ]
+  }
+]

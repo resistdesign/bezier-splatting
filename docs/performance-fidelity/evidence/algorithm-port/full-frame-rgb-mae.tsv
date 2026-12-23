@@ -1,0 +1,7 @@
+workload	browser_vs_prior_modeler	browser_vs_port_modeler	port_modeler_vs_port_game
+owner-orbit	0.01852	0.0183579	0
+owner-close-orbit	0.0491078	0.0438355	0
+owner-pan-zoom	0.019356	0.0191836	0
+original-basin-orbit	0.023052	0.0229137	0
+seeded-lake-orbit	0.0226363	0.0218091	0
+large-world-orbit	0.0551567	0.0521866	0

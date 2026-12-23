@@ -37,6 +37,10 @@ varying float carrier_height;
 varying vec3 chart_normal;
 varying mat3 chart_normal_matrix;
 
+#ifdef TERRAIN_V9
+#include "res://addons/bezier_splatting/rendering/terrain_power.gdshaderinc"
+#endif
+
 #ifdef TERRAIN_GROUPED
 uniform sampler2D chart_coefficients : filter_nearest, repeat_disable;
 uniform int chart_columns;
@@ -61,9 +65,27 @@ void vertex() {
 		chart_heights = coefficients;
 		chart_material_offset = vec2(patch_cell) * width;
 		chart_edge_density = metadata % 64;
+		#ifdef TERRAIN_V9
+		vec2 center = VERTEX.xz;
+		uv = clamp(center + UV * 0.8 / float(resolution), vec2(0.0), vec2(1.0));
+		vec4 jet = terrain_power_jet(coefficients, center);
+		float height = jet.x + dot(jet.yz, uv - center);
+		bool edge = any(lessThanEqual(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)));
+		if (!exact_normals || edge) {
+			vec4 at_corner = terrain_power_jet(coefficients, uv);
+			if (edge) {
+				height = at_corner.x;
+			}
+			if (!exact_normals) {
+				jet = at_corner;
+			}
+		}
+		vec3 position = vec3(uv.x * width, height, uv.y * width);
+		#else
 		uv = terrain_joined_corner(ivec2(round(UV * float(resolution))), resolution, chart_edge_density);
-		vec4 jet = bezier_jet0(coefficients, uv);
+		vec4 jet = terrain_height_jet(coefficients, uv);
 		vec3 position = vec3(uv.x * width, jet.x, uv.y * width);
+		#endif
 	#else
 		bool tangent = splats && surface_mode != 0;
 		vec2 center = vec2(0.0);
@@ -78,7 +100,7 @@ void vertex() {
 				uv = clamp(center + VERTEX.xy * vec2(2.0, -2.0) * guard / float(resolution), vec2(0.0), vec2(1.0));
 			}
 		}
-		vec4 jet = bezier_jet0(coefficients, uv);
+		vec4 jet = terrain_height_jet(coefficients, uv);
 		vec3 position = tangent ? terrain_carrier(coefficients, center, uv, width) : vec3(uv.x * width, jet.x, uv.y * width);
 	#endif
 	VERTEX = position;
@@ -110,26 +132,45 @@ void fragment() {
 		seam_edges = chart_edge_density;
 	#endif
 	vec4 jet = vec4(0.0);
+	#ifdef TERRAIN_V9
+		jet.x = carrier_height;
+		if (exact_normals || (layered_surface && (!landscape_palette || layer_count > 0 || surface_flags0.z > 0.5))) {
+			jet = terrain_power_jet(coefficients, chart_uv);
+		}
+	#else
 	if (exact_normals || layered_surface) {
-		jet = bezier_jet0(coefficients, chart_uv);
+		jet = terrain_height_jet(coefficients, chart_uv);
 	}
-	vec3 local_normal = exact_normals ? terrain_normal(jet, width) : chart_normal;
+	#endif
+	vec3 analytic_normal = terrain_normal(jet, width);
+	vec3 local_normal = exact_normals ? analytic_normal : chart_normal;
 	NORMAL = normalize(chart_normal_matrix * local_normal);
 	ALBEDO = terrain_color.rgb;
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
 	if (layered_surface && seam_diagnostic == 0 && !normal_view && !coverage_view) {
-		vec3 n = normalize(local_normal);
-		float slope = 1.0 - normalize(terrain_normal(jet, width)).y;
-		SurfaceSample shaded = terrain_layer_sample(patch_offset + chart_uv * width,
-			jet.x, slope, OUTPUT_IS_SRGB);
-		ALBEDO = OUTPUT_IS_SRGB ? surface_linear_to_srgb(shaded.color) : shaded.color;
-		ROUGHNESS = shaded.rough;
-		METALLIC = shaded.metal;
-		SPECULAR = shaded.specular;
-		vec3 tangent = normalize(vec3(n.y, -n.x, 0.0));
-		vec3 detail = mat3(tangent, cross(n, tangent), n) * shaded.tangent_normal;
-		NORMAL = normalize(chart_normal_matrix * (dot(detail, detail) > 0.00001 ? detail : n));
+		#ifdef TERRAIN_V9
+		float slope = 1.0 - normalize(local_normal).y;
+		#else
+		float slope = 1.0 - normalize(analytic_normal).y;
+		#endif
+		if (landscape_palette && layer_count == 0 && surface_flags0.z <= 0.5) {
+			// The palette replaces base color and specular. With no normal map or
+			// overlays, the base contributes only these two constant coefficients.
+			ROUGHNESS = mix(surface_params0.x, max(surface_params0.x, 0.94), surface_flags0.x);
+			METALLIC = surface_params0.y * (1.0 - surface_flags0.x);
+		} else {
+			vec3 n = normalize(local_normal);
+			SurfaceSample shaded = terrain_layer_sample(patch_offset + chart_uv * width,
+				jet.x, slope, OUTPUT_IS_SRGB);
+			ALBEDO = OUTPUT_IS_SRGB ? surface_linear_to_srgb(shaded.color) : shaded.color;
+			ROUGHNESS = shaded.rough;
+			METALLIC = shaded.metal;
+			SPECULAR = shaded.specular;
+			vec3 tangent = normalize(vec3(n.y, -n.x, 0.0));
+			vec3 detail = mat3(tangent, cross(n, tangent), n) * shaded.tangent_normal;
+			NORMAL = normalize(chart_normal_matrix * (dot(detail, detail) > 0.00001 ? detail : n));
+		}
 		if (landscape_palette) {
 			// v9 samples its repeatable RGBA8 grain as data, then mixes RGB palette stops.
 			float grain = texture(landscape_grain, (patch_offset + chart_uv * width) * 0.32).r;

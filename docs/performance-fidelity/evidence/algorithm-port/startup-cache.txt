@@ -1,0 +1,4 @@
+First signed game launch stalled before scene rendering while restoring the existing Vulkan cache.
+    +                                                           167 vkCreatePipelineCache  (in Bezier Terrain Example) + 69  [0x1056c73f5]
+    166 Thread_<multiple>   DispatchQueue_278: com.apple.MTLCompilerConnectionQueue  (serial)
+Backing up the cache allowed a fresh launch of the identical signed executable.

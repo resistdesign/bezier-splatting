@@ -1,0 +1,25 @@
+PR #93 continuation pre-change trace (11e7a9e renderer)
+Pinned Godot 4.7 Compatibility, ordinary example, Radeon Pro 5300M, 2720 x 1796.
+
+Run with captures:
+BENCH owner orbit repeat 0 begin 6155603
+BENCH process_frame 6155854 post_draw 6997817
+BENCH owner orbit repeat 1 begin 8861432
+BENCH process_frame 8861628 post_draw 8895917
+
+Independent repeat with --performance-no-captures and CPU sampling:
+BENCH owner orbit repeat 0 begin 8229986
+BENCH process_frame 8230194 post_draw 9219549
+Method: sample PID 12 2, started at process launch. This includes startup and early motion.
+Observed main-thread stack branches, abridged:
+  glCompileShaderIncludeARB_Exec (GLEngine)
+    gleShaderParse (GLEngine)
+    ShCompile (libGLProgrammability.dylib)
+  glLinkProgramARB_Exec (GLEngine)
+  glDrawElementsInstanced_GL3Exec (GLEngine)
+    gleDoDrawDispatchCoreGL3 (GLEngine)
+    gldUpdateDispatch (AMDRadeonX6000GLDriver)
+      glrAMD_Hwl_CompileFragmentShader (AMDRadeonX6000GLDriver)
+      glrAMD_Hwl_CompileVertexShader (AMDRadeonX6000GLDriver)
+
+The process sample identifies driver work across the sampled interval. It does not name an individual shader variant or measure GPU completion time.

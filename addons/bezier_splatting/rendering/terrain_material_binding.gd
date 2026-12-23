@@ -69,6 +69,9 @@ func apply(material: ShaderMaterial) -> void:
 func enabled() -> bool:
 	return not _uniforms.is_empty()
 
+func reference_grain() -> Texture2D:
+	return _uniforms.get("landscape_grain")
+
 
 func _from_portable(metadata: Dictionary, bindings: Dictionary[String, Texture2D]) -> BezierTerrainMaterial:
 	var materials: Dictionary = {}

@@ -9,19 +9,46 @@ uniform bool filtered_depletion = true;
 varying vec3 filtered_factor;
 varying float filtered_specular;
 
+#ifdef BEZIER_MESH_SHADOW_BRIDGE
+#include "res://addons/bezier_splatting/rendering/v9_light/visibility.gdshaderinc"
+uniform bool reference_shadow_enabled = false;
+uniform sampler2D reference_shadow_depth : filter_nearest, repeat_disable;
+uniform mat4 reference_shadow_projection;
+uniform float reference_shadow_bias;
+varying float static_terrain_visibility;
+
+float static_terrain_shadow(vec3 receiver_normal) {
+	if (!reference_shadow_enabled) {
+		return 1.0;
+	}
+	vec3 local = (projected_to_source * vec4(projected_position, 1.0)).xyz;
+	vec3 local_normal = normalize(mat3(projected_to_source) * receiver_normal);
+	vec3 sun = normalize(mat3(projected_to_source) * filtered_sun_direction);
+	// The native light callback already includes the native dynamic mesh atlas.
+	return v9_shadow_visibility(reference_shadow_depth, reference_shadow_depth,
+			reference_shadow_projection, local, local_normal, sun, reference_shadow_bias, false);
+}
+#endif
+
 vec3 receiver_filter() {
 	if (!projected_light_enabled) {
 		return vec3(1.0);
 	}
 	vec3 local = (projected_to_source * vec4(projected_position, 1.0)).xyz;
-	if (any(lessThan(local.xz, projected_extent.xy)) || any(greaterThan(local.xz, projected_extent.zw))) {
+	if (local.y > water_level + wave_height_bound || any(lessThan(local.xz, projected_extent.xy)) ||
+			any(greaterThan(local.xz, projected_extent.zw))) {
 		return vec3(1.0);
 	}
-	float submersion = water_jet(local.xz).x - local.y;
+	float submersion = water_height(local.xz) - local.y;
 	if (submersion <= 0.0) {
 		return vec3(1.0);
 	}
-	float wet = smoothstep(0.0, 0.05, submersion * filtered_world_scale);
+	#ifdef TERRAIN_V9
+		// The reference applies the receiver factor at the displaced interface.
+		float wet = 1.0;
+	#else
+		float wet = smoothstep(0.0, 0.05, submersion * filtered_world_scale);
+	#endif
 	float redistribution = 1.0;
 	if (filtered_concentration || filtered_depletion) {
 		vec2 uv = (local.xz - projected_region.xy) / projected_region.zw;
@@ -29,7 +56,15 @@ vec3 receiver_filter() {
 		vec2 start = projected_region.xy;
 		vec2 end = start + projected_region.zw;
 		bool full_body = all(lessThanEqual(start, projected_extent.xy)) && all(greaterThanEqual(end, projected_extent.zw));
-		float coverage = full_body ? 1.0 : smoothstep(0.01, 0.14, min(edge.x, edge.y));
+		#ifdef TERRAIN_V9
+			float coverage = full_body ? 1.0 : 1.0 - smoothstep(0.72, 0.98,
+				max(abs(uv.x - 0.5), abs(uv.y - 0.5)) * 2.0);
+			if (any(lessThan(edge, vec2(0.0)))) {
+				coverage = 0.0;
+			}
+		#else
+			float coverage = full_body ? 1.0 : smoothstep(0.01, 0.14, min(edge.x, edge.y));
+		#endif
 		if (coverage > 0.0) {
 			float flux = clamp(texture(projected_irradiance, uv).r * projected_decode, 0.0, 5.0);
 			float gain = filtered_concentration ? max(flux - 1.0, 0.0) * projected_strength : 0.0;
@@ -51,6 +86,9 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL &&
 			dot(normalize(mat3(INV_VIEW_MATRIX) * LIGHT), filtered_sun_direction) > 0.99999) {
 		multiplier = filtered_factor;
+		#ifdef BEZIER_MESH_SHADOW_BRIDGE
+			multiplier *= static_terrain_visibility;
+		#endif
 	}
 	vec3 illumination = LIGHT_COLOR * ATTENUATION * multiplier;
 	// Compatibility's native area-light branch lacks the directional flag.
