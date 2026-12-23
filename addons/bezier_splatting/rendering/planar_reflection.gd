@@ -104,6 +104,10 @@ func projection_from_world() -> Projection:
 
 func stats() -> Dictionary:
 	var result := _stats.duplicate()
+	# The compositor submits after refresh() snapshots the viewport state.
+	# Read live terrain counters so replay describes this completed mirror draw.
+	if result.has("terrain") and is_instance_valid(_terrain):
+		result["terrain"] = _terrain.rendering_counts()
 	var rid := get_viewport_rid()
 	result["viewport_cpu_ms"] = RenderingServer.viewport_get_measured_render_time_cpu(rid)
 	result["viewport_gpu_ms"] = RenderingServer.viewport_get_measured_render_time_gpu(rid)
