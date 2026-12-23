@@ -197,7 +197,7 @@ func _render_callback(_stage: int, data: RenderData) -> void:
 		_uniform(2, _charts, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER),
 		_sample(3, inputs.shadow, inputs.nearest),
 		_uniform(4, _view, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER),
-		_sample(5, inputs.projected, _sampler), _sample(6, grain, _grain_sampler),
+		_sample(5, inputs.projected, inputs.nearest if inputs.projected == inputs.shadow else _sampler), _sample(6, grain, _grain_sampler),
 		_sample(7, inputs.moving, inputs.nearest)])
 	if not bindings.is_valid():
 		_report({"status": "opaque uniforms unavailable"})

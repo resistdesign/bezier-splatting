@@ -1,0 +1,378 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"direct": {
+		"cpu_ms": {
+			"p50": 0.184000000357628,
+			"p95": 0.216999992728233
+		},
+		"delivered_fps": 59.9010434761773,
+		"draw_calls": 19,
+		"frame_ms": {
+			"p50": 16.662,
+			"p95": 17.858
+		},
+		"gpu_ms": {
+			"p50": 2.4760000705719,
+			"p95": 3.84200000762939
+		},
+		"gpu_samples": 40,
+		"primitives": 163864,
+		"video_bytes": 32808256.0,
+		"water": {
+			"batch_submissions": 1,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"clip_culled_patches": 0,
+			"cpu_update_usec": 93,
+			"culled_patches": 0,
+			"depth_submissions": 0,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"instance_allocation_bytes": 4096,
+			"instance_upload_bytes": 4096,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 1,
+			"optical_submissions": 1,
+			"patch_tests": 0,
+			"patches": 64,
+			"planning_usec": 611,
+			"reference_port_status": "disabled",
+			"reference_triangles": 0,
+			"reused_chunks": 0,
+			"sort_usec": 76,
+			"splats": 65536,
+			"status": "ready",
+			"submission_usec": 1447,
+			"submitted_patches": 64,
+			"total_raster_triangles": 131072,
+			"total_submissions": 1,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"direct_error": {
+		"changed": 0,
+		"max": 0.0,
+		"mean": 0.0
+	},
+	"direct_moving": {
+		"cpu_ms": {
+			"p50": 0.179000005125999,
+			"p95": 0.207000002264977
+		},
+		"delivered_fps": 59.8901016634476,
+		"draw_calls": 19,
+		"frame_ms": {
+			"p50": 16.664,
+			"p95": 17.829
+		},
+		"gpu_ms": {
+			"p50": 2.46600008010864,
+			"p95": 4.78999996185303
+		},
+		"gpu_samples": 40,
+		"primitives": 163864,
+		"video_bytes": 32808256.0,
+		"water": {
+			"batch_submissions": 1,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"clip_culled_patches": 0,
+			"cpu_update_usec": 103,
+			"culled_patches": 0,
+			"depth_submissions": 0,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"instance_allocation_bytes": 0,
+			"instance_upload_bytes": 0,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 1,
+			"optical_submissions": 1,
+			"patch_tests": 0,
+			"patches": 64,
+			"planning_usec": 393,
+			"reference_port_status": "disabled",
+			"reference_triangles": 0,
+			"reused_chunks": 0,
+			"sort_usec": 82,
+			"splats": 65536,
+			"status": "ready",
+			"submission_usec": 228,
+			"submitted_patches": 64,
+			"total_raster_triangles": 131072,
+			"total_submissions": 1,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"engine": "4.7-stable (official)",
+	"failures": [],
+	"foreground_halo_pixels": 0,
+	"gpu_grazing_error": {
+		"changed": 45,
+		"max": 0.00130718946456909,
+		"mean": 0.000000218837521970272
+	},
+	"gpu_image_error": {
+		"changed": 471,
+		"max": 0.0549019624789556,
+		"mean": 0.00000479983646304361
+	},
+	"gpu_resolve": {
+		"cpu_usec": 159,
+		"depth_draws": 1,
+		"gpu_ms": {},
+		"private_attachment_pixels": 806400,
+		"resolve_draws": 1,
+		"snapshot_draws": 1,
+		"status": "active",
+		"uniform_bytes": 640,
+		"upload_bytes": 0
+	},
+	"graphical": true,
+	"grazing_error": {
+		"changed": 0,
+		"max": 0.0,
+		"mean": 0.0
+	},
+	"independent_view": {
+		"changed": 0,
+		"max": 0.0,
+		"mean": 0.0
+	},
+	"moving_halo_pixels": 0,
+	"msaa": {
+		"backend": "forward_plus",
+		"effective_mode": 2,
+		"opaque_depth_available": true,
+		"reason": "",
+		"requested_mode": 2,
+		"status": "supported"
+	},
+	"opaque": {
+		"cpu_ms": {
+			"p50": 0.155000001192093,
+			"p95": 0.218999996781349
+		},
+		"delivered_fps": 59.919707591827,
+		"draw_calls": 18,
+		"frame_ms": {
+			"p50": 16.647,
+			"p95": 17.878
+		},
+		"gpu_ms": {
+			"p50": 1.15499997138977,
+			"p95": 1.69599997997284
+		},
+		"gpu_samples": 40,
+		"primitives": 32792,
+		"video_bytes": 32769568.0,
+		"water": {
+			"batch_submissions": 0,
+			"depth_submissions": 0,
+			"optical_submissions": 0,
+			"splats": 0,
+			"status": "hidden"
+		}
+	},
+	"opaque_moving": {
+		"cpu_ms": {
+			"p50": 0.187000006437302,
+			"p95": 0.229000002145767
+		},
+		"delivered_fps": 59.8935093403928,
+		"draw_calls": 18,
+		"frame_ms": {
+			"p50": 16.751,
+			"p95": 17.616
+		},
+		"gpu_ms": {
+			"p50": 1.125,
+			"p95": 2.8970000743866
+		},
+		"gpu_samples": 40,
+		"primitives": 32792,
+		"video_bytes": 32769568.0,
+		"water": {
+			"batch_submissions": 0,
+			"depth_submissions": 0,
+			"optical_submissions": 0,
+			"splats": 0,
+			"status": "hidden"
+		}
+	},
+	"overdraw": {
+		"flat_peak_red": 0.439215689897537,
+		"wave_pixels_above_flat_peak": 11547
+	},
+	"packaged": false,
+	"refraction_change": {
+		"changed": 29995,
+		"max": 0.329411764939626,
+		"mean": 0.0138446934915554
+	},
+	"renderer": "forward_plus",
+	"resolved": {
+		"cpu_ms": {
+			"p50": 0.185000002384186,
+			"p95": 0.223000004887581
+		},
+		"delivered_fps": 59.9254527367954,
+		"draw_calls": 20,
+		"frame_ms": {
+			"p50": 16.679,
+			"p95": 17.935
+		},
+		"gpu_ms": {
+			"p50": 2.46399998664856,
+			"p95": 3.86700010299683
+		},
+		"gpu_samples": 40,
+		"primitives": 294936,
+		"video_bytes": 32808512.0,
+		"water": {
+			"batch_submissions": 1,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"clip_culled_patches": 0,
+			"cpu_update_usec": 185,
+			"culled_patches": 0,
+			"depth_submissions": 1,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"instance_allocation_bytes": 4096,
+			"instance_upload_bytes": 4096,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 2,
+			"optical_submissions": 1,
+			"patch_tests": 0,
+			"patches": 64,
+			"planning_usec": 621,
+			"reference_port_status": "disabled",
+			"reference_triangles": 0,
+			"reused_chunks": 0,
+			"sort_usec": 75,
+			"splats": 65536,
+			"status": "ready",
+			"submission_usec": 1359,
+			"submitted_patches": 64,
+			"total_raster_triangles": 262144,
+			"total_submissions": 2,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"resolved_moving": {
+		"cpu_ms": {
+			"p50": 0.180000007152557,
+			"p95": 0.28099998831749
+		},
+		"delivered_fps": 60.1035584311769,
+		"draw_calls": 20,
+		"frame_ms": {
+			"p50": 16.66,
+			"p95": 17.844
+		},
+		"gpu_ms": {
+			"p50": 2.48699998855591,
+			"p95": 3.38199996948242
+		},
+		"gpu_samples": 40,
+		"primitives": 294936,
+		"video_bytes": 32808512.0,
+		"water": {
+			"batch_submissions": 1,
+			"budget_limited": 0,
+			"carrier_triangles": 131072,
+			"cells": 65536,
+			"changed_lod": 0,
+			"chunk_tests": 2,
+			"clip_culled_patches": 0,
+			"cpu_update_usec": 125,
+			"culled_patches": 0,
+			"depth_submissions": 1,
+			"dry_patches": 0,
+			"effective_min": 8,
+			"framebuffer": [
+				640.0,
+				420.0
+			],
+			"frustum_culled_patches": 0,
+			"instance_allocation_bytes": 0,
+			"instance_upload_bytes": 0,
+			"lod_max": 32,
+			"lod_min": 32,
+			"optical_mode": 2,
+			"optical_submissions": 1,
+			"patch_tests": 0,
+			"patches": 64,
+			"planning_usec": 369,
+			"reference_port_status": "disabled",
+			"reference_triangles": 0,
+			"reused_chunks": 0,
+			"sort_usec": 79,
+			"splats": 65536,
+			"status": "ready",
+			"submission_usec": 214,
+			"submitted_patches": 64,
+			"total_raster_triangles": 262144,
+			"total_submissions": 2,
+			"visible_chunks": 2,
+			"visible_patches": 64
+		}
+	},
+	"scale": {
+		"change_from_full_scale": {
+			"changed": 34938,
+			"max": 0.508496726552645,
+			"mean": 0.00853238905419109
+		},
+		"error": {
+			"changed": 0,
+			"max": 0.0,
+			"mean": 0.0
+		},
+		"framebuffer": [
+			332.799987792969,
+			249.599990844727
+		],
+		"requested": 0.65,
+		"viewport_scale": 0.649999976158142
+	},
+	"terrain_detail": {
+		"opaque_contrast": 0.392648607492447,
+		"water_contrast": 0.324926286935806
+	},
+	"tint_change": {
+		"changed": 97054,
+		"max": 0.04313725233078,
+		"mean": 0.00607175404335272
+	}
+}

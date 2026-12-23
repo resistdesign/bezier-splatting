@@ -54,6 +54,9 @@ var _deposit_pipeline: RID
 var _index_arrays: Dictionary[int, RID]
 var _shadow_key: Array = []
 var _shadow_updates := 0
+var _height_ready := false
+var _static_draws := 0
+var _dynamic_draws := 0
 var _ready := false
 var _geometry: Dictionary
 var _state_mutex := Mutex.new()
@@ -95,19 +98,19 @@ static func geometry(asset: BezierTerrainAsset, maximum: int) -> Dictionary:
 		"shadow_side":shadow_side, "step":asset.patch_size_in_source_units(), "cells":cells,
 		"controls":controls.to_byte_array(), "power":power.to_byte_array(), "charts":charts.to_byte_array(), "draws":draws}
 
-func prepare(source: Dictionary, resolution: int, ray_side: int) -> void:
-	RenderingServer.call_on_render_thread(_prepare.bind(source, resolution, ray_side))
+func prepare(source: Dictionary) -> void:
+	RenderingServer.call_on_render_thread(_prepare.bind(source))
 
 func schedule(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool,
-		appearance: PackedFloat32Array = PackedFloat32Array(), casters: Array = [],
-		project: bool = true, static_casts: bool = true) -> void:
-	RenderingServer.call_on_render_thread(_render.bind(sun, region, wave, shadows, appearance, casters, project, static_casts))
+		appearance: PackedFloat32Array, casters: Array,
+		project: bool, static_casts: bool, resolution: int, ray_side: int) -> void:
+	RenderingServer.call_on_render_thread(_render.bind(sun, region, wave, shadows, appearance, casters, project, static_casts, resolution, ray_side))
 
 ## Only compositor render callbacks may borrow these RIDs.
 func render_inputs() -> Dictionary:
 	if not _ready or _shadow_updates == 0:
 		return {}
-	return {"uniform": _common, "power": _power, "shadow": _shadow, "projected": _map,
+	return {"uniform": _common, "power": _power, "shadow": _shadow, "projected": _map if _map.is_valid() else _shadow,
 		"moving": _moving_shadow if _moving_active else _shadow,
 		"nearest": _nearest, "style": _surface_style, "updates": _shadow_updates}
 
@@ -129,8 +132,8 @@ func release() -> void:
 func _release() -> void:
 	if _device == null:
 		return
-	texture.texture_rd_rid = RID()
 	static_shadow_texture.texture_rd_rid = RID()
+	_release_projection_target()
 	for rid: RID in _moving_buffers.values():
 		_device.free_rid(rid)
 	_moving_buffers.clear()
@@ -140,53 +143,41 @@ func _release() -> void:
 	_owned.clear()
 	_ready = false
 
-func _prepare(source: Dictionary, resolution: int, ray_side: int) -> void:
+func _prepare(source: Dictionary) -> void:
 	_device = RenderingServer.get_rendering_device()
 	if _device == null or source.cells > 16_777_216:
 		_report({"status":"unsupported device or shadow cell limit"})
 		return
 	_geometry = source
-	_geometry["resolution"] = resolution
-	_geometry["rays"] = ray_side
+	_geometry["resolution"] = 32
+	_geometry["rays"] = 8
 	_common = _own(_device.uniform_buffer_create(PARAMETERS_BYTES))
 	_controls = _own(_device.storage_buffer_create(source.controls.size(), source.controls))
 	_power = _own(_device.storage_buffer_create(source.power.size(), source.power))
 	_chart_order = _own(_device.storage_buffer_create(source.charts.size(), source.charts))
-	_payload = _own(_device.storage_buffer_create(ray_side*ray_side*16))
 	var sampling := RDSamplerState.new()
 	sampling.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	sampling.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_nearest = _own(_device.sampler_create(sampling))
-	sampling.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	sampling.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	_linear = _own(_device.sampler_create(sampling))
-	_height = _make_texture(source.height_side, RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM,
-		RenderingDevice.TEXTURE_USAGE_STORAGE_BIT)
 	_shadow = _make_texture(source.shadow_side, RenderingDevice.DATA_FORMAT_D32_SFLOAT,
 		RenderingDevice.TEXTURE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)
-	_map = _make_texture(resolution, RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM,
-		RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT)
 	_shadow_framebuffer = _device.framebuffer_create([_shadow])
-	_map_framebuffer = _device.framebuffer_create([_map])
-	_height_shader = _shader("", "", State.code + Coefficients.code + HeightShader.code)
 	_shadow_shader = _shader(State.code + Coefficients.code + Power.code + Tangent.code + ShadowShader.code, "void main() {}")
 	_moving_shader = _shader(State.code + MeshDepth.code, "void main() {}")
-	_trajectory_shader = _shader("", "", State.code + WaveKernel.code + Trajectory.code)
-	_deposit_shader = _shader(State.code + Deposit.code, Kernel.code)
-	if not _height_shader.is_valid() or not _shadow_shader.is_valid() or not _moving_shader.is_valid() or not _trajectory_shader.is_valid() or not _deposit_shader.is_valid():
-		_report({"status":"v9 light shader compilation failed"})
+	if not _shadow_shader.is_valid() or not _moving_shader.is_valid():
+		_report({"status":"v9 shadow shader compilation failed"})
 		return
-	_height_pipeline = _own(_device.compute_pipeline_create(_height_shader))
-	_trajectory_pipeline = _own(_device.compute_pipeline_create(_trajectory_shader))
 	_shadow_pipeline = _pipeline(_shadow_shader, _shadow_framebuffer, true)
-	_deposit_pipeline = _pipeline(_deposit_shader, _map_framebuffer, false)
-	_ready = _height_pipeline.is_valid() and _trajectory_pipeline.is_valid() and _shadow_pipeline.is_valid() and _deposit_pipeline.is_valid()
+	_ready = _shadow_pipeline.is_valid()
 	if not _ready:
 		_report({"status":"v9 light pipeline creation failed"})
 
 func _render(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool,
-		appearance: PackedFloat32Array, casters: Array, project: bool, static_casts: bool) -> void:
+		appearance: PackedFloat32Array, casters: Array, project: bool, static_casts: bool, resolution: int, ray_side: int) -> void:
 	if not _ready:
+		return
+	if project and not _prepare_projection(resolution, ray_side):
+		_report({"status":"v9 projection pipeline creation failed"})
 		return
 	var started := Time.get_ticks_usec()
 	if not appearance.is_empty():
@@ -202,7 +193,8 @@ func _render(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool,
 	_moving_active = not casters.is_empty()
 	var encoded := _parameters(sun, region, wave, shadows)
 	_device.buffer_update(_common, 0, encoded.size(), encoded)
-	if _shadow_updates == 0:
+	if project and not _height_ready:
+		_height_ready = true
 		_dispatch(_height_pipeline, _uniform_set(_height_shader, [_uniform(0,_common),
 			_uniform(1,_controls,RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER),
 			_uniform(2,_height,RenderingDevice.UNIFORM_TYPE_IMAGE)]), ceili(_geometry.height_side / 8.0))
@@ -231,7 +223,8 @@ func _render(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool,
 			"shadow_updates":_shadow_updates, "shadow_cells":_geometry.cells,
 			"shadow_resource":_shadow.get_id(),
 			"moving_shadow_updates":_moving_updates, "moving_casters":casters.size(),
-			"height_resolution":_geometry.height_side})
+			"height_resolution":_geometry.height_side if _height_ready else 0,
+			"static_draws":_static_draws, "dynamic_draws":_dynamic_draws})
 		return
 	var count: int = _geometry.rays
 	var timings := _previous_timings()
@@ -255,7 +248,47 @@ func _render(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool,
 		"shadow_resource":_shadow.get_id(),
 		"moving_shadow_updates":_moving_updates, "moving_casters":casters.size(),
 		"height_resolution":_geometry.height_side, "cpu_submit_usec":Time.get_ticks_usec()-started,
-		"gpu_ms":timings})
+		"gpu_ms":timings, "static_draws":_static_draws, "dynamic_draws":_dynamic_draws})
+
+func _prepare_projection(resolution: int, rays: int) -> bool:
+	if _map.is_valid() and resolution == _geometry.resolution and rays == _geometry.rays:
+		return _deposit_pipeline.is_valid() and _height_pipeline.is_valid() and _trajectory_pipeline.is_valid()
+	if not _height_shader.is_valid():
+		_height_shader = _shader("", "", State.code + Coefficients.code + HeightShader.code)
+		_trajectory_shader = _shader("", "", State.code + WaveKernel.code + Trajectory.code)
+		_deposit_shader = _shader(State.code + Deposit.code, Kernel.code)
+		if not _height_shader.is_valid() or not _trajectory_shader.is_valid() or not _deposit_shader.is_valid():
+			return false
+		var sampler := RDSamplerState.new()
+		sampler.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+		sampler.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+		sampler.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+		sampler.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+		_linear = _own(_device.sampler_create(sampler))
+		_height = _make_texture(_geometry.height_side, RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM,
+			RenderingDevice.TEXTURE_USAGE_STORAGE_BIT)
+		_height_pipeline = _own(_device.compute_pipeline_create(_height_shader))
+		_trajectory_pipeline = _own(_device.compute_pipeline_create(_trajectory_shader))
+	_release_projection_target()
+	_geometry["resolution"] = resolution
+	_geometry["rays"] = rays
+	_payload = _device.storage_buffer_create(rays*rays*16)
+	_map = _make_texture(resolution, RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM,
+		RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT)
+	_owned.erase(_map)
+	_map_framebuffer = _device.framebuffer_create([_map])
+	_deposit_pipeline = _pipeline(_deposit_shader, _map_framebuffer, false)
+	_owned.erase(_deposit_pipeline)
+	return _deposit_pipeline.is_valid() and _height_pipeline.is_valid() and _trajectory_pipeline.is_valid()
+
+func _release_projection_target() -> void:
+	texture.texture_rd_rid = RID()
+	for rid: RID in [_deposit_pipeline, _map, _payload]:
+		if rid.is_valid():
+			_device.free_rid(rid)
+	_map = RID()
+	_payload = RID()
+	_deposit_pipeline = RID()
 
 func _draw_moving(casters: Array) -> void:
 	var retained: Dictionary[int, bool] = {}
@@ -282,6 +315,7 @@ func _draw_moving(casters: Array) -> void:
 			values.append_array([column.x, column.y, column.z, column.w])
 		_device.draw_list_set_push_constant(list, values.to_byte_array(), 64)
 		_device.draw_list_draw(list, false, 1, caster.vertices)
+		_dynamic_draws += 1
 	_device.draw_list_end()
 
 func _stamp(label: String) -> void:
@@ -319,6 +353,7 @@ func _draw_shadow() -> void:
 		_device.draw_list_bind_index_array(list, _index_arrays[draw.x])
 		_device.draw_list_set_push_constant(list, PackedInt32Array([draw.y,draw.x,0,0]).to_byte_array(), 16)
 		_device.draw_list_draw(list, true, draw.z)
+		_static_draws += 1
 	_device.draw_list_end()
 
 func _parameters(sun: Vector3, region: Rect2, wave: Vector3, shadows: bool) -> PackedByteArray:

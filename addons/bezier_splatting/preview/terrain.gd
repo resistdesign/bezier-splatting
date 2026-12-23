@@ -10,6 +10,7 @@ const Codec = preload("res://addons/bezier_splatting/contract/asset_contract.gd"
 @onready var world: WorldEnvironment = $WorldEnvironment
 var water: BezierWater3D
 var projector: BezierProjectedLight3D
+var shadow_provider: BezierCachedShadow3D
 var builtin: String = "basin"
 var view_pivot := Vector3(0,0.1,0)
 var _inspection: bool
@@ -37,7 +38,13 @@ func _ready() -> void:
 	water.reflection_meshes.assign([$Prop])
 	water.reflection_lights.assign([sun])
 	add_child(water)
+	shadow_provider = BezierCachedShadow3D.new()
+	shadow_provider.name = "CachedShadow"
+	shadow_provider.terrain = terrain
+	shadow_provider.sun = sun
+	add_child(shadow_provider)
 	projector = BezierProjectedLight3D.new()
+	projector.shadow_provider = shadow_provider
 	projector.name = "ProjectedLight"
 	projector.water = water
 	projector.sun = sun

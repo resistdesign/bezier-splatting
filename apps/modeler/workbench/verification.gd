@@ -22,6 +22,7 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 	var window := host.get_window()
 	_check(preview.get_parent().name=="ViewportSlot" and view.size.x>100 and view.size.y>100,"retained native viewport mounted")
 	_check(scene.terrain.is_configured() and scene.terrain.asset.patch_count()==36,"built-in landscape imports")
+	await _check_compatible_assignment(scene, view)
 	var snapshot := scene.terrain.asset
 	var revision := scene.terrain.terrain_revision
 	var baseline := nav.camera.transform
@@ -242,6 +243,45 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 		file.store_string(JSON.stringify(report,"\t"))
 	print("PASS Gogo/GGX workbench, native terrain and preview toggle" if failures.is_empty() else "FAIL workbench")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _check_compatible_assignment(scene: Terrain, view: SubViewport) -> void:
+	var mesh := scene.get_node("Prop") as MeshInstance3D
+	var original := mesh.material_override
+	var assignment := BezierMeshMaterialAssignment.new()
+	assignment.surface = BezierSurfaceMaterial.new()
+	assignment.surface.texture_mapping = 1
+	assignment.receives_wet_light = false
+	var path := "user://workbench-compatible-material.tres"
+	if not output.is_empty():
+		path = output.path_join("compatible-material.tres")
+	var saved := ResourceSaver.save(assignment, path)
+	var reopened := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as BezierMeshMaterialAssignment if saved == OK else null
+	var receiver := reopened.assign(mesh) if reopened != null else null
+	_check(receiver != null and mesh.material_override == receiver and receiver.authored_surface == reopened.surface
+		and not receiver.receives_wet_light and scene.projector.shadow_provider == scene.shadow_provider,
+		"workbench native preview rebinds shared compatible assignment")
+	if graphical and receiver != null:
+		var pose := mesh.position
+		var was_visible := mesh.visible
+		mesh.global_position = scene.camera.global_position - scene.camera.global_basis.z * 5.0
+		mesh.show()
+		await _frames()
+		var pixel := Vector2i(scene.camera.unproject_position(mesh.global_position))
+		var before := view.get_texture().get_image().get_pixelv(pixel)
+		reopened.surface.albedo = Color(0.80, 0.14, 0.70)
+		receiver.refresh_surface()
+		await _frames()
+		var after := view.get_texture().get_image().get_pixelv(pixel)
+		var delta := Vector3(after.r - before.r, after.g - before.g, after.b - before.b).length()
+		report.compatible_material_pixel_delta = delta
+		_check(delta > 0.08, "the workbench viewport renders the rebound compatible material")
+		_capture(view, "compatible-material-preview")
+		mesh.position = pose
+		mesh.visible = was_visible
+		mesh.material_override = original
+		await _frames()
+	else:
+		mesh.material_override = original
 
 func _generator(host: Control, scene: Terrain, view: SubViewport, window: Window) -> void:
 	var doc := host.get("document") as Document

@@ -15,15 +15,17 @@ uniform bool reference_shadow_enabled = false;
 uniform sampler2D reference_shadow_depth : filter_nearest, repeat_disable;
 uniform mat4 reference_shadow_projection;
 uniform float reference_shadow_bias;
+uniform mat4 reference_shadow_to_source;
+uniform vec3 reference_shadow_sun_direction = vec3(0.0, 1.0, 0.0);
 varying float static_terrain_visibility;
 
 float static_terrain_shadow(vec3 receiver_normal) {
 	if (!reference_shadow_enabled) {
 		return 1.0;
 	}
-	vec3 local = (projected_to_source * vec4(projected_position, 1.0)).xyz;
-	vec3 local_normal = normalize(mat3(projected_to_source) * receiver_normal);
-	vec3 sun = normalize(mat3(projected_to_source) * filtered_sun_direction);
+	vec3 local = (reference_shadow_to_source * vec4(projected_position, 1.0)).xyz;
+	vec3 local_normal = normalize(mat3(reference_shadow_to_source) * receiver_normal);
+	vec3 sun = normalize(mat3(reference_shadow_to_source) * reference_shadow_sun_direction);
 	// The native light callback already includes the native dynamic mesh atlas.
 	return v9_shadow_visibility(reference_shadow_depth, reference_shadow_depth,
 			reference_shadow_projection, local, local_normal, sun, reference_shadow_bias, false);
@@ -86,10 +88,12 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL &&
 			dot(normalize(mat3(INV_VIEW_MATRIX) * LIGHT), filtered_sun_direction) > 0.99999) {
 		multiplier = filtered_factor;
-		#ifdef BEZIER_MESH_SHADOW_BRIDGE
-			multiplier *= static_terrain_visibility;
-		#endif
 	}
+	#ifdef BEZIER_MESH_SHADOW_BRIDGE
+	if (LIGHT_IS_DIRECTIONAL && dot(normalize(mat3(INV_VIEW_MATRIX) * LIGHT), reference_shadow_sun_direction) > 0.99999) {
+		multiplier *= static_terrain_visibility;
+	}
+	#endif
 	vec3 illumination = LIGHT_COLOR * ATTENUATION * multiplier;
 	// Compatibility's native area-light branch lacks the directional flag.
 	// Leaving its area-light callback unused preserves the engine's LTC path.
