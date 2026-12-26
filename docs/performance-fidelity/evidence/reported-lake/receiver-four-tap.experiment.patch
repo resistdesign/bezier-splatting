@@ -1,0 +1,8 @@
+--- a/addons/bezier_splatting/rendering/ordered_terrain/shading.gdshaderinc
++++ b/addons/bezier_splatting/rendering/ordered_terrain/shading.gdshaderinc
+@@ -44 +44,4 @@
+-			float flux = clamp(texture(projected_light, uv).r / 0.20, 0.0, 5.0);
++			vec2 tap = vec2(0.5 / params.wave.w);
++			float flux = clamp((texture(projected_light, uv + tap).r + texture(projected_light, uv - tap).r
++				+ texture(projected_light, uv + vec2(tap.x, -tap.y)).r
++				+ texture(projected_light, uv + vec2(-tap.x, tap.y)).r) / 0.80, 0.0, 5.0);

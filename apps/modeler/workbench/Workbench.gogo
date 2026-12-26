@@ -223,7 +223,9 @@ func _ready() -> void:
     document_changed()
     scene.add_child(guides)
     guides.hide()
-    persistent = DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--workbench-test") and not OS.get_cmdline_user_args().has("--workbench-proof")
+    var args := OS.get_cmdline_user_args()
+    var proof_run := args.has("--workbench-test") or args.has("--workbench-proof") or args.has("--reported-lake-proof")
+    persistent = DisplayServer.get_name() != "headless" and not proof_run
     if persistent:
         preferences.load("user://workbench-preferences.cfg")
     recent_path = String(preferences.get_value("document","last_path",""))
@@ -275,10 +277,9 @@ func _ready() -> void:
         get_window().close_requested.connect(close_document)
     refresh_bounds()
     select_terrain()
-    if OS.get_cmdline_user_args().has("--inspect-light"):
+    if args.has("--inspect-light"):
         mode = "Sunlight"
     mount_viewport.call_deferred()
-    var args := OS.get_cmdline_user_args()
     var index := args.find("--open")
     if index >= 0 and index+1 < args.size():
         open_file(args[index+1])
@@ -288,6 +289,11 @@ func _ready() -> void:
         var proof := Proof.new()
         add_child(proof)
         proof.run.call_deferred(self,args[proof_index+1])
+    var lake_index := args.find("--reported-lake-proof")
+    if lake_index >= 0 and lake_index+1 < args.size():
+        var lake_proof := (load("res://performance/benchmark.gd") as Script).new() as Node
+        add_child(lake_proof)
+        lake_proof.call_deferred("run_workbench_lake",self,args[lake_index+1])
     var performance_index := args.find("--performance-proof")
     if performance_index>=0 and performance_index+1<args.size():
         var benchmark := (load("res://performance/benchmark.gd") as Script).new() as Node
