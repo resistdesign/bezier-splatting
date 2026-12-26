@@ -1,5 +1,7 @@
 # World Explorer execution and performance reference
 
+The [reported lake investigation](reported-lake.md) records #100’s matched irradiance captures, interactive pacing tails and owner disposition items.
+
 The [exact main and reflected planning report](exact-planning.md) covers #96's compact CPU planner, exact plane reduction and signed full-quality pacing after the [#94 ordered execution report](ordered-execution.md).
 
 The [compatible materials report](compatible-materials.md) covers the water-independent shadow provider and stock-engine receiver contract. Use official pinned Godot and supported public APIs only. The modeler authors shared Bézier Splatting materials for terrain, XYZ surfaces and supported ordinary meshes. These materials opt independently into compatible light and effect services. Ordinary unmodified Godot materials retain native behavior. Cached shadow lighting is independent of water.
