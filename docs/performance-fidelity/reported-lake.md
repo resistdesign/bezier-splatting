@@ -51,3 +51,30 @@ The first cold-start indirect orbit's 10-second windows averaged 16.99, 17.21, 1
 | Indirect repeat, 60% at launch | 35.21 / 42.78 / 49.10 / 51.18 / 51.33 | 1727 / 1089 / 8 / 0 | 28.77 |
 
 The three runs document the intermittent stalls and the effect of starting an already warm machine. The submission paths need comparable CPU limits for a causal comparison. The investigation preserves the production rendering path and makes no claim of a pacing fix. [Direct trace](evidence/reported-lake/interactive-direct.json.gz) · [Third-run trace](evidence/reported-lake/interactive-indirect-repeat.json.gz).
+
+### Existing full-quality checkpoints
+
+Fresh signed runs at 2720 × 1796 used the established seed-312 owner and 384-unit large-world settings. On this desktop the maximized modeler allocates 2962 × 1796, so the optional proof flag sized the window to the required framebuffer for comparison. Each row uses three 90-frame orbit repeats on the Radeon Pro 5300M and Vulkan. The longer reported-lake traces above answer a different question from these short checkpoint rechecks.
+
+| Signed host and workload | p50 / p95 / p99 (ms) | Over 16.67 ms | Completions/s |
+| --- | ---: | ---: | ---: |
+| Game, seed 312 | 16.65 / 17.12 / 17.33 | 127/270 | 60.00 |
+| Modeler, seed 312 | 16.66 / 17.01 / 17.23 | 135/270 | 60.00 |
+| Game, 384-unit large world | 16.66 / 17.05 / 17.25 | 125/270 | 60.00 |
+| Modeler, 384-unit large world | 16.66 / 16.87 / 17.21 | 126/270 | 60.02 |
+
+[Checkpoint reports and per-pass counters](evidence/reported-lake/checkpoint-summary.json.gz) · [Thermal snapshots](evidence/reported-lake/thermal-snapshots.txt).
+
+The fixed-pose game and modeler captures were pixel-identical for both signed checkpoints. [Signed capture comparison](evidence/reported-lake/signed-pixel-delta.txt).
+
+### What the two lattices follow
+
+The dry ground-only pattern survived a static-shadow toggle and a change from 573,600 adaptive terrain cells to 6,034,432 fixed-density cells. Adaptive versus fixed produced normalized channel MAE 0.000333. Replacing the landscape grain with a constant texture removed that dry pattern while the same 573,600 ordered cells rendered. The first grain control had reused the cached packet, so the final harness explicitly republishes it and restores the fixed camera before capture. The approximate conventional-triangle control uses eight subdivisions per chart to stay within the native cell cap and a different spatial lighting route. It is a qualitative control. [Native ground controls](evidence/reported-lake/native-ground-controls.jpg).
+
+The localized modulation is also present in the 384² irradiance map, where terrain grain, terrain LOD and reflected water are absent. Earlier phase and shifted window map captures show that part of the structure changes with ray landing positions. The unfiltered terrain pattern and the deposited-light pattern can therefore overlap inside the lake.
+
+### Receiver sampling experiment and disposition
+
+An isolated copy of the addon replaced the single linear receiver lookup with four symmetric lookups displaced by half the ray pitch in UV coordinates. The raw irradiance target remained pixel-identical. Relative to the same no-redistribution control, the 520 × 360 crop at (1110, 1050) reduced the mean absolute green modulation from 3.000 to 2.752 levels out of 255. The RMS of the modulation's horizontal and vertical first differences changed from 2.916 to 2.907 levels. A quarter-pitch variant measured 2.879 and 2.911 levels respectively. Neither materially reduced the fine pattern, so the experiment does not support adopting the extra taps. The metric uses the unscaled full-resolution PNGs and excludes the last row and column for forward differences. [Four-tap crop](evidence/reported-lake/receiver-experiment.jpg) · [Measurements](evidence/reported-lake/receiver-experiment.json) · [Experiment patch](evidence/reported-lake/receiver-four-tap.experiment.patch).
+
+The requested owner disposition is to accept the pattern as reproduced source behavior and retain the reference algorithm for #92. Any later sampling change needs a separate approval with a demonstrated image-quality benefit and measured cost. The experiments are evidence only.

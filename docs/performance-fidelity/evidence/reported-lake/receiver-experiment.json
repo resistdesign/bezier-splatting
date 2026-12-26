@@ -1,0 +1,23 @@
+{
+  "metric": "green-channel modulation versus no redistribution, full-resolution PNGs",
+  "nativeFourTap": [
+    {
+      "kind": "reference",
+      "crop": "520x360+1110+1050",
+      "greenDifferenceMAE": 2.9999570633476633,
+      "differenceGradientRMS": 2.9163594425722605
+    },
+    {
+      "kind": "experiment",
+      "crop": "520x360+1110+1050",
+      "greenDifferenceMAE": 2.752099870653335,
+      "differenceGradientRMS": 2.9070144263461386
+    }
+  ],
+  "quarterPitch": {
+    "kind": "half-step experiment",
+    "crop": "520x360+1110+1050",
+    "greenDifferenceMAE": 2.879004513715577,
+    "differenceGradientRMS": 2.9108520976167065
+  }
+}
