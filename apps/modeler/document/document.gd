@@ -371,7 +371,11 @@ func terrain_history_step(redoing: bool, placement_id: String) -> Dictionary[Str
 	var step := _terrain_steps[index]
 	if step.is_empty() or step.object != _placed_object(placement_id).get("id"):
 		return {}
-	return step.redo.duplicate() if redoing else step.undo.duplicate()
+	var source: Dictionary[String, PackedFloat64Array] = step.redo if redoing else step.undo
+	var result: Dictionary[String, PackedFloat64Array] = {}
+	for id in source:
+		result[id] = source[id].duplicate()
+	return result
 
 func _publish(canonical: Dictionary, size_bytes: int, terrain_step: Dictionary) -> void:
 	_states.resize(_cursor+1)

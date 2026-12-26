@@ -127,8 +127,11 @@ func _terrain_transactions(codec: Codec, original: Dictionary) -> void:
 	var committed := local.snapshot()
 	var stamp := local.state_token()
 	var copy := local.terrain_history_step(false, placement)
+	var copy_id: String = copy.keys()[0]
+	var copy_heights := copy[copy_id]
+	copy_heights[0] = 123.0
 	copy.clear()
-	_check(not local.terrain_history_step(false, placement).is_empty(), "history transition is isolated")
+	_check(local.terrain_history_step(false, placement)[copy_id][0] != 123.0, "history transition is isolated")
 	_check(local.commit_terrain(placement, local.revision(), changes) == OK and local.state_token() == stamp,
 		"coefficient no-op has no revision or publication")
 	var id := asset.patch_id(0)
@@ -215,6 +218,15 @@ func _c1_transactions(codec: Codec, original: Dictionary) -> void:
 	var asset := BezierTerrainImport.from_data(data).asset
 	var requests: Dictionary[int, float] = {15: 0.1, 10: -0.012345678912345678, 0: 0.05}
 	var changes := BezierHeightfieldEdits.solve(asset, "c1", requests).changes
+	var before_grid := asset.create_evaluator()
+	var edited_asset := asset.with_patch_edits(changes)
+	var after_grid := edited_asset.create_evaluator()
+	_check(before_grid.patch_at(0) != after_grid.patch_at(0)
+		and before_grid.patch_at(35) == after_grid.patch_at(35)
+		and before_grid.patch_at(0).height(0.0, 0.0) == 0.0
+		and after_grid.patch_at(0).height(0.0, 0.0) == 0.05
+		and after_grid.bounds() == edited_asset.bounds_in_source_units(),
+		"edited evaluator retains untouched analytic patches and advances the hull")
 	var expected := document.snapshot()
 	expected.scene.revision = 1
 	for row: Dictionary in expected.scene.objects[0].geometry.patches:

@@ -1,0 +1,2 @@
+owner 0 (0)
+large-world 0 (0)

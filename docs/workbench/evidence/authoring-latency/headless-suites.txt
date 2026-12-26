@@ -1,0 +1,12 @@
+lod 0
+physics 0
+runtime 0
+landscape 0
+terrain 0
+water 0
+water:optics 0
+water:reflection 0
+water:light 0
+water:receivers 0
+water:quality 0
+addon 0

@@ -317,6 +317,10 @@
 			"passed": true
 		},
 		{
+			"name": "edited evaluator retains untouched analytic patches and advances the hull",
+			"passed": true
+		},
+		{
 			"name": "C1 overlap matches the full codec at binary64 precision",
 			"passed": true
 		},
