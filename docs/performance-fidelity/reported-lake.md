@@ -84,3 +84,14 @@ For the production gates, the rendered fixture recheck used the same ordered nat
 The fresh original-basin and seeded-lake visual suite passed 16 of 16 browser/native comparisons under the existing thresholds. The additional reported-lake browser control at 2720 × 1796 recorded orbit callback p50/p95/p99 of 16.70/18.50/18.70 ms and a 9.47 ms median scoped GPU timer across 270 frames. Browser animation callbacks describe a different timing boundary from native render completions, and this shorter browser run cannot qualify a 60-second thermal tail. [Visual comparisons](evidence/reported-lake/visual-comparison.json) · [Browser control timings](evidence/reported-lake/browser-lake-timing.json.gz) · [Local test results](evidence/reported-lake/local-checks.txt).
 
 The signed standalone game rendered the reported lake at the natural workbench trace's 2962 × 1796 and recorded p50/p95/p99 of 16.77/18.01/19.94 ms and 59.19 completions/s across three 90-frame orbit repeats, with 172 budget misses. It started at 100% and finished at 93%. This control uses the benchmark camera model and frozen per-frame phases. The interactive workbench traces use the native orbit controller, animated waves and longer thermal exposure. [Signed game control](evidence/reported-lake/signed-game-reported-lake.json.gz).
+
+### Cooled submission-path pair
+
+Both launches started at a reported CPU speed limit of 100% and both interactive reports and captures measured 2962 × 1796 after opening the generator. This is the workbench's negotiated preview size for the interaction run. The fixed-size signed checkpoints above ran at 2720 × 1796.
+
+| 60-second overview | p50 / p95 / p99 / p99.9 / max (ms) | Over 16.67 / 33 / 50 / 100 ms | Completions/s |
+| --- | ---: | ---: | ---: |
+| Indexed indirect | 26.02 / 42.35 / 46.30 / 50.11 / 50.89 | 2098 / 650 / 3 / 0 | 36.22 |
+| Ordered direct | 31.95 / 48.92 / 50.88 / 53.76 / 54.71 | 1813 / 845 / 39 / 0 | 30.21 |
+
+Five-second thermal samples aligned to each orbit's wall-clock start show the CPU limit falling to 55% after about 22 seconds in indirect and 27 seconds in direct. Both reached below 40% during the orbit. For >33 ms intervals, median main/mirror planning was 14.59/13.76 ms on indirect and 11.72/11.13 ms on direct. Median reported viewport CPU was 0.54 ms on indirect and 5.99 ms on direct. These clocks diverged during the walks, so the timing delta cannot be assigned entirely to the submission method. The static shadow stayed at one refresh on each path. The cooled pair again showed a CPU-heavy hot orbit, with no evidence of a duplicate shadow rebuild or repeating allocation. [Indirect trace](evidence/reported-lake/cooled-indirect.json.gz) · [Direct trace](evidence/reported-lake/cooled-direct.json.gz) · [Indirect clock samples](evidence/reported-lake/cooled-indirect-thermal.txt) · [Direct clock samples](evidence/reported-lake/cooled-direct-thermal.txt).
