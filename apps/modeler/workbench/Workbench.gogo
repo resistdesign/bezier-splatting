@@ -15,6 +15,8 @@ const Landscape = preload("res://addons/bezier_splatting/generation/landscape_jo
 
 @bindable var document_title: String = "Original basin"
 @bindable var document_dirty: bool = false
+@bindable var document_pending: bool = false
+@bindable var document_activity: String = ""
 @bindable var undo_available: bool = false
 @bindable var redo_available: bool = false
 @bindable var has_caustics: bool = false
@@ -86,6 +88,8 @@ var interface_zoom: float = 1.0
 var dpi_scale: float = 1.0
 var persistent: bool
 var dragging: int = 0
+var pending_commit_action: String
+var close_after_commit: bool
 
 func build_view() -> Element:
     return <Control name="Chrome" anchor_right={1.0} anchor_bottom={1.0} mouse_filter={Control.MOUSE_FILTER_IGNORE} theme={self.chrome_theme}>
@@ -96,18 +100,18 @@ func build_view() -> Element:
               <Label text="BÉZIER  /  MODELER" theme_type_variation="Heading" />
               <Label text={self.document_title} theme_type_variation="Accent" size_flags_horizontal={Control.SIZE_EXPAND_FILL} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} />
               <Label text={"Modified" if self.document_dirty else "Unmodified"} />
-              <Button name="OpenFile" text="Open…" disabled={self.importing or self.generator_open} pressed={choose_file} tooltip_text="Open terrain JSON (Ctrl/Cmd+O)" />
+              <Button name="OpenFile" text="Open…" disabled={self.document_pending or self.importing or self.generator_open} pressed={choose_file} tooltip_text="Open terrain JSON (Ctrl/Cmd+O)" />
               <Button name="Sample" text="Sample" disabled={self.importing or self.generator_open} pressed={open_sample} />
               <Button name="Preferences" text="Settings" button_pressed={self.preferences_open} toggle_mode={true} pressed={toggle_preferences} />
             </HBoxContainer>
             <HFlowContainer>
-              <Button name="SaveDocument" text="Save" disabled={self.importing or self.generator_open} pressed={save_document} />
-              <Button name="SaveAs" text="Save As…" disabled={self.importing or self.generator_open} pressed={choose_save.bind("save")} />
-              <Button name="ExportRuntime" text="Export runtime…" disabled={self.importing or self.generator_open} pressed={choose_save.bind("export")} />
-              <Button name="Undo" text="Undo" disabled={not self.undo_available or self.generator_open} pressed={undo_document} />
-              <Button name="Redo" text="Redo" disabled={not self.redo_available or self.generator_open} pressed={redo_document} />
-              <Button name="Recover" text="Recover…" disabled={self.generator_open} pressed={choose_recovery} />
-              <Button name="Generator" text={"Close generator" if self.generator_open else "Generator"} disabled={self.importing} pressed={toggle_generator} />
+              <Button name="SaveDocument" text="Save" disabled={self.document_pending or self.importing or self.generator_open} pressed={save_document} />
+              <Button name="SaveAs" text="Save As…" disabled={self.document_pending or self.importing or self.generator_open} pressed={choose_save.bind("save")} />
+              <Button name="ExportRuntime" text="Export runtime…" disabled={self.document_pending or self.importing or self.generator_open} pressed={choose_save.bind("export")} />
+              <Button name="Undo" text="Undo" disabled={self.document_pending or not self.undo_available or self.generator_open} pressed={undo_document} />
+              <Button name="Redo" text="Redo" disabled={self.document_pending or not self.redo_available or self.generator_open} pressed={redo_document} />
+              <Button name="Recover" text="Recover…" disabled={self.document_pending or self.generator_open} pressed={choose_recovery} />
+              <Button name="Generator" text={"Close generator" if self.generator_open else "Generator"} disabled={self.document_pending or self.importing} pressed={toggle_generator} />
               <Button name="Lit" text="Lit" toggle_mode={true} button_pressed={self.mode == "Lit"} pressed={set_mode.bind("Lit")} />
               <Button name="Seams" text="Patch edges" toggle_mode={true} button_pressed={self.mode == "Patch edges"} pressed={set_mode.bind("Patch edges")} />
               <Button name="Light" text="Sunlight" toggle_mode={true} button_pressed={self.mode == "Sunlight"} pressed={set_mode.bind("Sunlight")} />
@@ -127,17 +131,17 @@ func build_view() -> Element:
             <VBoxContainer>
               <Label text="DOCUMENT" theme_type_variation="Muted" />
               <Label text={self.source_label} autowrap_mode={TextServer.AUTOWRAP_WORD_SMART} custom_minimum_size={Vector2(145,0)} />
-              <Button name="BuiltIn" text="Original basin" disabled={self.importing or self.generator_open} pressed={open_builtin.bind("basin")} />
-              <Button name="ReferenceLake" text="Seeded lake" disabled={self.importing or self.generator_open} pressed={open_builtin.bind("lake")} />
-              <Button name="Hills" text="Hills" disabled={self.importing or self.generator_open} pressed={open_builtin.bind("hills")} />
+              <Button name="BuiltIn" text="Original basin" disabled={self.document_pending or self.importing or self.generator_open} pressed={open_builtin.bind("basin")} />
+              <Button name="ReferenceLake" text="Seeded lake" disabled={self.document_pending or self.importing or self.generator_open} pressed={open_builtin.bind("lake")} />
+              <Button name="Hills" text="Hills" disabled={self.document_pending or self.importing or self.generator_open} pressed={open_builtin.bind("hills")} />
               <HSeparator />
               <Label text="SCENE" theme_type_variation="Muted" />
               <Button name="SelectTerrain" text="Terrain" pressed={select_terrain} />
-              <Button name="ControlNet" text="Edit control net" toggle_mode={true} button_pressed={self.control_mode} disabled={self.importing or not self.preview_visible} pressed={toggle_controls} />
+              <Button name="ControlNet" text="Edit control net" toggle_mode={true} button_pressed={self.control_mode} disabled={self.document_pending or self.importing or not self.preview_visible} pressed={toggle_controls} />
               <Button name="SelectWater" text="Water" pressed={select_water} />
               <Button name="SelectSun" text="Directional light" pressed={select_sun} />
               <Control size_flags_vertical={Control.SIZE_EXPAND_FILL} />
-              <Button name="Reopen" text="Reopen last file" visible={not self.recent_path.is_empty()} disabled={self.importing or self.generator_open} tooltip_text={self.recent_path} pressed={reopen_last} />
+              <Button name="Reopen" text="Reopen last file" visible={not self.recent_path.is_empty()} disabled={self.document_pending or self.importing or self.generator_open} tooltip_text={self.recent_path} pressed={reopen_last} />
             </VBoxContainer>
           </PanelContainer>
           <Control name="ViewportSlot" size_flags_horizontal={Control.SIZE_EXPAND_FILL} size_flags_vertical={Control.SIZE_EXPAND_FILL} mouse_filter={Control.MOUSE_FILTER_IGNORE} custom_minimum_size={Vector2(200,160)} />
@@ -171,7 +175,7 @@ func build_view() -> Element:
               <Label name="GenStatus" text={self.generator_message} autowrap_mode={TextServer.AUTOWRAP_WORD_SMART} size_flags_horizontal={Control.SIZE_EXPAND_FILL} />
               <ProgressBar max_value={100.0} value={self.generator_progress} visible={self.generator_busy} />
               <Button name="GenPreview" text="Regenerate preview" disabled={self.generator_busy or self.generator_ready} pressed={start_generation} />
-              <Button name="GenCommit" text="Replace authored terrain…" disabled={not self.generator_ready or self.generator_busy} pressed={confirm_generation} />
+              <Button name="GenCommit" text="Replace authored terrain…" disabled={self.document_pending or not self.generator_ready or self.generator_busy} pressed={confirm_generation} />
               <Button name="GenCancel" text="Cancel preview" disabled={not self.generator_busy and not self.generator_ready} pressed={cancel_generation} />
             </VBoxContainer>
           </PanelContainer>
@@ -182,14 +186,14 @@ func build_view() -> Element:
               <RichTextLabel name="Properties" text={self.inspector} selection_enabled={true} size_flags_vertical={Control.SIZE_EXPAND_FILL} custom_minimum_size={Vector2(218,80)} />
               <VBoxContainer visible={self.control_mode}>
                 <Label text="AUTHORED HEIGHT" theme_type_variation="Muted" />
-                <LineEdit name="ControlValue" placeholder_text="Height or delta in source units" editable={self.controls_selected and self.preview_visible} text_submitted={submit_control_height} />
+                <LineEdit name="ControlValue" placeholder_text="Height or delta in source units" editable={self.controls_selected and self.preview_visible and not self.document_pending} text_submitted={submit_control_height} />
                 <HBoxContainer>
-                  <Button name="SetHeight" text="Set height" disabled={not self.controls_selected or not self.preview_visible} pressed={edit_control_number.bind(true)} />
-                  <Button name="AddHeight" text="Add delta" disabled={not self.controls_selected or not self.preview_visible} pressed={edit_control_number.bind(false)} />
+                  <Button name="SetHeight" text="Set height" disabled={self.document_pending or not self.controls_selected or not self.preview_visible} pressed={edit_control_number.bind(true)} />
+                  <Button name="AddHeight" text="Add delta" disabled={self.document_pending or not self.controls_selected or not self.preview_visible} pressed={edit_control_number.bind(false)} />
                   <Button text="Clear" disabled={not self.controls_selected} pressed={clear_controls} />
                 </HBoxContainer>
               </VBoxContainer>
-              <Button name="ToggleCaustics" text={"Disable authored caustics" if self.authored_caustics else "Enable authored caustics"} disabled={not self.has_caustics or self.generator_open} pressed={toggle_caustics} />
+              <Button name="ToggleCaustics" text={"Disable authored caustics" if self.authored_caustics else "Enable authored caustics"} disabled={self.document_pending or self.importing or not self.has_caustics or self.generator_open} pressed={toggle_caustics} />
               <HSeparator />
               <Label text="CAMERA BOOKMARKS" theme_type_variation="Muted" />
               <Label text={self.bookmark_label} theme_type_variation="Accent" />
@@ -222,7 +226,7 @@ func build_view() -> Element:
         <PanelContainer>
           <VBoxContainer>
             <HBoxContainer>
-              <Label name="Status" text={self.status} tooltip_text={self.status} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} theme_type_variation="Accent" size_flags_horizontal={Control.SIZE_EXPAND_FILL} />
+              <Label name="Status" text={self.document_activity if self.document_pending else self.status} tooltip_text={self.document_activity if self.document_pending else self.status} text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} theme_type_variation="Accent" size_flags_horizontal={Control.SIZE_EXPAND_FILL} />
               <ViewportDelivery name="ViewportDelivery" custom_minimum_size={Vector2(265,20)} />
             </HBoxContainer>
             <Label text="Orbit: middle/right drag  ·  Pan: Shift+drag / trackpad  ·  Zoom: wheel / pinch  ·  F: frame  ·  Home: world  ·  P: projection" text_overrun_behavior={TextServer.OVERRUN_TRIM_ELLIPSIS} theme_type_variation="Muted" />
@@ -393,7 +397,7 @@ func toggle_side() -> void:
     side_panel = "Scene" if side_panel == "Inspector" else "Inspector"
 
 func choose_file() -> void:
-    if importing or generator_open or dialog.visible:
+    if document_pending or importing or generator_open or dialog.visible:
         return
     cancel_drag()
     dialog.popup_centered_ratio(0.75)
@@ -410,7 +414,7 @@ func reopen_last() -> void:
 
 func open_file(path: String) -> void:
     cancel_drag()
-    if generator_open:
+    if document_pending or generator_open:
         return
     if document.dirty():
         pending_action = load_file.bind(path)
@@ -419,7 +423,7 @@ func open_file(path: String) -> void:
     load_file(path)
 
 func load_file(path: String) -> void:
-    if importing:
+    if document_pending or importing:
         return
     incoming_document = Document.new()
     if incoming_document.start_open(path)!=OK:
@@ -431,6 +435,9 @@ func load_file(path: String) -> void:
     set_process(true)
 
 func _process(_delta: float) -> void:
+    if document_pending:
+        poll_document_commit()
+        return
     if generator_busy:
         poll_generation()
         return
@@ -468,7 +475,7 @@ func _process(_delta: float) -> void:
 
 func open_builtin(id: String) -> void:
     cancel_drag()
-    if generator_open:
+    if document_pending or generator_open:
         return
     if document.dirty():
         pending_action = load_builtin.bind(id)
@@ -477,7 +484,7 @@ func open_builtin(id: String) -> void:
     load_builtin(id)
 
 func load_builtin(id: String) -> void:
-    if importing:
+    if document_pending or importing:
         return
     if scene.open_builtin(id) != OK:
         status = "Could not open built-in scene"
@@ -546,8 +553,7 @@ func pick_patch(point: Vector2, additive: bool = false) -> void:
     if index == asset.patch_count():
         return
     if control_mode:
-        var object := document.placed_object(scene.terrain.placement_id)
-        control_net.set_patch(index, object.get("geometry", {}).get("continuity", "unconstrained"), additive)
+        control_net.set_patch(index, document.heightfield_continuity(scene.terrain.placement_id), additive)
         inspect_controls()
         return
     var bounds := asset.bounds_in_source_units()
@@ -635,7 +641,7 @@ func toggle_controls() -> void:
     if control_mode:
         leave_controls()
         select_terrain()
-    elif preview_visible and not importing and not generator_open:
+    elif preview_visible and not document_pending and not importing and not generator_open:
         set_mode("Lit")
         control_mode = true
         control_net.set_active(true)
@@ -667,12 +673,12 @@ func clear_controls() -> void:
 
 func edit_control_number(absolute: bool) -> void:
     var field := find_child("ControlValue", true, false) as LineEdit
-    if field != null and control_mode and preview_visible:
+    if field != null and control_mode and preview_visible and not document_pending and not importing:
         cancel_drag()
         finish_control_edit(control_net.number(document, field.text, absolute))
 
 func submit_control_height(value: String) -> void:
-    if control_mode and preview_visible:
+    if control_mode and preview_visible and not document_pending and not importing:
         cancel_drag()
         finish_control_edit(control_net.number(document, value, true))
 
@@ -688,6 +694,10 @@ func fail_control_edit(reason: String) -> void:
     inspect_controls()
 
 func _input(event: InputEvent) -> void:
+    if document_pending and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+        cancel_document_commit()
+        get_viewport().set_input_as_handled()
+        return
     if not control_net.active_gesture():
         return
     if event is InputEventMouseMotion:
@@ -724,7 +734,7 @@ func viewport_input(event: InputEvent) -> void:
             if address >= 0:
                 control_net.select_control(address, event.shift_pressed)
                 inspect_controls()
-                if not event.shift_pressed:
+                if not event.shift_pressed and not document_pending:
                     control_net.begin_drag(document, address, event.position)
                     if not control_net.message.is_empty():
                         status = control_net.message
@@ -806,11 +816,7 @@ func replace_document(candidate: Document) -> void:
     document_changed()
 
 func assigned_effect() -> Dictionary:
-    var data: Dictionary = document.snapshot().get("scene",{})
-    var bodies: Array = data.get("water",[])
-    if bodies.is_empty():
-        return {}
-    return BezierSceneComposition.find(data.get("effects",[]),bodies[0].get("effectId",""))
+    return document.assigned_water_effect()
 
 func confirm_discard() -> void:
     if pending_action.is_valid():
@@ -820,7 +826,7 @@ func confirm_discard() -> void:
 
 func choose_save(action: String) -> void:
     cancel_drag()
-    if importing or generator_open:
+    if document_pending or importing or generator_open:
         return
     file_action = action
     save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
@@ -831,16 +837,15 @@ func choose_save(action: String) -> void:
 
 func save_document() -> void:
     cancel_drag()
-    if importing or generator_open:
+    if document_pending or importing or generator_open:
         return
     if document.path.is_empty():
         choose_save("save")
     else:
-        var result := document.save(document.path)
-        status = "Saved document" if result==OK else "Write failed: "+error_string(result)+" "+document.diagnostic
+        start_document_write("save", document.path, false)
 
 func save_selected(filename: String) -> void:
-    if generator_open:
+    if document_pending or generator_open or importing:
         return
     if file_action == "recover":
         if document.dirty():
@@ -849,14 +854,12 @@ func save_selected(filename: String) -> void:
         else:
             recover_document(filename)
         return
-    var result := document.export_runtime(filename,true) if file_action=="export" else document.save(filename,true)
-    status = "Exported runtime" if file_action=="export" and result==OK else ("Saved document" if result==OK else "Write failed: "+error_string(result)+" "+document.diagnostic)
-    if result==OK and file_action=="save":
-        document_title = filename.get_file()
+    cancel_drag()
+    start_document_write(file_action, filename, true)
 
 func choose_recovery() -> void:
     cancel_drag()
-    if importing or generator_open:
+    if document_pending or importing or generator_open:
         return
     file_action = "recover"
     save_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -866,6 +869,8 @@ func choose_recovery() -> void:
     save_dialog.popup_centered_ratio(0.75)
 
 func recover_document(filename: String) -> void:
+    if document_pending or importing:
+        return
     var candidate := Document.new()
     if candidate.recover(filename)!=OK:
         status = candidate.diagnostic
@@ -880,16 +885,18 @@ func recover_document(filename: String) -> void:
     status = "Recovered unsaved document"
 
 func write_autosave() -> void:
-    if not document.dirty():
+    if document_pending or importing or generator_open or control_net.active_gesture() or not document.dirty():
         return
     var base := document.path if not document.path.is_empty() else document.source_path
     var filename := base+".autosave.json" if not base.is_empty() and not base.begins_with("res://") else "user://document-autosave.json"
-    var result := document.autosave(filename)
-    if result!=OK:
-        status = "Autosave failed: "+error_string(result)
+    start_document_write("autosave", filename, true)
 
 func close_document() -> void:
     cancel_drag()
+    if document_pending:
+        close_after_commit = true
+        cancel_document_commit()
+        return
     if document.dirty():
         pending_action = get_tree().quit
         discard_dialog.popup_centered()
@@ -904,39 +911,53 @@ func refresh_document_preview() -> void:
     set_mode(mode)
     refresh_bounds()
     if control_mode:
-        var object := document.placed_object(scene.terrain.placement_id)
-        control_net.reconcile(object.get("geometry", {}).get("continuity", "unconstrained"))
+        control_net.reconcile(document.heightfield_continuity(scene.terrain.placement_id))
     select_terrain()
 
 func undo_document() -> void:
-    cancel_drag()
-    if generator_open or not document.can_undo():
-        return
-    document.undo()
-    refresh_document_preview()
+    step_history(false)
 
 func redo_document() -> void:
+    step_history(true)
+
+func step_history(redoing: bool) -> void:
     cancel_drag()
-    if generator_open or not document.can_redo():
+    if document_pending or importing or generator_open or not (document.can_redo() if redoing else document.can_undo()):
         return
-    document.redo()
-    refresh_document_preview()
+    var terrain := scene.terrain
+    var changes := document.terrain_history_step(redoing, terrain.placement_id)
+    if not changes.is_empty() and terrain.apply_patch_edits(changes, terrain.terrain_revision) != OK:
+        status = "Could not restore the terrain revision"
+        return
+    if redoing:
+        document.redo()
+    else:
+        document.undo()
+    if changes.is_empty():
+        refresh_document_preview()
+    else:
+        scene.authored_document = document.snapshot()
+        refresh_bounds()
+        if control_mode:
+            control_net.reconcile(document.heightfield_continuity(terrain.placement_id))
+        select_terrain()
 
 func toggle_caustics() -> void:
     cancel_drag()
-    if generator_open:
+    if document_pending or generator_open or importing:
         return
     var effect := assigned_effect()
     if effect.is_empty():
         status = "No authored projected-light effect"
         return
     effect.concentration = not effect.concentration
-    if document.begin()==OK and document.put("effects",effect)==OK and document.commit()==OK:
-        refresh_document_preview()
-        status = "Authored caustics enabled" if effect.concentration else "Authored caustics disabled"
+    if document.begin()==OK:
+        if document.put("effects",effect)==OK and start_document_commit("effect"):
+            return
+        document.cancel()
 
 func toggle_generator() -> void:
-    if importing:
+    if document_pending or importing:
         return
     if generator_open:
         if generator_busy:
@@ -1065,11 +1086,11 @@ func poll_generation() -> void:
     generator_message = "PREVIEW · %.0f ms · %d patches · %.0f × %.0f · heights %.2f…%.2f · C1 PASS (C0 %s / C1 %s)" % [result.duration_usec/1000.0,generator_grid*generator_grid,bounds[3]-bounds[0],bounds[5]-bounds[2],bounds[1],bounds[4],str(result.continuity.c0),str(result.continuity.c1)]
 
 func confirm_generation() -> void:
-    if generator_ready:
+    if generator_ready and not document_pending:
         generation_confirmation.popup_centered()
 
 func commit_generation() -> void:
-    if not generator_ready or document.snapshot()!=generation_source:
+    if document_pending or not generator_ready or document.snapshot()!=generation_source:
         return
     var candidate: Dictionary = generation_result.candidate
     var outcome := document.begin()
@@ -1077,13 +1098,13 @@ func commit_generation() -> void:
         outcome = document.put("objects",candidate.scene.objects[0])
         if outcome==OK and not candidate.scene.water.is_empty():
             outcome = document.put("water",candidate.scene.water[0])
-        if outcome==OK:
-            outcome = document.commit()
-        else:
-            document.cancel()
-    if outcome!=OK:
-        generator_message = "Commit failed: "+document.diagnostic
-        return
+        if outcome==OK and start_document_commit("generator"):
+            return
+        document.cancel()
+    generator_message = "Could not start terrain validation"
+
+func finish_generation_commit() -> void:
+    var candidate: Dictionary = generation_result.candidate
     var committed := document.snapshot()
     if committed.scene.revision!=candidate.scene.revision:
         restore_generation()
@@ -1095,6 +1116,9 @@ func commit_generation() -> void:
     status = "Landscape committed"
 
 func cancel_generation() -> void:
+    if document_pending:
+        cancel_document_commit()
+        return
     if generator_busy:
         generation.cancel()
         generator_message = "Cancelling…"
@@ -1121,6 +1145,75 @@ func clear_generation() -> void:
     generation_original = {}
     generation_result = {}
     nav.bookmarks.erase(-1)
+
+func start_document_commit(action: String) -> bool:
+    if document.start_commit() != OK:
+        return false
+    pending_commit_action = action
+    document_pending = true
+    document_activity = "Validating document… Esc cancels"
+    if action == "generator":
+        generator_message = document_activity
+    set_process(true)
+    return true
+
+func start_document_write(action: String, filename: String, overwrite: bool) -> void:
+    var result := document.start_write(action, filename, overwrite)
+    if result != OK:
+        status = "Could not start write: " + error_string(result)
+        return
+    pending_commit_action = action
+    document_pending = true
+    document_activity = "Writing " + filename.get_file() + "…"
+    set_process(true)
+
+func cancel_document_commit() -> void:
+    if document.write_pending():
+        document_activity = "Finishing pending file write…"
+        return
+    document.discard_pending_commit()
+    document_activity = "Discarding pending validation…"
+    if pending_commit_action == "generator":
+        generator_message = document_activity
+
+func poll_document_commit() -> void:
+    var writing := document.write_pending()
+    var outcome := document.poll_write() if writing else document.poll_commit()
+    if outcome == ERR_BUSY:
+        return
+    document_pending = false
+    set_process(importing or generator_busy)
+    var action := pending_commit_action
+    pending_commit_action = ""
+    if writing:
+        if outcome != OK:
+            status = "Write failed: " + error_string(outcome) + " " + document.diagnostic
+        elif action == "save":
+            document_title = document.path.get_file()
+            status = "Saved document"
+        else:
+            status = "Exported runtime" if action == "export" else "Autosaved document"
+        if close_after_commit:
+            close_after_commit = false
+            close_document()
+        return
+    if outcome != OK:
+        status = "Document edit canceled" if outcome == ERR_SKIP else "Commit failed: " + document.diagnostic
+        if action == "generator":
+            if outcome == ERR_SKIP:
+                cancel_generation()
+            else:
+                generator_message = status
+        if close_after_commit:
+            close_after_commit = false
+            close_document()
+        return
+    if action == "generator":
+        finish_generation_commit()
+    else:
+        scene.authored_document = document.snapshot()
+        scene.projector.concentration = authored_caustics
+        status = "Authored caustics enabled" if authored_caustics else "Authored caustics disabled"
 
 func _exit_tree() -> void:
     generation.shutdown()

@@ -214,6 +214,7 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 	_press(host,"BuiltIn")
 	await _frames()
 	_press(host,"ToggleCaustics")
+	await _commit_finished(host)
 	await _frames()
 	_check(host.get("document_dirty") and host.get("undo_available") and not projector.concentration,"authored effect command marks document dirty")
 	_press(host,"Undo")
@@ -227,9 +228,11 @@ func run(host: Control, destination: String, legacy_capture: String = "") -> voi
 	if not output.is_empty():
 		host.set("file_action","save")
 		host.call("save_selected",output.path_join("workbench.document.json"))
+		await _commit_finished(host)
 		_check(not host.get("document_dirty"),"workbench save establishes clean revision")
 		host.set("file_action","export")
 		host.call("save_selected",output.path_join("workbench.runtime.json"))
+		await _commit_finished(host)
 		_check(FileAccess.file_exists(output.path_join("workbench.runtime.json")),"workbench runtime export")
 		host.call("open_file",output.path_join("workbench.document.json"))
 		await _import_finished(host)
@@ -318,6 +321,7 @@ func _generator(host: Control, scene: Terrain, view: SubViewport, window: Window
 	_check(doc.snapshot()==initial,"replacement requires confirmation")
 	confirmation.confirmed.emit()
 	confirmation.hide()
+	await _commit_finished(host)
 	await _frames()
 	var committed: Dictionary = doc.snapshot()
 	_check(committed.scene.objects[0].geometry.generator.version=="1" and committed.scene.objects[0].geometry.generator.parameters.preset=="original",
@@ -356,6 +360,7 @@ func _generator(host: Control, scene: Terrain, view: SubViewport, window: Window
 	_press(host,"GenCommit")
 	confirmation.confirmed.emit()
 	confirmation.hide()
+	await _commit_finished(host)
 	await _frames()
 	var lake_document: Dictionary = doc.snapshot()
 	_check(lake_document.scene.objects[0].geometry.patchSize==4 and lake_document.scene.objects[0].geometry.columns==12
@@ -394,8 +399,10 @@ func _generator(host: Control, scene: Terrain, view: SubViewport, window: Window
 		var path := output.path_join("generated-lake.document.json")
 		host.set("file_action","save")
 		host.call("save_selected",path)
+		await _commit_finished(host)
 		host.set("file_action","export")
 		host.call("save_selected",output.path_join("generated-lake.runtime.json"))
+		await _commit_finished(host)
 		host.call("open_file",path)
 		await _import_finished(host)
 		var reopened := host.get("document") as Document
@@ -403,6 +410,12 @@ func _generator(host: Control, scene: Terrain, view: SubViewport, window: Window
 		if graphical:
 			_capture(window,"generator-lake-reopened")
 	_check(view.get_instance_id()==(host.get("viewport") as SubViewport).get_instance_id(),"generator retains native viewport")
+
+func _commit_finished(host: Control) -> void:
+	var deadline := Time.get_ticks_msec() + 90000
+	while host.get("document_pending") and Time.get_ticks_msec() < deadline:
+		await _frames(1)
+	_check(not host.get("document_pending"), "detached document validation completed")
 
 func _generation_finished(host: Control) -> int:
 	var start := Time.get_ticks_msec()

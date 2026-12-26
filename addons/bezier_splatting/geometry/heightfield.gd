@@ -3,6 +3,7 @@ extends RefCounted
 ## Construct from a validated contract geometry (or migrate legacy first).
 
 const Patch = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
+const OPPOSITE_EDGE := {"u0":"u1", "u1":"u0", "v0":"v1", "v1":"v0"}
 
 class Sample:
 	var index: int
@@ -56,6 +57,20 @@ static func create(geometry: Dictionary) -> RefCounted:
 
 func patch_at(index: int) -> Patch:
 	return _patches[index] if index >= 0 and index < _patches.size() else null
+
+## Retain immutable evaluated patches across revision-scoped coefficient edits.
+func with_patch_edits(changes: Dictionary[int, PackedFloat64Array], bounds_hint: PackedFloat64Array) -> RefCounted:
+	var next := new()
+	next._origin = _origin
+	next._step = _step
+	next._columns = _columns
+	next._rows = _rows
+	next._ids = _ids
+	next._patches = _patches.duplicate()
+	next._bounds = bounds_hint.duplicate()
+	for index in changes:
+		next._patches[index] = Patch.create(changes[index])
+	return next
 
 
 func query(x: float, z: float, horner: bool = false) -> Sample:
@@ -136,16 +151,23 @@ func seam_errors() -> Dictionary:
 			var other: int = neighbor(i,side)
 			if other < 0:
 				continue
-			var opposite: String = "u0" if side == "u1" else "v0"
-			var a := _patches[i].edge(side)
-			var b := _patches[other].edge(opposite)
-			var da := _patches[i].inward_edge(side)
-			var db := _patches[other].inward_edge(opposite)
-			for k in 4:
-				height = maxf(height,absf(a[k]-b[k]))
-				slope = maxf(slope,absf(da[k]+db[k])/_step)
-			# Along-edge derivatives follow from the shared boundary controls.
-			for k in 3:
-				slope = maxf(slope,absf(3.0*((a[k+1]-a[k])-(b[k+1]-b[k])))/_step)
+			var errors := seam_pair_errors(_patches[i], _patches[other], side, _step)
+			height = maxf(height, errors[0])
+			slope = maxf(slope, errors[1])
 			count += 1
 	return {"edges":count,"c0":height,"c1":slope}
+
+## Binary64 physical seam errors, shared by full and local document validation.
+static func seam_pair_errors(patch: Patch, other: Patch, side: String, step: float) -> PackedFloat64Array:
+	var a := patch.edge(side)
+	var b := other.edge(OPPOSITE_EDGE[side])
+	var da := patch.inward_edge(side)
+	var db := other.inward_edge(OPPOSITE_EDGE[side])
+	var height := 0.0
+	var slope := 0.0
+	for k in 4:
+		height = maxf(height, absf(a[k] - b[k]))
+		slope = maxf(slope, absf(da[k] + db[k]) / step)
+	for k in 3:
+		slope = maxf(slope, absf(3.0 * ((a[k+1] - a[k]) - (b[k+1] - b[k]))) / step)
+	return PackedFloat64Array([height, slope])

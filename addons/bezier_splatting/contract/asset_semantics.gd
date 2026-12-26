@@ -109,7 +109,7 @@ func _scene(asset: Dictionary) -> bool:
 				return false
 		elif not _xyz_geometry(geometry, tables["materials"], at):
 			return false
-		hulls[objects[i]["id"]] = _hull(geometry)
+		hulls[objects[i]["id"]] = control_hull(geometry)
 	var instances: Array = scene["instances"]
 	for i in instances.size():
 		var instance: Dictionary = instances[i]
@@ -400,7 +400,7 @@ func _axis_count(size: float, step: float, limit: int) -> int:
 	return count if _close(ratio, count, 1.0) else 0
 
 
-func _hull(geometry: Dictionary) -> Array[PackedFloat64Array]:
+static func control_hull(geometry: Dictionary) -> Array[PackedFloat64Array]:
 	var low := PackedFloat64Array([INF, INF, INF])
 	var high := PackedFloat64Array([-INF, -INF, -INF])
 	if geometry["kind"] == "heightfield":
@@ -419,6 +419,15 @@ func _hull(geometry: Dictionary) -> Array[PackedFloat64Array]:
 				low[axis] = minf(low[axis], control["position"][axis])
 				high[axis] = maxf(high[axis], control["position"][axis])
 	return [low, high]
+
+## The input records are already schema-checked. Only an edited control hull can change.
+func validate_heightfield_placements(geometry: Dictionary, object_id: String, instances: Array) -> bool:
+	var hull := control_hull(geometry)
+	for i in instances.size():
+		var instance: Dictionary = instances[i]
+		if instance.objectId == object_id and not _world_bounds(hull, instance.transform, "/scene/instances/%d/transform" % i):
+			return false
+	return true
 
 
 func _world_bounds(hull: Array[PackedFloat64Array], transform: Dictionary, at: String) -> bool:

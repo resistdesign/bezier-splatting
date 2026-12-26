@@ -1,0 +1,9 @@
+profile candidate_begin_put 35854
+profile draft 1329321
+profile current 1312118
+profile revised_encode 1281183
+profile dependencies 6
+profile canonical_decode 3159821
+profile history 4632
+profile listeners 1296534
+profile sync_snapshot_bounds 13557

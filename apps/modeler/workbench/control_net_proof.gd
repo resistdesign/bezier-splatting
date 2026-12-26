@@ -86,6 +86,7 @@ func _small(host: Control, scene: Terrain, net: Net, nav: Navigation, view: SubV
 	var commit_started := Time.get_ticks_usec()
 	_click(host, displaced, false)
 	_report.commit_usec = Time.get_ticks_usec() - commit_started
+	_report.transaction = document.last_terrain_commit
 	_report.drag_elapsed_usec = Time.get_ticks_usec() - stamp
 	var edited := document.snapshot()
 	_check(document.revision() == int(original.scene.revision) + 1 and document.can_undo() and document.dirty(),
@@ -281,11 +282,88 @@ func _large(host: Control, scene: Terrain, net: Net, nav: Navigation, view: SubV
 	var stamp := Time.get_ticks_usec()
 	_click(host, end, false)
 	_report.commit_usec = Time.get_ticks_usec() - stamp
+	_report.transaction = document.last_terrain_commit
 	_check(document.can_undo() and absf(net.source_position(address).y - start.y - 1.0) < 0.001, "large scene commits the drag")
 	await _frames(6)
 	_report.after = _resources(scene, view)
 	_report.after.completed_render_ms = await _pacing(18)
 	_capture(host.get_window(), "07-large-committed")
+	if OS.get_cmdline_user_args().has("--control-net-latency-series"):
+		await _latency_series(host, scene, net, nav)
+
+func _latency_series(host: Control, scene: Terrain, net: Net, nav: Navigation) -> void:
+	var document := host.get("document") as Doc
+	var chart := net.patch
+	var value := host.find_child("ControlValue", true, false) as LineEdit
+	var events: Array[Dictionary] = []
+	var peak_bytes := 0.0
+	var transform := scene.terrain.geometry_to_world()
+	for i in 36:
+		net.set_patch(chart, "c1")
+		var address: int = chart * 16 + [5, 7, 15][i % 3]
+		var sample := net.source_position(address)
+		var point := nav.camera.unproject_position(transform * sample)
+		var end := nav.camera.unproject_position(transform * (sample + Vector3.UP * 0.03))
+		var drag := i % 2 == 0
+		if drag:
+			_click(host, point, true)
+			_check(net.active_gesture(), "drag series starts on an authored handle")
+			_move(host, end)
+		else:
+			net.select_control(address, false)
+			host.call("inspect_controls")
+			value.text = "-0.025"
+		await _frames(1)
+		var previous := document.revision()
+		var capture := {"usec": 0}
+		var published := func() -> void: capture.usec = Time.get_ticks_usec()
+		document.changed.connect(published, CONNECT_ONE_SHOT)
+		var stamp := Time.get_ticks_usec()
+		if drag:
+			_click(host, end, false)
+		else:
+			_press(host, "AddHeight")
+		var callback_usec := Time.get_ticks_usec() - stamp
+		var stage := document.last_terrain_commit.duplicate()
+		if document.changed.is_connected(published):
+			document.changed.disconnect(published)
+		_check(document.revision() == previous + 1 and capture.usec >= stamp, "one accepted revision per measured gesture")
+		await get_tree().process_frame
+		var process_usec := Time.get_ticks_usec() - stamp
+		if _graphical:
+			await RenderingServer.frame_post_draw
+		var allocated := Performance.get_monitor(Performance.MEMORY_STATIC)
+		peak_bytes = maxf(peak_bytes, allocated)
+		events.append({"kind": "drag" if drag else "numeric", "handle": address % 16,
+			"publish_usec": capture.usec - stamp, "callback_usec": callback_usec,
+			"next_process_usec": process_usec, "next_frame_usec": Time.get_ticks_usec() - stamp, "static_bytes": allocated,
+			"history": document.history_metrics(), "stages": stage})
+	var accepted := document.snapshot()
+	var revision := document.revision()
+	var history: Array[Dictionary] = []
+	for i in 12:
+		await _frames(1)
+		var stamp := Time.get_ticks_usec()
+		host.call("undo_document" if i < 6 else "redo_document")
+		var callback_usec := Time.get_ticks_usec() - stamp
+		await get_tree().process_frame
+		var process_usec := Time.get_ticks_usec() - stamp
+		if _graphical:
+			await RenderingServer.frame_post_draw
+		history.append({"kind": "undo" if i < 6 else "redo", "callback_usec": callback_usec,
+			"next_process_usec": process_usec, "next_frame_usec": Time.get_ticks_usec() - stamp, "revision": document.revision()})
+	_check(document.snapshot() == accepted and document.revision() == revision, "undo and redo series returns to exact accepted revision")
+	_check(not document.can_redo(), "redo exhausted")
+	value.text = "0"
+	_press(host, "AddHeight")
+	_check(document.revision() == revision, "numeric zero creates no history")
+	var point := nav.camera.unproject_position(transform * net.source_position(chart * 16 + 5))
+	_click(host, point, true)
+	_move(host, point + Vector2(0, -12))
+	host.call("cancel_drag")
+	_check(document.snapshot() == accepted and not net.active_gesture(), "canceled edit keeps series revision exact")
+	_report.series = {"events": events, "history": history, "peak_observed_static_bytes": peak_bytes,
+		"retained": document.history_metrics()}
 
 func _math(asset: BezierTerrainAsset) -> void:
 	var request: Dictionary[int, float] = {15: 1.0}
