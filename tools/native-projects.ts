@@ -97,6 +97,11 @@ async function stage(engine: string, project: string, sdk?: string): Promise<voi
       join(project, 'document-proof'), join(root, 'docs/asset-format/samples/courtyard.document.json')],
     join(project, 'document-check.log'));
     assert.match(proof, /PASS document transactions/);
+    const controlProof = join(project, 'control-net-proof');
+    mkdirSync(controlProof);
+    const controls = run(engine, [...shell, '--', '--control-net-proof', controlProof],
+      join(project, 'control-net-check.log'));
+    assert.match(controls, /PASS terrain control net/);
   } else {
     const output = run(engine, [...shell, '--quit-after', '120', '--', '--smoke'], join(project, 'smoke.log'));
     assert.match(output, /PASS shared terrain startup/);
@@ -196,6 +201,11 @@ if (command === 'fetch') {
     }
     await stage(engine, join(out, 'example'));
     await stage(engine, join(out, 'modeler'), resolve(first));
+    const controls = join(out, 'modeler', 'control-net-proof');
+    const roundTrip = run(engine, ['--headless', '--path', join(out, 'example'), '--script',
+      'res://performance/control_roundtrip.gd', '--', '--scene', join(controls, 'edited.runtime.json'),
+      join(controls, 'report.json')], join(out, 'control-net-roundtrip.log'));
+    assert.match(roundTrip, /PASS addon-only terrain edit round trip/);
   } else {
     assert(command === 'export' && first && second && third);
     await exportProject(engine, resolve(first), resolve(second), resolve(third));

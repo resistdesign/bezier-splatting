@@ -31,6 +31,19 @@ func can_undo() -> bool:
 func can_redo() -> bool:
 	return _cursor >= 0 and _cursor+1 < _states.size() and _draft.is_empty()
 
+func revision() -> int:
+	return int(_states[_cursor].scene.revision) if _cursor >= 0 else -1
+
+func placed_object(placement_id: String) -> Dictionary:
+	if _cursor < 0:
+		return {}
+	var scene: Dictionary = _states[_cursor].scene
+	var placement := BezierSceneComposition.find(scene.instances, placement_id)
+	if placement_id.is_empty() and scene.instances.size() == 1:
+		placement = scene.instances[0]
+	return BezierSceneComposition.find(scene.objects, placement.get("objectId", "")).duplicate(true)
+
+
 func next_revision() -> int:
 	return _next_revision
 

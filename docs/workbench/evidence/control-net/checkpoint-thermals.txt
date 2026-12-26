@@ -1,0 +1,52 @@
+/tmp/bezier27-checkpoint-example-large-world
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-25 23:52:48 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 100
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-25 23:53:02 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 95
+/tmp/bezier27-checkpoint-example-owner
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-25 23:52:26 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 100
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-25 23:52:36 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 100
+/tmp/bezier27-checkpoint-modeler-large-world
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-25 23:53:30 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 100
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-25 23:53:47 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 88
+/tmp/bezier27-checkpoint-modeler-owner
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-25 23:52:36 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 100
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-25 23:52:48 -0500 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 12
+	CPU_Speed_Limit 	= 100
