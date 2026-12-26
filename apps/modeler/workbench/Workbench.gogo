@@ -6,7 +6,9 @@ const Navigation = preload("../camera_navigation.gd")
 const Guides = preload("../scene_guides.gd")
 const Chrome = preload("../workbench_theme.gd")
 const Proof = preload("../verification.gd")
+const ControlProof = preload("../control_net_proof.gd")
 const ViewportDelivery = preload("ViewportDelivery.gd")
+const ControlNet = preload("../control_net.gd")
 const Document = preload("res://document/document.gd")
 const Generation = preload("res://generator/generation_session.gd")
 const Landscape = preload("res://addons/bezier_splatting/generation/landscape_job.gd")
@@ -26,6 +28,8 @@ const Landscape = preload("res://addons/bezier_splatting/generation/landscape_jo
 @bindable var compact: bool = false
 @bindable var side_panel: String = "Inspector"
 @bindable var preview_visible: bool = true
+@bindable var control_mode: bool = false
+@bindable var controls_selected: bool = false
 @bindable var grid_visible: bool = false
 @bindable var importing: bool = false
 @bindable var sensitivity_label: String = "1.00×"
@@ -65,6 +69,7 @@ var chrome_theme: Theme = Chrome.make()
 @onready var scene: Terrain = $Preview/Viewport/Terrain
 var nav := Navigation.new()
 var guides := Guides.new()
+var control_net := ControlNet.new()
 var selection_bounds: AABB
 var world_bounds: AABB
 var import_path: String
@@ -128,6 +133,7 @@ func build_view() -> Element:
               <HSeparator />
               <Label text="SCENE" theme_type_variation="Muted" />
               <Button name="SelectTerrain" text="Terrain" pressed={select_terrain} />
+              <Button name="ControlNet" text="Edit control net" toggle_mode={true} button_pressed={self.control_mode} disabled={self.importing or not self.preview_visible} pressed={toggle_controls} />
               <Button name="SelectWater" text="Water" pressed={select_water} />
               <Button name="SelectSun" text="Directional light" pressed={select_sun} />
               <Control size_flags_vertical={Control.SIZE_EXPAND_FILL} />
@@ -174,6 +180,15 @@ func build_view() -> Element:
               <Label text="INSPECTOR" theme_type_variation="Muted" />
               <Label text={self.selected} theme_type_variation="Heading" />
               <RichTextLabel name="Properties" text={self.inspector} selection_enabled={true} size_flags_vertical={Control.SIZE_EXPAND_FILL} custom_minimum_size={Vector2(218,80)} />
+              <VBoxContainer visible={self.control_mode}>
+                <Label text="AUTHORED HEIGHT" theme_type_variation="Muted" />
+                <LineEdit name="ControlValue" placeholder_text="Height or delta in source units" editable={self.controls_selected and self.preview_visible} text_submitted={submit_control_height} />
+                <HBoxContainer>
+                  <Button name="SetHeight" text="Set height" disabled={not self.controls_selected or not self.preview_visible} pressed={edit_control_number.bind(true)} />
+                  <Button name="AddHeight" text="Add delta" disabled={not self.controls_selected or not self.preview_visible} pressed={edit_control_number.bind(false)} />
+                  <Button text="Clear" disabled={not self.controls_selected} pressed={clear_controls} />
+                </HBoxContainer>
+              </VBoxContainer>
               <Button name="ToggleCaustics" text={"Disable authored caustics" if self.authored_caustics else "Enable authored caustics"} disabled={not self.has_caustics or self.generator_open} pressed={toggle_caustics} />
               <HSeparator />
               <Label text="CAMERA BOOKMARKS" theme_type_variation="Muted" />
@@ -223,8 +238,15 @@ func _ready() -> void:
     document_changed()
     scene.add_child(guides)
     guides.hide()
+    var control_canvas := CanvasLayer.new()
+    control_canvas.layer = 10
+    viewport.add_child(control_canvas)
+    control_net.scene = scene
+    control_net.camera = nav.camera
+    control_canvas.add_child(control_net)
+    control_net.rejected.connect(fail_control_edit)
     var args := OS.get_cmdline_user_args()
-    var proof_run := args.has("--workbench-test") or args.has("--workbench-proof") or args.has("--reported-lake-proof")
+    var proof_run := args.has("--workbench-test") or args.has("--workbench-proof") or args.has("--reported-lake-proof") or args.has("--control-net-proof")
     persistent = DisplayServer.get_name() != "headless" and not proof_run
     if persistent:
         preferences.load("user://workbench-preferences.cfg")
@@ -289,6 +311,11 @@ func _ready() -> void:
         var proof := Proof.new()
         add_child(proof)
         proof.run.call_deferred(self,args[proof_index+1])
+    var control_index := args.find("--control-net-proof")
+    if control_index >= 0 and control_index+1 < args.size():
+        var proof := ControlProof.new()
+        add_child(proof)
+        proof.run.call_deferred(self, args[control_index+1])
     var lake_index := args.find("--reported-lake-proof")
     if lake_index >= 0 and lake_index+1 < args.size():
         var lake_proof := (load("res://performance/benchmark.gd") as Script).new() as Node
@@ -327,6 +354,7 @@ func resize_preview() -> void:
     preview.position = Vector2.ZERO
     preview.scale = Vector2.ONE/factor
     preview.size = (slot.size*factor).round()
+    control_net.pixel_scale = factor
 
 func apply_interface_scale() -> void:
     var window := get_window()
@@ -367,6 +395,7 @@ func toggle_side() -> void:
 func choose_file() -> void:
     if importing or generator_open or dialog.visible:
         return
+    cancel_drag()
     dialog.popup_centered_ratio(0.75)
 
 func cancel_open() -> void:
@@ -380,6 +409,7 @@ func reopen_last() -> void:
         open_file(recent_path)
 
 func open_file(path: String) -> void:
+    cancel_drag()
     if generator_open:
         return
     if document.dirty():
@@ -437,6 +467,7 @@ func _process(_delta: float) -> void:
     status = "Opened "+document_title
 
 func open_builtin(id: String) -> void:
+    cancel_drag()
     if generator_open:
         return
     if document.dirty():
@@ -451,6 +482,7 @@ func load_builtin(id: String) -> void:
     if scene.open_builtin(id) != OK:
         status = "Could not open built-in scene"
         return
+    leave_controls()
     document.load_data(scene.authored_document)
     nav.bookmarks.clear()
     bookmark_label = "No bookmarks"
@@ -475,6 +507,9 @@ func refresh_bounds() -> void:
     guides.rebuild(world_bounds)
 
 func select_terrain() -> void:
+    if control_mode:
+        inspect_controls()
+        return
     selected = "Terrain"
     selection_bounds = world_bounds
     var asset := scene.terrain.asset
@@ -482,21 +517,25 @@ func select_terrain() -> void:
     inspector = "Object\n%s\n\nPatches\n%d\n\nGrid\n%s\n\nPatch size\n%.3f source units\n\nMaterial\n%s\n\nSource revision\n%s" % [metadata.objectId,asset.patch_count(),str(asset.grid_dimensions()),asset.patch_size_in_source_units(),metadata.materialId,str(metadata.get("revision",0))]
 
 func select_water() -> void:
+    leave_controls()
     selected = "Water"
     selection_bounds = world_bounds
     var water := scene.get_node("Water") as BezierWater3D
     inspector = "Authored water\nLevel %.3f\nWave amplitude %.3f\n\n%s" % [water.level,water.amplitude,"Disabled or absent" if not scene.authored_water else "Native water surface"]
 
 func select_sun() -> void:
+    leave_controls()
     selected = "Directional light"
     selection_bounds = world_bounds
     var sun := scene.get_node("Sun") as DirectionalLight3D
     inspector = "Sun\nEnergy %.2f\nShadows %s\n\nNative scene lighting" % [sun.light_energy,str(sun.shadow_enabled)]
 
-func pick_patch(point: Vector2) -> void:
+func pick_patch(point: Vector2, additive: bool = false) -> void:
     var camera := nav.camera
     var hit := scene.terrain.intersect_ray(camera.project_ray_origin(point),camera.project_ray_normal(point),camera.far)
     if hit == null:
+        if control_mode and not additive:
+            control_net.set_patch(-1, control_net.continuity)
         select_terrain()
         return
     var asset := scene.terrain.asset
@@ -505,6 +544,11 @@ func pick_patch(point: Vector2) -> void:
     while index < asset.patch_count() and asset.patch_id(index) != hit.patch_id:
         index += 1
     if index == asset.patch_count():
+        return
+    if control_mode:
+        var object := document.placed_object(scene.terrain.placement_id)
+        control_net.set_patch(index, object.get("geometry", {}).get("continuity", "unconstrained"), additive)
+        inspect_controls()
         return
     var bounds := asset.bounds_in_source_units()
     var dimensions := asset.grid_dimensions()
@@ -524,6 +568,8 @@ func set_mode(value: String) -> void:
     if value == "Triangles" and scene.terrain.asset.patch_count()*scene.terrain.density*scene.terrain.density > 1048576:
         status = "Triangle comparison exceeds the fixed cell budget"
         return
+    if value != "Lit":
+        leave_controls()
     mode = value
     scene.terrain.seam_diagnostic = 3 if value == "Patch edges" else 0
     scene.terrain.reference_triangles = value == "Triangles"
@@ -535,14 +581,17 @@ func set_mode(value: String) -> void:
     status = value+" view"
 
 func frame_world() -> void:
+    cancel_drag()
     nav.frame(world_bounds)
     status = "Framed world"
 
 func frame_selection() -> void:
+    cancel_drag()
     nav.frame(selection_bounds)
     status = "Framed "+selected
 
 func toggle_projection() -> void:
+    cancel_drag()
     nav.toggle_projection()
     projection_label = "Perspective" if nav.camera.projection == Camera3D.PROJECTION_PERSPECTIVE else "Orthographic"
 
@@ -551,7 +600,9 @@ func toggle_grid() -> void:
     guides.visible = grid_visible
 
 func toggle_preview() -> void:
+    cancel_drag()
     preview_visible = not preview_visible
+    control_net.set_active(control_mode and preview_visible)
     preview.visible = preview_visible
     scene.set_preview_visible(preview_visible)
     var projector := scene.get_node("ProjectedLight") as BezierProjectedLight3D
@@ -566,6 +617,7 @@ func save_bookmark(index: int) -> void:
     bookmark_label = "Saved view %d" % index
 
 func recall_bookmark(index: int) -> void:
+    cancel_drag()
     if nav.recall(index):
         projection_label = "Perspective" if nav.camera.projection == Camera3D.PROJECTION_PERSPECTIVE else "Orthographic"
         bookmark_label = "Recalled view %d" % index
@@ -574,11 +626,91 @@ func recall_bookmark(index: int) -> void:
 
 func cancel_drag() -> void:
     dragging = 0
+    if control_net.active_gesture():
+        control_net.cancel()
+        inspect_controls()
+        status = "Height edit canceled"
+
+func toggle_controls() -> void:
+    if control_mode:
+        leave_controls()
+        select_terrain()
+    elif preview_visible and not importing and not generator_open:
+        set_mode("Lit")
+        control_mode = true
+        control_net.set_active(true)
+        inspect_controls()
+        status = "Click a patch, then drag a handle. Shift-click toggles controls."
+
+func leave_controls() -> void:
+    if not control_mode:
+        return
+    cancel_drag()
+    control_mode = false
+    controls_selected = false
+    control_net.set_active(false)
+    control_net.set_patch(-1, "unconstrained")
+    select_terrain()
+
+func inspect_controls() -> void:
+    if not control_mode:
+        return
+    controls_selected = not control_net.selection.is_empty()
+    selected = "Terrain control net"
+    inspector = control_net.describe()
+    selection_bounds = control_net.bounds() if control_net.patch >= 0 else world_bounds
+
+func clear_controls() -> void:
+    cancel_drag()
+    control_net.set_patch(control_net.patch, control_net.continuity)
+    inspect_controls()
+
+func edit_control_number(absolute: bool) -> void:
+    var field := find_child("ControlValue", true, false) as LineEdit
+    if field != null and control_mode and preview_visible:
+        cancel_drag()
+        finish_control_edit(control_net.number(document, field.text, absolute))
+
+func submit_control_height(value: String) -> void:
+    if control_mode and preview_visible:
+        cancel_drag()
+        finish_control_edit(control_net.number(document, value, true))
+
+func finish_control_edit(success: bool) -> void:
+    status = control_net.message
+    if success and document.revision() != int(scene.authored_document.scene.revision):
+        scene.authored_document = document.snapshot()
+        refresh_bounds()
+    inspect_controls()
+
+func fail_control_edit(reason: String) -> void:
+    status = reason
+    inspect_controls()
+
+func _input(event: InputEvent) -> void:
+    if not control_net.active_gesture():
+        return
+    if event is InputEventMouseMotion:
+        control_net.move_drag(preview.get_global_transform_with_canvas().affine_inverse()*event.position)
+        get_viewport().set_input_as_handled()
+    elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+        cancel_drag()
+        get_viewport().set_input_as_handled()
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+        # GUI input is clipped by the viewport slot. Finish even over other panes.
+        control_net.move_drag(preview.get_global_transform_with_canvas().affine_inverse()*event.position)
+        finish_control_edit(control_net.commit())
+        get_viewport().set_input_as_handled()
 
 func viewport_input(event: InputEvent) -> void:
-    if not preview_visible:
+    if not preview_visible or (control_mode and importing):
         return
-    if event is InputEventMouseButton:
+    if control_net.active_gesture():
+        if event is InputEventMouseMotion:
+            control_net.move_drag(event.position)
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+            finish_control_edit(control_net.commit())
+    elif event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_MIDDLE or event.button_index == MOUSE_BUTTON_RIGHT:
             dragging = event.button_index if event.pressed else 0
             preview.grab_focus()
@@ -588,7 +720,16 @@ func viewport_input(event: InputEvent) -> void:
             nav.zoom(0.13*event.factor)
         elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
             preview.grab_focus()
-            pick_patch(event.position)
+            var address := control_net.hit(event.position) if control_mode else -1
+            if address >= 0:
+                control_net.select_control(address, event.shift_pressed)
+                inspect_controls()
+                if not event.shift_pressed:
+                    control_net.begin_drag(document, address, event.position)
+                    if not control_net.message.is_empty():
+                        status = control_net.message
+            else:
+                pick_patch(event.position, event.shift_pressed)
         else:
             return
     elif event is InputEventMouseMotion and dragging != 0:
@@ -607,7 +748,11 @@ func viewport_input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
     if not event is InputEventKey or not event.pressed or event.echo:
         return
-    if event.keycode == KEY_O and (event.ctrl_pressed or event.meta_pressed):
+    if event.keycode == KEY_ESCAPE and control_mode and preview.has_focus():
+        clear_controls()
+    elif control_net.active_gesture() and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_EQUAL,KEY_PLUS,KEY_MINUS]:
+        return
+    elif event.keycode == KEY_O and (event.ctrl_pressed or event.meta_pressed):
         choose_file()
     elif event.keycode == KEY_S and (event.ctrl_pressed or event.meta_pressed):
         if event.shift_pressed:
@@ -654,6 +799,7 @@ func document_changed() -> void:
     authored_caustics = has_caustics and effect.concentration
 
 func replace_document(candidate: Document) -> void:
+    leave_controls()
     document.changed.disconnect(document_changed)
     document = candidate
     document.changed.connect(document_changed)
@@ -673,6 +819,7 @@ func confirm_discard() -> void:
         action.call()
 
 func choose_save(action: String) -> void:
+    cancel_drag()
     if importing or generator_open:
         return
     file_action = action
@@ -683,6 +830,7 @@ func choose_save(action: String) -> void:
     save_dialog.popup_centered_ratio(0.75)
 
 func save_document() -> void:
+    cancel_drag()
     if importing or generator_open:
         return
     if document.path.is_empty():
@@ -707,6 +855,7 @@ func save_selected(filename: String) -> void:
         document_title = filename.get_file()
 
 func choose_recovery() -> void:
+    cancel_drag()
     if importing or generator_open:
         return
     file_action = "recover"
@@ -740,6 +889,7 @@ func write_autosave() -> void:
         status = "Autosave failed: "+error_string(result)
 
 func close_document() -> void:
+    cancel_drag()
     if document.dirty():
         pending_action = get_tree().quit
         discard_dialog.popup_centered()
@@ -753,21 +903,27 @@ func refresh_document_preview() -> void:
         return
     set_mode(mode)
     refresh_bounds()
+    if control_mode:
+        var object := document.placed_object(scene.terrain.placement_id)
+        control_net.reconcile(object.get("geometry", {}).get("continuity", "unconstrained"))
     select_terrain()
 
 func undo_document() -> void:
+    cancel_drag()
     if generator_open or not document.can_undo():
         return
     document.undo()
     refresh_document_preview()
 
 func redo_document() -> void:
+    cancel_drag()
     if generator_open or not document.can_redo():
         return
     document.redo()
     refresh_document_preview()
 
 func toggle_caustics() -> void:
+    cancel_drag()
     if generator_open:
         return
     var effect := assigned_effect()
@@ -791,6 +947,7 @@ func toggle_generator() -> void:
             cancel_generation()
             generator_open = false
         return
+    leave_controls()
     var data := document.snapshot()
     if data.scene.objects.size()!=1 or data.scene.objects[0].geometry.kind!="heightfield":
         status = "Generator requires one placed scalar terrain"

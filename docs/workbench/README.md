@@ -30,6 +30,41 @@ The left panel lists the active document and scene participants. Click terrain i
 
 **Settings** adjusts navigation sensitivity and UI scale. Preferences and the last external path are local. Camera bookmarks belong to the current viewing session. Switching documents clears the bookmarks. None of those operations writes the opened terrain JSON.
 
+## Edit the terrain control net
+
+Choose **Edit control net** in the Scene panel and click the land to pick a patch on its continuous mathematical surface. The viewport shows its sixteen authored controls and edges. Click a handle to select it, or Shift-click to add or remove a control. Shift-click land to inspect another patch while keeping the selected handles. Amber marks the selection, green marks shared boundary controls and violet marks inner controls coupled by C1. The Inspector shows the patch ID, row-major control indices, source coordinates, height units, evaluated surface normal and render density limit.
+
+Drag a selected handle to change the selected heights along authored Y. The arrow follows the terrain placement and source-unit scale. Use perspective or orthographic projection and orbit away from the height axis if it projects too narrowly to drag. For precise edits, enter a number in **Authored height** and choose **Set height** or **Add delta**. Enter applies an absolute height. **F** frames the selected controls or patch. **Escape** cancels an active drag or clears the selection when the viewport has focus. Window focus loss, hiding the preview and opening a dialog cancel the active drag. Middle/right drag, wheel and trackpad navigation remain available between height gestures.
+
+Releasing the pointer commits one undoable change, including release outside the viewport. Numeric edits use the same solve. Save or export through the regular document commands. Generated land can be edited after committing the generator preview. The first manual edit removes that geometry's generator provenance, which undo restores along with its coefficients.
+
+| Declared continuity | Effect of a control edit |
+| --- | --- |
+| Unconstrained | The selected chart coefficient changes independently, including on legacy seams. |
+| C0 | A shared boundary height is one logical handle. Corresponding edge controls receive the same delta, including all occurrences at a junction. |
+| C1 | Boundary heights and their adjacent inner rows are coupled across each seam. Moving a boundary alone shifts both inner rows by the same amount and preserves the original cross-edge slope. Editing an inner row can adjust both the boundary and the opposite inner row. |
+
+For a C1 seam the ordered deltas are `[b-d, b, b, b+d]` from one inner row to the other, where `b` is the boundary delta and `d` changes the cross-edge slope by `3d / patchSize`. The solver forms a tensor product of the independent seam modes at a four-chart junction. It imposes all requested control deltas simultaneously and minimizes the sum of squared changes over the coefficient occurrences in the stencil. A stencil spans at most two charts per axis, with up to four coefficient occurrences along each axis. Uncoupled controls have a one-coefficient stencil. The solver checks the entire changed seam neighborhood at the document's existing height and physical-slope tolerances. Incompatible numeric requests and nonfinite or out-of-range results are rejected as a group.
+
+Selection is limited to 64 logical controls. The active patch and selected patches have priority for drawing, with nearby coupled nets shown when space permits. The guide canvas belongs to the modeler viewport. Terrain queries, independent collision and applicable lighting and water passes consume the edited terrain revision through the addon. Preview edits are rate-limited to one installation per 120 ms on smaller scenes. Above 1,024 patches the preview waits until the pointer has been still for 240 ms, and release always applies the final position. The shared asset and native renderer still do full-grid work during an installation. Document validation and canonical serialization also run at commit. These costs grow with grid size.
+
+### Control net verification
+
+The pinned `native:projects check` includes a modeler control edit and an addon-only game round trip. The signed desktop modeler supports a separate graphical proof for each scene.
+
+```sh
+mkdir /tmp/control-net-small /tmp/control-net-large
+"$MODELER" --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy -- \
+  --reference-v9-order --control-net-proof /tmp/control-net-small
+"$MODELER" --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy -- \
+  --reference-v9-order --control-net-proof /tmp/control-net-large --control-net-large
+"$GODOT" --path /tmp/workbench-checks/example --rendering-method forward_plus --rendering-driver vulkan \
+  --script res://performance/control_roundtrip.gd -- --scene /tmp/control-net-small/edited.runtime.json \
+  /tmp/control-net-small/report.json
+```
+
+The proof injects mouse and keyboard events into the workbench controller and reads the native framebuffer. See the [control-net acceptance results](control-net-verification.md) for signed screenshots, authoring latency and the inactive renderer comparison.
+
 ## Build and verify
 
 Use the pinned Godot 4.7 stable, Estragon SDK 0.1.0-beta.70, Node 24.16.0 and Yarn 1.22.22. Use fresh output directories. The toolchain verification follows the [build guide](../build/README.md).
