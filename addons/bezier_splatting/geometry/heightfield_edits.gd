@@ -3,6 +3,7 @@ extends RefCounted
 ## Solve deltas in tensor products of the constant and slope modes of each seam.
 ## Addresses are row-major patch index times 16 plus row-major local control index.
 const Patch = preload("res://addons/bezier_splatting/geometry/bicubic.gd")
+const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const MAX_SELECTION := 64
 const MAX_HEIGHT := BezierTerrainAsset.Semantics.MAX_COORDINATE
 
@@ -59,7 +60,8 @@ static func solve(asset: BezierTerrainAsset, continuity: String, requests: Dicti
 	for group: Dictionary in groups.values():
 		if not _solve_group(asset, grid.x, group, affected):
 			return _failure("The selected heights conflict across a seam or exceed the supported range.")
-	if not _validate_edges(asset, continuity, affected):
+	if not validate_neighborhood(grid, asset.patch_size_in_source_units(), continuity,
+			affected.keys(), asset.patch_heights, affected):
 		return _failure("An affected edge exceeds the declared continuity tolerance.")
 	var result := Result.new()
 	for index: int in affected:
@@ -148,38 +150,29 @@ static func _solve_group(asset: BezierTerrainAsset, columns: int, group: Diction
 			affected[index] = values
 	return true
 
-static func _validate_edges(asset: BezierTerrainAsset, continuity: String,
-		affected: Dictionary[int, PackedFloat64Array]) -> bool:
+static func validate_neighborhood(grid: Vector2i, step: float, continuity: String,
+		affected: Array, heights: Callable, replacements: Dictionary = {}) -> bool:
 	if continuity == "unconstrained":
 		return true
-	var grid := asset.grid_dimensions()
-	var step := asset.patch_size_in_source_units()
 	for index: int in affected:
 		var neighbors := [index - 1 if index % grid.x > 0 else -1,
 			index + 1 if index % grid.x + 1 < grid.x else -1,
 			index - grid.x if index >= grid.x else -1,
-			index + grid.x if index + grid.x < asset.patch_count() else -1]
-		var patch := Patch.create(affected[index])
+			index + grid.x if index + grid.x < grid.x * grid.y else -1]
+		var patch: Patch = Patch.create(_heights(index, heights, replacements))
 		for side in 4:
 			var neighbor: int = neighbors[side]
 			if neighbor < 0:
 				continue
-			var other := Patch.create(affected[neighbor] if affected.has(neighbor) else asset.patch_heights(neighbor))
+			var other: Patch = Patch.create(_heights(neighbor, heights, replacements))
 			var here: String = ["u0", "u1", "v0", "v1"][side]
-			var there: String = ["u1", "u0", "v1", "v0"][side]
-			var a: PackedFloat64Array = patch.edge(here)
-			var b: PackedFloat64Array = other.edge(there)
-			var da: PackedFloat64Array = patch.inward_edge(here)
-			var db: PackedFloat64Array = other.inward_edge(there)
-			for k in 4:
-				if absf(a[k] - b[k]) > 1e-9:
-					return false
-				if continuity == "c1" and absf(da[k] + db[k]) / step > 1e-6:
-					return false
-			for k in 3:
-				if continuity == "c1" and absf(3.0 * ((a[k+1]-a[k])-(b[k+1]-b[k]))) / step > 1e-6:
-					return false
+			var errors := Grid.seam_pair_errors(patch, other, here, step)
+			if errors[0] > 1e-9 or (continuity == "c1" and errors[1] > 1e-6):
+				return false
 	return true
+
+static func _heights(index: int, heights: Callable, replacements: Dictionary) -> PackedFloat64Array:
+	return replacements[index] if replacements.has(index) else heights.call(index)
 
 static func _failure(message: String) -> Result:
 	var result := Result.new()

@@ -219,6 +219,9 @@ func run_workbench_lake(host: Control, folder: String) -> void:
 	for phase: String in ["preview-stationary","preview-orbit","preview-shore","committed-pan-stop"]:
 		if phase.begins_with("committed"):
 			host.call("commit_generation")
+			var deadline := Time.get_ticks_msec() + 90000
+			while host.get("document_pending") and Time.get_ticks_msec() < deadline:
+				await _frames(1)
 			assert(not host.get("generator_ready") and scene.terrain.terrain_revision == source_revision,
 				"Committing the same preview must retain the installed terrain")
 		var pose: Dictionary = fixture.close if phase == "preview-shore" else fixture.camera

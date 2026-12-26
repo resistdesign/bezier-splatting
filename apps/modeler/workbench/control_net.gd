@@ -18,8 +18,8 @@ var _source: BezierTerrainAsset
 var _owner: Document
 var _revision: int
 var _document_revision: int
+var _document_token: int
 var _placement: String
-var _object: Dictionary
 var _applied: Dictionary[String, PackedFloat64Array] = {}
 var _pending: Dictionary[int, float] = {}
 var _dirty_preview := false
@@ -195,13 +195,13 @@ func _begin(document: Document) -> bool:
 	if active_gesture() or selection.is_empty():
 		return false
 	_placement = scene.terrain.placement_id
-	_object = document.placed_object(_placement)
-	if _object.is_empty() or _object.geometry.kind != "heightfield":
+	if document.heightfield_continuity(_placement) != continuity:
 		message = "The current placement has no editable scalar object."
 		return false
 	_source = scene.terrain.asset
 	_revision = scene.terrain.terrain_revision
 	_document_revision = document.revision()
+	_document_token = document.state_token()
 	_owner = document
 	_deadline = Time.get_ticks_msec()
 	message = ""
@@ -211,7 +211,7 @@ func _preview() -> bool:
 	var start := Time.get_ticks_usec()
 	_dirty_preview = false
 	var terrain := scene.terrain
-	if terrain.terrain_revision != _revision or _owner.revision() != _document_revision:
+	if terrain.terrain_revision != _revision or _owner.state_token() != _document_token:
 		return _reject("The terrain changed during the gesture.")
 	var result := Edits.solve(_source, continuity, _pending)
 	if not result.error.is_empty():
@@ -220,7 +220,7 @@ func _preview() -> bool:
 		return true
 	var install := result.changes.duplicate()
 	if not _applied.is_empty() and not _applied.keys().all(func(id: String) -> bool: return install.has(id)):
-		for index in _object.geometry.patches.size():
+		for index in _source.patch_count():
 			var id: String = _source.patch_id(index)
 			if _applied.has(id) and not install.has(id):
 				install[id] = _source.patch_heights(index)
@@ -241,7 +241,7 @@ func _reject(reason: String) -> bool:
 func commit() -> bool:
 	if not active_gesture():
 		return false
-	if scene.terrain.terrain_revision != _revision or _owner.revision() != _document_revision:
+	if scene.terrain.terrain_revision != _revision or _owner.state_token() != _document_token:
 		message = "The terrain changed during the gesture."
 		cancel()
 		return false
@@ -251,21 +251,9 @@ func commit() -> bool:
 		cancel()
 		message = "Height unchanged."
 		return true
-	var object := _object.duplicate(true)
-	for record: Dictionary in object.geometry.patches:
-		if _applied.has(record.id):
-			record.heights = Array(_applied[record.id])
-	object.geometry.erase("generator")
-	var document := _owner
-	var status := document.begin()
-	if status == OK:
-		status = document.put("objects", object)
-		if status == OK:
-			status = document.commit()
-		else:
-			document.cancel()
+	var status := _owner.commit_terrain(_placement, _document_revision, _applied)
 	if status != OK:
-		message = document.diagnostic if not document.diagnostic.is_empty() else "The document rejected this edit."
+		message = _owner.diagnostic if not _owner.diagnostic.is_empty() else "The document rejected this edit."
 		cancel()
 		return false
 	_selection_asset = scene.terrain.asset
@@ -282,7 +270,6 @@ func cancel() -> void:
 func _reset() -> void:
 	_source = null
 	_owner = null
-	_object = {}
 	_applied.clear()
 	_pending.clear()
 	_dirty_preview = false

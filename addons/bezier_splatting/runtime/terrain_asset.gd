@@ -6,10 +6,12 @@ extends Resource
 const Grid = preload("res://addons/bezier_splatting/geometry/heightfield.gd")
 const Semantics = preload("res://addons/bezier_splatting/contract/asset_semantics.gd")
 const STORAGE_VERSION: int = 1
+var _evaluator: Grid
 
 @export_storage var _storage: Dictionary:
 	set(value):
 		_storage = value
+		_evaluator = null
 		emit_changed()
 		notify_property_list_changed()
 
@@ -62,6 +64,7 @@ func with_patch_edits(changes: Dictionary[String, PackedFloat64Array]) -> Bezier
 	var remaining := changes.size()
 	var ids: PackedStringArray = _storage.ids
 	var controls: PackedFloat64Array = _storage.heights.duplicate()
+	var by_index: Dictionary[int, PackedFloat64Array] = {}
 	for index in count:
 		if not changes.has(ids[index]):
 			continue
@@ -73,6 +76,7 @@ func with_patch_edits(changes: Dictionary[String, PackedFloat64Array]) -> Bezier
 			if not is_finite(height) or absf(height) > Semantics.MAX_COORDINATE:
 				return null
 			controls[index * 16 + i] = height
+		by_index[index] = heights
 		remaining -= 1
 	if remaining != 0:
 		return null
@@ -88,6 +92,8 @@ func with_patch_edits(changes: Dictionary[String, PackedFloat64Array]) -> Bezier
 	storage.heights = controls
 	storage.bounds = bounds
 	snapshot._storage = storage
+	if _evaluator != null:
+		snapshot._evaluator = _evaluator.with_patch_edits(by_index, bounds)
 	return snapshot
 
 
@@ -104,13 +110,16 @@ func metadata() -> Dictionary:
 func create_evaluator() -> Grid:
 	if not is_valid():
 		return null
+	if _evaluator != null:
+		return _evaluator
 	var patches: Array[Dictionary] = []
 	for index in patch_count():
 		patches.append({"id": patch_id(index), "heights": Array(patch_heights(index))})
-	return Grid.create({
+	_evaluator = Grid.create({
 		"kind": geometry_kind(), "origin": _storage.origin, "patchSize": _storage.patch_size,
 		"columns": _storage.columns, "rows": _storage.rows, "patches": patches,
 	})
+	return _evaluator
 
 
 func has_placement(id: String) -> bool:

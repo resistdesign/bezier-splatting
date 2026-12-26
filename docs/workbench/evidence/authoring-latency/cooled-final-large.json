@@ -1,0 +1,1299 @@
+{
+	"adapter": "AMD Radeon Pro 5300M",
+	"after": {
+		"collision": {
+			"chunks": 0,
+			"revision": 0,
+			"status": "disabled"
+		},
+		"completed_render_ms": [
+			16.568,
+			16.717,
+			17.087,
+			16.22,
+			17.511,
+			15.937,
+			16.572,
+			16.58,
+			16.638,
+			16.842,
+			16.556,
+			16.795,
+			17.04,
+			16.658,
+			16.233,
+			17.079,
+			16.701,
+			16.631
+		],
+		"projection": {
+			"cpu_submit_usec": 1312,
+			"cpu_update_usec": 273,
+			"deposit_draws": 1,
+			"dynamic_draws": 0,
+			"focus_source": "camera orbit",
+			"gpu_ms": {},
+			"ground_bound": true,
+			"height_resolution": 2048,
+			"map_resolution": 384,
+			"moving_casters": 0,
+			"moving_shadow_updates": 0,
+			"rays": 36864,
+			"reference_port_status": "active",
+			"region": [
+				-14.0,
+				-14.0,
+				24.0,
+				24.0
+			],
+			"shadow_cells": 1928624,
+			"shadow_resource": 136876312756410,
+			"shadow_updates": 1,
+			"static_draws": 6,
+			"status": "active",
+			"trajectories": 36864
+		},
+		"reflection": {
+			"cpu_update_usec": 227,
+			"draw_calls": 0,
+			"omitted_meshes": 0,
+			"primitives": 0,
+			"resolution": [
+				1047,
+				764
+			],
+			"scheduled_this_frame": false,
+			"status": "cached",
+			"terrain": {
+				"batch_submissions": 0,
+				"budget_limited": 0,
+				"carrier_triangles": 279136,
+				"cells": 139568,
+				"coefficients": 147456,
+				"cull_density_usec": 1095,
+				"grouped": false,
+				"native_visible_batches": 0,
+				"numeric_plan_usec": 1173,
+				"ordered_gpu": {
+					"cells": 139568,
+					"chart_upload_bytes": 0,
+					"command_upload_bytes": 0,
+					"cpu_usec": 64,
+					"draws": 124,
+					"gpu_ms": 0.0,
+					"issued_calls": 1,
+					"order": [],
+					"shadow_resource": 136876312756410,
+					"shadow_updates": 1,
+					"status": "active",
+					"submission": "indexed-indirect",
+					"submission_reason": "verified Radeon Vulkan",
+					"upload_bytes": 0
+				},
+				"ordered_publish_usec": 100,
+				"patch_submissions": 186,
+				"patch_tests": 612,
+				"patches": 9216,
+				"planner": "world-explorer-v9",
+				"planning_usec": 1278,
+				"redundant_plane_candidates": 2736,
+				"rejected_chunks": 239,
+				"shadow_batch_submissions": 0,
+				"shadow_cells": 0,
+				"sort_usec": 49,
+				"splats": 139568,
+				"submitted_patches": 186,
+				"update_usec": 1283,
+				"view_updates": 10,
+				"visible_patches": 186
+			},
+			"updates": 8,
+			"viewport_cpu_ms": 1.48399996757507,
+			"viewport_gpu_ms": 2.25
+		},
+		"revision": 4,
+		"shadow": {
+			"cpu_submit_usec": 1312,
+			"deposit_draws": 1,
+			"dynamic_draws": 0,
+			"gpu_ms": {},
+			"height_resolution": 2048,
+			"moving_casters": 0,
+			"moving_shadow_updates": 0,
+			"shadow_cells": 1928624,
+			"shadow_resource": 136876312756410,
+			"shadow_updates": 1,
+			"static_draws": 6,
+			"status": "active",
+			"trajectories": 36864
+		},
+		"terrain": {
+			"batch_submissions": 0,
+			"budget_limited": 0,
+			"carrier_triangles": 238944,
+			"cells": 119472,
+			"coefficients": 147456,
+			"cull_density_usec": 958,
+			"grouped": false,
+			"native_visible_batches": 0,
+			"numeric_plan_usec": 1043,
+			"ordered_gpu": {
+				"cells": 119472,
+				"chart_upload_bytes": 0,
+				"command_upload_bytes": 0,
+				"cpu_usec": 91,
+				"draws": 58,
+				"gpu_ms": 0.0,
+				"issued_calls": 1,
+				"order": [],
+				"shadow_resource": 136876312756410,
+				"shadow_updates": 1,
+				"status": "active",
+				"submission": "indexed-indirect",
+				"submission_reason": "verified Radeon Vulkan",
+				"upload_bytes": 0
+			},
+			"ordered_publish_usec": 86,
+			"patch_submissions": 132,
+			"patch_tests": 504,
+			"patches": 9216,
+			"planner": "world-explorer-v9",
+			"planning_usec": 1136,
+			"redundant_plane_candidates": 2088,
+			"rejected_chunks": 242,
+			"shadow_batch_submissions": 0,
+			"shadow_cells": 0,
+			"sort_usec": 44,
+			"splats": 119472,
+			"submitted_patches": 132,
+			"update_usec": 1141,
+			"view_updates": 10,
+			"visible_patches": 132
+		},
+		"video_bytes": 216876224.0,
+		"viewport_cpu_ms": 0.611000001430511,
+		"viewport_gpu_ms": 2.17499995231628,
+		"water": {
+			"batch_submissions": 1,
+			"budget_limited": 0,
+			"carrier_triangles": 108800,
+			"cells": 54400,
+			"cpu_update_usec": 431,
+			"cull_density_usec": 1502,
+			"depth_submissions": 1,
+			"dry_patches": 203,
+			"frustum_culled_patches": 2067,
+			"gpu_resolve": {
+				"cpu_usec": 91,
+				"depth_draws": 1,
+				"gpu_ms": {},
+				"private_attachment_pixels": 4900896,
+				"resolve_draws": 1,
+				"snapshot_draws": 1,
+				"status": "active",
+				"uniform_bytes": 640,
+				"upload_bytes": 0
+			},
+			"optical_mode": 3,
+			"optical_submissions": 1,
+			"patch_tests": 1404,
+			"patches": 2304,
+			"planning_usec": 1572,
+			"redundant_plane_candidates": 2520,
+			"reference_port_status": "active",
+			"reference_triangles": 0,
+			"rejected_chunks": 20,
+			"sort_usec": 15,
+			"splats": 54400,
+			"status": "ready",
+			"submission_usec": 48,
+			"submitted_patches": 34,
+			"total_raster_triangles": 108802,
+			"total_submissions": 3,
+			"visible_patches": 34
+		}
+	},
+	"backend": "forward_plus",
+	"before": {
+		"collision": {
+			"chunks": 0,
+			"revision": 0,
+			"status": "disabled"
+		},
+		"completed_render_ms": [
+			17.089,
+			16.429,
+			16.898,
+			16.369,
+			16.604,
+			17.004,
+			16.783,
+			16.538,
+			16.734,
+			16.586,
+			16.529,
+			16.825,
+			16.776,
+			16.57,
+			16.784,
+			16.555,
+			16.39,
+			16.958
+		],
+		"projection": {
+			"cpu_submit_usec": 80,
+			"cpu_update_usec": 280,
+			"deposit_draws": 1,
+			"dynamic_draws": 0,
+			"focus_source": "camera orbit",
+			"gpu_ms": {},
+			"ground_bound": true,
+			"height_resolution": 2048,
+			"map_resolution": 384,
+			"moving_casters": 0,
+			"moving_shadow_updates": 0,
+			"rays": 36864,
+			"reference_port_status": "active",
+			"region": [
+				-14.0,
+				-14.0,
+				24.0,
+				24.0
+			],
+			"shadow_cells": 1928416,
+			"shadow_resource": 68822555951290,
+			"shadow_updates": 1,
+			"static_draws": 6,
+			"status": "active",
+			"trajectories": 36864
+		},
+		"reflection": {
+			"cpu_update_usec": 450,
+			"draw_calls": 0,
+			"omitted_meshes": 0,
+			"primitives": 0,
+			"resolution": [
+				1047,
+				764
+			],
+			"scheduled_this_frame": false,
+			"status": "cached",
+			"terrain": {
+				"batch_submissions": 0,
+				"budget_limited": 0,
+				"carrier_triangles": 279136,
+				"cells": 139568,
+				"coefficients": 147456,
+				"cull_density_usec": 1101,
+				"grouped": false,
+				"native_visible_batches": 0,
+				"numeric_plan_usec": 1201,
+				"ordered_gpu": {
+					"cells": 139568,
+					"chart_upload_bytes": 0,
+					"command_upload_bytes": 0,
+					"cpu_usec": 74,
+					"draws": 124,
+					"gpu_ms": 0.0,
+					"issued_calls": 1,
+					"order": [],
+					"shadow_resource": 68822555951290,
+					"shadow_updates": 1,
+					"status": "active",
+					"submission": "indexed-indirect",
+					"submission_reason": "verified Radeon Vulkan",
+					"upload_bytes": 0
+				},
+				"ordered_publish_usec": 112,
+				"patch_submissions": 186,
+				"patch_tests": 612,
+				"patches": 9216,
+				"planner": "world-explorer-v9",
+				"planning_usec": 1321,
+				"redundant_plane_candidates": 2736,
+				"rejected_chunks": 239,
+				"shadow_batch_submissions": 0,
+				"shadow_cells": 0,
+				"sort_usec": 57,
+				"splats": 139568,
+				"submitted_patches": 186,
+				"update_usec": 1326,
+				"view_updates": 3,
+				"visible_patches": 186
+			},
+			"updates": 3,
+			"viewport_cpu_ms": 1.29299998283386,
+			"viewport_gpu_ms": 3.71199989318848
+		},
+		"revision": 3,
+		"shadow": {
+			"cpu_submit_usec": 80,
+			"deposit_draws": 1,
+			"dynamic_draws": 0,
+			"gpu_ms": {},
+			"height_resolution": 2048,
+			"moving_casters": 0,
+			"moving_shadow_updates": 0,
+			"shadow_cells": 1928416,
+			"shadow_resource": 68822555951290,
+			"shadow_updates": 1,
+			"static_draws": 6,
+			"status": "active",
+			"trajectories": 36864
+		},
+		"terrain": {
+			"batch_submissions": 0,
+			"budget_limited": 0,
+			"carrier_triangles": 238944,
+			"cells": 119472,
+			"coefficients": 147456,
+			"cull_density_usec": 785,
+			"grouped": false,
+			"native_visible_batches": 0,
+			"numeric_plan_usec": 865,
+			"ordered_gpu": {
+				"cells": 119472,
+				"chart_upload_bytes": 0,
+				"command_upload_bytes": 0,
+				"cpu_usec": 121,
+				"draws": 58,
+				"gpu_ms": 0.0,
+				"issued_calls": 1,
+				"order": [],
+				"shadow_resource": 68822555951290,
+				"shadow_updates": 1,
+				"status": "active",
+				"submission": "indexed-indirect",
+				"submission_reason": "verified Radeon Vulkan",
+				"upload_bytes": 0
+			},
+			"ordered_publish_usec": 86,
+			"patch_submissions": 132,
+			"patch_tests": 504,
+			"patches": 9216,
+			"planner": "world-explorer-v9",
+			"planning_usec": 958,
+			"redundant_plane_candidates": 2088,
+			"rejected_chunks": 242,
+			"shadow_batch_submissions": 0,
+			"shadow_cells": 0,
+			"sort_usec": 47,
+			"splats": 119472,
+			"submitted_patches": 132,
+			"update_usec": 962,
+			"view_updates": 6,
+			"visible_patches": 132
+		},
+		"video_bytes": 216537088.0,
+		"viewport_cpu_ms": 0.0,
+		"viewport_gpu_ms": 0.0,
+		"water": {
+			"batch_submissions": 1,
+			"budget_limited": 0,
+			"carrier_triangles": 108800,
+			"cells": 54400,
+			"cpu_update_usec": 714,
+			"cull_density_usec": 1497,
+			"depth_submissions": 1,
+			"dry_patches": 203,
+			"frustum_culled_patches": 2067,
+			"gpu_resolve": {
+				"cpu_usec": 137,
+				"depth_draws": 1,
+				"gpu_ms": {},
+				"private_attachment_pixels": 4900896,
+				"resolve_draws": 1,
+				"snapshot_draws": 1,
+				"status": "active",
+				"uniform_bytes": 640,
+				"upload_bytes": 0
+			},
+			"optical_mode": 3,
+			"optical_submissions": 1,
+			"patch_tests": 1404,
+			"patches": 2304,
+			"planning_usec": 1546,
+			"redundant_plane_candidates": 2520,
+			"reference_port_status": "active",
+			"reference_triangles": 0,
+			"rejected_chunks": 20,
+			"sort_usec": 13,
+			"splats": 54400,
+			"status": "ready",
+			"submission_usec": 48,
+			"submitted_patches": 34,
+			"total_raster_triangles": 108802,
+			"total_submissions": 3,
+			"visible_patches": 34
+		}
+	},
+	"commit_usec": 44226,
+	"failures": [],
+	"framebuffer": [
+		1496,
+		1092
+	],
+	"graphical": true,
+	"packaged": true,
+	"preview_usec": 17450,
+	"scale": 2.0,
+	"series": {
+		"events": [
+			{
+				"callback_usec": 52061,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130391,
+					"encoded_bytes": 9391308,
+					"revisions": 3
+				},
+				"kind": "drag",
+				"next_frame_usec": 756870,
+				"next_process_usec": 217281,
+				"publish_usec": 38895,
+				"stages": {
+					"bookkeeping_usec": 38,
+					"coefficients_usec": 4330,
+					"geometry_usec": 20262,
+					"publish_usec": 51,
+					"total_usec": 24684
+				},
+				"static_bytes": 285447611.0
+			},
+			{
+				"callback_usec": 57836,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130400,
+					"encoded_bytes": 12521708,
+					"revisions": 4
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1440248,
+				"next_process_usec": 228317,
+				"publish_usec": 41805,
+				"stages": {
+					"bookkeeping_usec": 26,
+					"coefficients_usec": 4674,
+					"geometry_usec": 20670,
+					"publish_usec": 46,
+					"total_usec": 25419
+				},
+				"static_bytes": 345655890.0
+			},
+			{
+				"callback_usec": 54463,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130399,
+					"encoded_bytes": 15652107,
+					"revisions": 5
+				},
+				"kind": "drag",
+				"next_frame_usec": 1414079,
+				"next_process_usec": 231618,
+				"publish_usec": 39847,
+				"stages": {
+					"bookkeeping_usec": 41,
+					"coefficients_usec": 4149,
+					"geometry_usec": 20684,
+					"publish_usec": 57,
+					"total_usec": 24934
+				},
+				"static_bytes": 345971998.0
+			},
+			{
+				"callback_usec": 53987,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130398,
+					"encoded_bytes": 18782505,
+					"revisions": 6
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1396965,
+				"next_process_usec": 226949,
+				"publish_usec": 39354,
+				"stages": {
+					"bookkeeping_usec": 34,
+					"coefficients_usec": 4723,
+					"geometry_usec": 19736,
+					"publish_usec": 59,
+					"total_usec": 24555
+				},
+				"static_bytes": 346277162.0
+			},
+			{
+				"callback_usec": 53208,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130399,
+					"encoded_bytes": 21912904,
+					"revisions": 7
+				},
+				"kind": "drag",
+				"next_frame_usec": 1394189,
+				"next_process_usec": 219604,
+				"publish_usec": 38879,
+				"stages": {
+					"bookkeeping_usec": 25,
+					"coefficients_usec": 4905,
+					"geometry_usec": 19297,
+					"publish_usec": 44,
+					"total_usec": 24273
+				},
+				"static_bytes": 346582310.0
+			},
+			{
+				"callback_usec": 52904,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130399,
+					"encoded_bytes": 25043303,
+					"revisions": 8
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1420197,
+				"next_process_usec": 219630,
+				"publish_usec": 39350,
+				"stages": {
+					"bookkeeping_usec": 33,
+					"coefficients_usec": 4283,
+					"geometry_usec": 19703,
+					"publish_usec": 48,
+					"total_usec": 24071
+				},
+				"static_bytes": 346886938.0
+			},
+			{
+				"callback_usec": 51697,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130401,
+					"encoded_bytes": 28173704,
+					"revisions": 9
+				},
+				"kind": "drag",
+				"next_frame_usec": 1380296,
+				"next_process_usec": 213938,
+				"publish_usec": 37143,
+				"stages": {
+					"bookkeeping_usec": 21,
+					"coefficients_usec": 4162,
+					"geometry_usec": 19020,
+					"publish_usec": 42,
+					"total_usec": 23246
+				},
+				"static_bytes": 347192162.0
+			},
+			{
+				"callback_usec": 57076,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130392,
+					"encoded_bytes": 31304096,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1448261,
+				"next_process_usec": 249890,
+				"publish_usec": 40482,
+				"stages": {
+					"bookkeeping_usec": 37,
+					"coefficients_usec": 4323,
+					"geometry_usec": 21187,
+					"publish_usec": 52,
+					"total_usec": 25603
+				},
+				"static_bytes": 347497262.0
+			},
+			{
+				"callback_usec": 56109,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130389,
+					"encoded_bytes": 31303957,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1449751,
+				"next_process_usec": 240698,
+				"publish_usec": 40479,
+				"stages": {
+					"bookkeeping_usec": 34,
+					"coefficients_usec": 4515,
+					"geometry_usec": 21150,
+					"publish_usec": 235,
+					"total_usec": 25938
+				},
+				"static_bytes": 347496778.0
+			},
+			{
+				"callback_usec": 58833,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130385,
+					"encoded_bytes": 31303953,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1451548,
+				"next_process_usec": 242253,
+				"publish_usec": 42610,
+				"stages": {
+					"bookkeeping_usec": 32,
+					"coefficients_usec": 4835,
+					"geometry_usec": 20718,
+					"publish_usec": 254,
+					"total_usec": 25842
+				},
+				"static_bytes": 347499174.0
+			},
+			{
+				"callback_usec": 56073,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130390,
+					"encoded_bytes": 31303952,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1434750,
+				"next_process_usec": 239740,
+				"publish_usec": 41546,
+				"stages": {
+					"bookkeeping_usec": 34,
+					"coefficients_usec": 5338,
+					"geometry_usec": 21100,
+					"publish_usec": 273,
+					"total_usec": 26748
+				},
+				"static_bytes": 347501494.0
+			},
+			{
+				"callback_usec": 58640,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130390,
+					"encoded_bytes": 31303942,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1456080,
+				"next_process_usec": 242503,
+				"publish_usec": 43720,
+				"stages": {
+					"bookkeeping_usec": 36,
+					"coefficients_usec": 5341,
+					"geometry_usec": 21981,
+					"publish_usec": 250,
+					"total_usec": 27613
+				},
+				"static_bytes": 347503342.0
+			},
+			{
+				"callback_usec": 56810,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130393,
+					"encoded_bytes": 31303936,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1429536,
+				"next_process_usec": 232735,
+				"publish_usec": 41456,
+				"stages": {
+					"bookkeeping_usec": 35,
+					"coefficients_usec": 4483,
+					"geometry_usec": 21179,
+					"publish_usec": 240,
+					"total_usec": 25941
+				},
+				"static_bytes": 347505642.0
+			},
+			{
+				"callback_usec": 57664,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130392,
+					"encoded_bytes": 31303930,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1411385,
+				"next_process_usec": 229487,
+				"publish_usec": 41602,
+				"stages": {
+					"bookkeeping_usec": 32,
+					"coefficients_usec": 4609,
+					"geometry_usec": 20987,
+					"publish_usec": 250,
+					"total_usec": 25881
+				},
+				"static_bytes": 347508322.0
+			},
+			{
+				"callback_usec": 56200,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130391,
+					"encoded_bytes": 31303922,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1459314,
+				"next_process_usec": 235489,
+				"publish_usec": 41251,
+				"stages": {
+					"bookkeeping_usec": 36,
+					"coefficients_usec": 4625,
+					"geometry_usec": 21249,
+					"publish_usec": 263,
+					"total_usec": 26177
+				},
+				"static_bytes": 347510386.0
+			},
+			{
+				"callback_usec": 60045,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130392,
+					"encoded_bytes": 31303915,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1495794,
+				"next_process_usec": 253510,
+				"publish_usec": 43872,
+				"stages": {
+					"bookkeeping_usec": 38,
+					"coefficients_usec": 5325,
+					"geometry_usec": 21519,
+					"publish_usec": 274,
+					"total_usec": 27158
+				},
+				"static_bytes": 347512686.0
+			},
+			{
+				"callback_usec": 55201,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130382,
+					"encoded_bytes": 31303896,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1431223,
+				"next_process_usec": 230398,
+				"publish_usec": 40656,
+				"stages": {
+					"bookkeeping_usec": 31,
+					"coefficients_usec": 4633,
+					"geometry_usec": 21117,
+					"publish_usec": 231,
+					"total_usec": 26014
+				},
+				"static_bytes": 347515222.0
+			},
+			{
+				"callback_usec": 59238,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130383,
+					"encoded_bytes": 31303887,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1434127,
+				"next_process_usec": 235397,
+				"publish_usec": 43470,
+				"stages": {
+					"bookkeeping_usec": 36,
+					"coefficients_usec": 5402,
+					"geometry_usec": 21606,
+					"publish_usec": 272,
+					"total_usec": 27318
+				},
+				"static_bytes": 347517286.0
+			},
+			{
+				"callback_usec": 55030,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130383,
+					"encoded_bytes": 31303881,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1449332,
+				"next_process_usec": 240980,
+				"publish_usec": 40634,
+				"stages": {
+					"bookkeeping_usec": 36,
+					"coefficients_usec": 4625,
+					"geometry_usec": 21283,
+					"publish_usec": 255,
+					"total_usec": 26201
+				},
+				"static_bytes": 347519586.0
+			},
+			{
+				"callback_usec": 55984,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130392,
+					"encoded_bytes": 31303888,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1440950,
+				"next_process_usec": 230112,
+				"publish_usec": 41700,
+				"stages": {
+					"bookkeeping_usec": 29,
+					"coefficients_usec": 4580,
+					"geometry_usec": 20954,
+					"publish_usec": 243,
+					"total_usec": 25810
+				},
+				"static_bytes": 347522338.0
+			},
+			{
+				"callback_usec": 55463,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130391,
+					"encoded_bytes": 31303889,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1438238,
+				"next_process_usec": 221762,
+				"publish_usec": 41596,
+				"stages": {
+					"bookkeeping_usec": 27,
+					"coefficients_usec": 5293,
+					"geometry_usec": 21188,
+					"publish_usec": 222,
+					"total_usec": 26734
+				},
+				"static_bytes": 347524402.0
+			},
+			{
+				"callback_usec": 58348,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130388,
+					"encoded_bytes": 31303887,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1436570,
+				"next_process_usec": 237274,
+				"publish_usec": 42013,
+				"stages": {
+					"bookkeeping_usec": 28,
+					"coefficients_usec": 4573,
+					"geometry_usec": 20937,
+					"publish_usec": 252,
+					"total_usec": 25792
+				},
+				"static_bytes": 347526702.0
+			},
+			{
+				"callback_usec": 57449,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130388,
+					"encoded_bytes": 31303882,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1423811,
+				"next_process_usec": 224198,
+				"publish_usec": 40993,
+				"stages": {
+					"bookkeeping_usec": 34,
+					"coefficients_usec": 4586,
+					"geometry_usec": 20968,
+					"publish_usec": 292,
+					"total_usec": 25883
+				},
+				"static_bytes": 347529238.0
+			},
+			{
+				"callback_usec": 57517,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130385,
+					"encoded_bytes": 31303875,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1429170,
+				"next_process_usec": 236926,
+				"publish_usec": 42527,
+				"stages": {
+					"bookkeeping_usec": 37,
+					"coefficients_usec": 4991,
+					"geometry_usec": 21138,
+					"publish_usec": 267,
+					"total_usec": 26435
+				},
+				"static_bytes": 347531302.0
+			},
+			{
+				"callback_usec": 57389,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130388,
+					"encoded_bytes": 31303872,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1418569,
+				"next_process_usec": 240110,
+				"publish_usec": 42329,
+				"stages": {
+					"bookkeeping_usec": 37,
+					"coefficients_usec": 5402,
+					"geometry_usec": 21701,
+					"publish_usec": 263,
+					"total_usec": 27406
+				},
+				"static_bytes": 347533602.0
+			},
+			{
+				"callback_usec": 66817,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130387,
+					"encoded_bytes": 31303867,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1458413,
+				"next_process_usec": 253216,
+				"publish_usec": 49776,
+				"stages": {
+					"bookkeeping_usec": 43,
+					"coefficients_usec": 5449,
+					"geometry_usec": 25865,
+					"publish_usec": 308,
+					"total_usec": 31670
+				},
+				"static_bytes": 347536138.0
+			},
+			{
+				"callback_usec": 55954,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130389,
+					"encoded_bytes": 31303874,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1448111,
+				"next_process_usec": 233605,
+				"publish_usec": 41335,
+				"stages": {
+					"bookkeeping_usec": 36,
+					"coefficients_usec": 5176,
+					"geometry_usec": 21121,
+					"publish_usec": 244,
+					"total_usec": 26580
+				},
+				"static_bytes": 347538202.0
+			},
+			{
+				"callback_usec": 56136,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130388,
+					"encoded_bytes": 31303879,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1435587,
+				"next_process_usec": 228049,
+				"publish_usec": 41921,
+				"stages": {
+					"bookkeeping_usec": 29,
+					"coefficients_usec": 4653,
+					"geometry_usec": 20978,
+					"publish_usec": 242,
+					"total_usec": 25903
+				},
+				"static_bytes": 347540502.0
+			},
+			{
+				"callback_usec": 58384,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130388,
+					"encoded_bytes": 31303884,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1431215,
+				"next_process_usec": 237870,
+				"publish_usec": 41907,
+				"stages": {
+					"bookkeeping_usec": 36,
+					"coefficients_usec": 4699,
+					"geometry_usec": 21641,
+					"publish_usec": 233,
+					"total_usec": 26612
+				},
+				"static_bytes": 347543374.0
+			},
+			{
+				"callback_usec": 57949,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130390,
+					"encoded_bytes": 31303882,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1418164,
+				"next_process_usec": 229549,
+				"publish_usec": 41740,
+				"stages": {
+					"bookkeeping_usec": 30,
+					"coefficients_usec": 4499,
+					"geometry_usec": 21022,
+					"publish_usec": 250,
+					"total_usec": 25803
+				},
+				"static_bytes": 347545438.0
+			},
+			{
+				"callback_usec": 57858,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130385,
+					"encoded_bytes": 31303876,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1422173,
+				"next_process_usec": 248385,
+				"publish_usec": 41045,
+				"stages": {
+					"bookkeeping_usec": 38,
+					"coefficients_usec": 4622,
+					"geometry_usec": 21120,
+					"publish_usec": 307,
+					"total_usec": 26091
+				},
+				"static_bytes": 347541882.0
+			},
+			{
+				"callback_usec": 53858,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130389,
+					"encoded_bytes": 31303877,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1400940,
+				"next_process_usec": 224856,
+				"publish_usec": 39796,
+				"stages": {
+					"bookkeeping_usec": 34,
+					"coefficients_usec": 4368,
+					"geometry_usec": 19612,
+					"publish_usec": 271,
+					"total_usec": 24288
+				},
+				"static_bytes": 347544418.0
+			},
+			{
+				"callback_usec": 53707,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130393,
+					"encoded_bytes": 31303882,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1375577,
+				"next_process_usec": 232027,
+				"publish_usec": 39581,
+				"stages": {
+					"bookkeeping_usec": 33,
+					"coefficients_usec": 4301,
+					"geometry_usec": 20950,
+					"publish_usec": 238,
+					"total_usec": 25524
+				},
+				"static_bytes": 347546482.0
+			},
+			{
+				"callback_usec": 51265,
+				"handle": 5,
+				"history": {
+					"current_bytes": 3130399,
+					"encoded_bytes": 31303896,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1379059,
+				"next_process_usec": 210388,
+				"publish_usec": 37705,
+				"stages": {
+					"bookkeeping_usec": 21,
+					"coefficients_usec": 4221,
+					"geometry_usec": 18929,
+					"publish_usec": 216,
+					"total_usec": 23389
+				},
+				"static_bytes": 347554638.0
+			},
+			{
+				"callback_usec": 52616,
+				"handle": 7,
+				"history": {
+					"current_bytes": 3130394,
+					"encoded_bytes": 31303902,
+					"revisions": 10
+				},
+				"kind": "drag",
+				"next_frame_usec": 1310808,
+				"next_process_usec": 211603,
+				"publish_usec": 38178,
+				"stages": {
+					"bookkeeping_usec": 27,
+					"coefficients_usec": 4262,
+					"geometry_usec": 19485,
+					"publish_usec": 228,
+					"total_usec": 24005
+				},
+				"static_bytes": 347557174.0
+			},
+			{
+				"callback_usec": 59803,
+				"handle": 15,
+				"history": {
+					"current_bytes": 3130394,
+					"encoded_bytes": 31303909,
+					"revisions": 10
+				},
+				"kind": "numeric",
+				"next_frame_usec": 1392438,
+				"next_process_usec": 231456,
+				"publish_usec": 44867,
+				"stages": {
+					"bookkeeping_usec": 39,
+					"coefficients_usec": 4810,
+					"geometry_usec": 22460,
+					"publish_usec": 319,
+					"total_usec": 27632
+				},
+				"static_bytes": 347559238.0
+			}
+		],
+		"history": [
+			{
+				"callback_usec": 29377,
+				"kind": "undo",
+				"next_frame_usec": 1353332,
+				"next_process_usec": 203590,
+				"revision": 36
+			},
+			{
+				"callback_usec": 29584,
+				"kind": "undo",
+				"next_frame_usec": 1226287,
+				"next_process_usec": 46029,
+				"revision": 35
+			},
+			{
+				"callback_usec": 29029,
+				"kind": "undo",
+				"next_frame_usec": 1206018,
+				"next_process_usec": 46040,
+				"revision": 34
+			},
+			{
+				"callback_usec": 29284,
+				"kind": "undo",
+				"next_frame_usec": 1362373,
+				"next_process_usec": 202568,
+				"revision": 33
+			},
+			{
+				"callback_usec": 30785,
+				"kind": "undo",
+				"next_frame_usec": 1198989,
+				"next_process_usec": 47649,
+				"revision": 32
+			},
+			{
+				"callback_usec": 30873,
+				"kind": "undo",
+				"next_frame_usec": 1221031,
+				"next_process_usec": 48377,
+				"revision": 31
+			},
+			{
+				"callback_usec": 29002,
+				"kind": "redo",
+				"next_frame_usec": 1196514,
+				"next_process_usec": 45724,
+				"revision": 32
+			},
+			{
+				"callback_usec": 28433,
+				"kind": "redo",
+				"next_frame_usec": 1217311,
+				"next_process_usec": 45924,
+				"revision": 33
+			},
+			{
+				"callback_usec": 30393,
+				"kind": "redo",
+				"next_frame_usec": 1397739,
+				"next_process_usec": 208127,
+				"revision": 34
+			},
+			{
+				"callback_usec": 28236,
+				"kind": "redo",
+				"next_frame_usec": 1221336,
+				"next_process_usec": 46236,
+				"revision": 35
+			},
+			{
+				"callback_usec": 28113,
+				"kind": "redo",
+				"next_frame_usec": 1230348,
+				"next_process_usec": 45624,
+				"revision": 36
+			},
+			{
+				"callback_usec": 28092,
+				"kind": "redo",
+				"next_frame_usec": 1359875,
+				"next_process_usec": 194915,
+				"revision": 37
+			}
+		],
+		"peak_observed_static_bytes": 347559238.0,
+		"retained": {
+			"current_bytes": 3130394,
+			"encoded_bytes": 31303909,
+			"revisions": 10
+		}
+	},
+	"transaction": {
+		"bookkeeping_usec": 91,
+		"coefficients_usec": 5292,
+		"geometry_usec": 21643,
+		"publish_usec": 83,
+		"total_usec": 27114
+	}
+}

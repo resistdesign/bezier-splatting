@@ -1,0 +1,10 @@
+geometry refresh adaptive 2 63
+geometry shadow CPU 2 910
+geometry shadow pipeline 108009
+geometry shadow CPU 3 212591
+geometry shadow pipeline 3970
+geometry refresh adaptive 3 11618
+geometry refresh adaptive 2 11459
+geometry shadow CPU 4 213559
+geometry shadow pipeline 3782
+geometry refresh adaptive 4 12117

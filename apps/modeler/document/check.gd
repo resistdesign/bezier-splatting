@@ -90,6 +90,9 @@ func _run() -> void:
 	var loaded := codec.read_file(runtime)
 	_check(loaded.ok() and loaded.data.scene==edited.scene and not loaded.data.has("editor"),"runtime excludes editor history")
 	_check(BezierTerrainImport.read_file(runtime).ok(),"ordinary terrain importer")
+	_terrain_transactions(codec, original)
+	_c1_transactions(codec, original)
+	await _pending_commands(original)
 	_test_tagged(codec)
 	for id: String in ["basin","lake"]:
 		await _reference(id)
@@ -99,6 +102,170 @@ func _run() -> void:
 	result.close()
 	print("PASS document transactions, IO, tagged resources and composition" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)
+
+func _terrain_transactions(codec: Codec, original: Dictionary) -> void:
+	var local := Document.new()
+	var full := Document.new()
+	_check(local.load_data(original) == OK and full.load_data(original) == OK, "load paired terrain documents")
+	var placement: String = original.scene.instances[0].id
+	var asset := BezierTerrainImport.from_data(original).asset
+	var edit: Dictionary[int, float] = {15: 0.12345678901234567, 33: -0.2, 416: 0.11}
+	var changes := BezierHeightfieldEdits.solve(asset, "c0", edit).changes
+	var object: Dictionary = full.snapshot().scene.objects[0]
+	for record: Dictionary in object.geometry.patches:
+		if changes.has(record.id):
+			record.heights = Array(changes[record.id])
+	object.geometry.erase("generator")
+	_check(full.begin() == OK and full.put("objects", object) == OK and full.commit() == OK,
+		"full grouped validation accepts corner and nonlocal edits")
+	_check(local.commit_terrain(placement, local.revision(), changes) == OK, "local validation accepts same edits")
+	var expected := codec.encode(full.snapshot())
+	var actual := codec.encode(local.snapshot())
+	_check(actual.ok() and actual.text == expected.text
+		and local.history_metrics().current_bytes == actual.text.to_utf8_buffer().size(),
+		"local and full path canonical bytes and exact history size agree")
+	var committed := local.snapshot()
+	var stamp := local.state_token()
+	var copy := local.terrain_history_step(false, placement)
+	var copy_id: String = copy.keys()[0]
+	var copy_heights := copy[copy_id]
+	copy_heights[0] = 123.0
+	copy.clear()
+	_check(local.terrain_history_step(false, placement)[copy_id][0] != 123.0, "history transition is isolated")
+	_check(local.commit_terrain(placement, local.revision(), changes) == OK and local.state_token() == stamp,
+		"coefficient no-op has no revision or publication")
+	var id := asset.patch_id(0)
+	var bad: Dictionary[String, PackedFloat64Array] = {}
+	bad[id] = asset.patch_heights(0)
+	bad[id][3] += 0.5
+	_check(local.commit_terrain(placement, local.revision(), bad) == ERR_INVALID_DATA,
+		"isolated seam change rejected by local validation")
+	bad[id][3] = NAN
+	_check(local.commit_terrain(placement, local.revision(), bad) == ERR_INVALID_DATA,
+		"nonfinite control rejected")
+	bad = {"missing": PackedFloat64Array()}
+	_check(local.commit_terrain(placement, local.revision(), bad) == ERR_INVALID_DATA
+		and local.commit_terrain(placement, local.revision() - 1, changes) == ERR_BUSY and local.snapshot() == committed,
+		"bad IDs and stale revisions leave exact history")
+	local.undo()
+	_check(not local.dirty() and local.snapshot().scene.revision == 0, "terrain undo restores saved identity")
+	local.redo()
+	_check(local.snapshot() == committed and local.dirty(), "terrain redo restores canonical data")
+	var path := output.path_join("local-terrain.document.json")
+	_check(local.save(path) == OK and FileAccess.get_file_as_string(path) == expected.text, "on-disk canonical bytes match")
+	local.undo()
+	_check(local.dirty() and local.can_redo(), "undo away from saved revision is dirty")
+	var branch: Dictionary[String, PackedFloat64Array] = {}
+	branch[id] = asset.patch_heights(0)
+	branch[id][5] += 0.1
+	_check(local.commit_terrain(placement, local.revision(), branch) == OK and not local.can_redo()
+		and local.revision() == 2 and local.dirty(), "new edit after undo branches monotonically")
+	for i in 36:
+		var values := branch[id]
+		values[5] += 0.01
+		branch[id] = values
+		_check(local.commit_terrain(placement, local.revision(), branch) == OK, "bounded history edit")
+	_check(local.history_metrics().revisions == Document.MAX_HISTORY
+		and local.history_metrics().encoded_bytes <= Document.MAX_HISTORY_BYTES, "history retains documented bounds")
+
+func _pending_commands(original: Dictionary) -> void:
+	var document := Document.new()
+	_check(document.load_data(original) == OK, "pending fixture loads")
+	var before := document.snapshot()
+	var changed: Dictionary = before.scene.lights[0].duplicate()
+	changed.energy = 0.5
+	_check(document.begin() == OK and document.put("lights", changed) == OK and document.start_commit() == OK,
+		"start a detached full transaction")
+	_check(document.snapshot() == before and document.begin() == ERR_BUSY
+		and document.load_data(original) == ERR_BUSY and document.autosave(output.path_join("blocked.json")) == ERR_BUSY,
+		"pending edits exclude replacement, other transactions and persistence")
+	document.discard_pending_commit()
+	_check(await _finish_commit(document) == ERR_SKIP and document.snapshot() == before and not document.dirty(),
+		"discarded worker cannot publish")
+	_check(document.begin() == OK and document.put("lights", changed) == OK and document.start_commit() == OK,
+		"begin after discarded worker retires")
+	_check(await _finish_commit(document) == OK and document.revision() == 1 and document.can_undo()
+		and document.snapshot().scene.lights[0].energy == 0.5, "worker publishes exactly one accepted revision")
+	var accepted := document.snapshot()
+	_check(document.begin() == OK and document.remove("lights", "sun") == OK and document.start_commit() == OK,
+		"detached full validator receives invalid references")
+	_check(await _finish_commit(document) == ERR_INVALID_DATA and document.snapshot() == accepted,
+		"invalid worker result cannot publish")
+	var path := output.path_join("background.document.json")
+	_check(document.start_write("save", path) == OK and document.begin() == ERR_BUSY
+		and document.start_write("export", path) == ERR_BUSY, "file writes own one accepted revision")
+	_check(await _finish_write(document) == OK and not document.dirty()
+		and document.path == path, "background save updates baseline after publication")
+	var external := FileAccess.open(path, FileAccess.WRITE)
+	external.store_string("outside edit")
+	external.close()
+	_check(document.start_write("save", path) == OK and await _finish_write(document) == ERR_BUSY
+		and FileAccess.get_file_as_string(path) == "outside edit", "background write preserves external file conflict")
+	var runtime := output.path_join("background.runtime.json")
+	_check(document.start_write("export", runtime) == OK and await _finish_write(document) == OK
+		and BezierTerrainImport.read_file(runtime).ok(), "background export remains portable")
+
+func _c1_transactions(codec: Codec, original: Dictionary) -> void:
+	var data := original.duplicate(true)
+	var object: Dictionary = data.scene.objects[0]
+	var flat: Array[float] = []
+	flat.resize(16)
+	for row: Dictionary in object.geometry.patches:
+		row.heights = flat.duplicate()
+	object.geometry["continuity"] = "c1"
+	var document := Document.new()
+	_check(document.load_data(data) == OK, "load C1 coefficient fixture")
+	var asset := BezierTerrainImport.from_data(data).asset
+	var requests: Dictionary[int, float] = {15: 0.1, 10: -0.012345678912345678, 0: 0.05}
+	var changes := BezierHeightfieldEdits.solve(asset, "c1", requests).changes
+	var before_grid := asset.create_evaluator()
+	var edited_asset := asset.with_patch_edits(changes)
+	var after_grid := edited_asset.create_evaluator()
+	_check(before_grid.patch_at(0) != after_grid.patch_at(0)
+		and before_grid.patch_at(35) == after_grid.patch_at(35)
+		and before_grid.patch_at(0).height(0.0, 0.0) == 0.0
+		and after_grid.patch_at(0).height(0.0, 0.0) == 0.05
+		and after_grid.bounds() == edited_asset.bounds_in_source_units(),
+		"edited evaluator retains untouched analytic patches and advances the hull")
+	var expected := document.snapshot()
+	expected.scene.revision = 1
+	for row: Dictionary in expected.scene.objects[0].geometry.patches:
+		if changes.has(row.id):
+			row.heights = Array(changes[row.id])
+	expected.scene.objects[0].geometry.erase("generator")
+	var full := codec.encode(expected)
+	_check(full.ok() and document.commit_terrain(data.scene.instances[0].id, 0, changes) == OK
+		and codec.encode(document.snapshot()).text == full.text, "C1 overlap matches the full codec at binary64 precision")
+	var invalid: Dictionary[String, PackedFloat64Array] = {}
+	invalid[asset.patch_id(0)] = PackedFloat64Array(document.snapshot().scene.objects[0].geometry.patches[0].heights)
+	var first := invalid[asset.patch_id(0)]
+	first[14] += 0.05
+	invalid[asset.patch_id(0)] = first
+	_check(document.commit_terrain(data.scene.instances[0].id, 1, invalid) == ERR_INVALID_DATA,
+		"C1 inner-row edits reject isolated tangent changes")
+	data.scene.instances[0].transform.basis = [1,0,0,0,2,0,0,0,1]
+	var transform_document := Document.new()
+	_check(transform_document.load_data(data) == OK, "load stretched dry bounds fixture")
+	first = asset.patch_heights(0)
+	first[0] = 900000.0
+	invalid[asset.patch_id(0)] = first
+	_check(transform_document.commit_terrain(data.scene.instances[0].id, 0, invalid) == ERR_INVALID_DATA,
+		"local coefficients that overflow placed hull are rejected")
+
+func _finish_commit(document: Document) -> Error:
+	var result := document.poll_commit()
+	while result == ERR_BUSY:
+		await process_frame
+		result = document.poll_commit()
+	return result
+
+func _finish_write(document: Document) -> Error:
+	while document.write_pending():
+		var result := document.poll_write()
+		if not document.write_pending():
+			return result
+		await process_frame
+	return ERR_BUG
 
 func _test_tagged(codec: Codec) -> void:
 	var parsed := codec.read_file(sample)

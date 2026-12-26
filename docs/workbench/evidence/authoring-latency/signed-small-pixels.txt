@@ -1,0 +1,3 @@
+02-fixed-before 0 (0) differing pixels
+03-fixed-after 0 (0) differing pixels
+Canonical runtime files identical

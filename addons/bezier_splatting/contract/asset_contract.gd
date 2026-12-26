@@ -65,11 +65,20 @@ func validate(value: Variant) -> Result:
 func encode(value: Dictionary) -> Result:
 	var result := validate(value)
 	if result.ok():
-		var text: String = JSON.stringify(_json_numbers(result.data), "", true, true) + "\n"
+		var text := canonical_fragment(result.data) + "\n"
 		if text.to_utf8_buffer().size() > Reader.MAX_BYTES:
 			return _fail("size", "", "Serialized asset exceeds the 16 MiB JSON limit.")
 		result.text = text
 	return result
+
+## Serialize a value from a validated record with the same bytes used by encode().
+func canonical_fragment(value: Variant) -> String:
+	return JSON.stringify(_json_numbers(value), "", true, true)
+
+## Apply the exact wire conversion to a replaced height row without decoding unrelated data.
+func canonical_heights(values: PackedFloat64Array) -> Array:
+	var decoded: Variant = _reader.read(canonical_fragment(Array(values)).to_utf8_buffer())
+	return decoded if decoded is Array and _reader.error.is_empty() else []
 
 
 func to_runtime(document: Dictionary) -> Result:
